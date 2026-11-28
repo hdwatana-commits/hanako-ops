@@ -33,6 +33,56 @@ globalThis.Deno={env:{get:name=>secrets[name]},serve:fn=>{handler=fn;}};
 await import('../supabase/functions/threads-replies/index.ts');
 const response=value=>new Response(JSON.stringify(value),{headers:{'Content-Type':'application/json'}});
 const invoke=(body,headers={})=>handler(new Request('https://function.test',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer owner',...headers},body:JSON.stringify(body)}));
+
+test('固定ポストは本人の元投稿だけを登録し、有効化時刻とIDを保存する',async()=>{
+ let s={enabled:true,mode:'auto',start_time:'00:00',end_time:'00:00',weekdays:[0,1,2,3,4,5,6],delay_minutes:5,delay_mode:'instant',tones:['cute'],adapt_tone:true,custom_prompt:'',max_chars:180,use_history:true};
+ globalThis.fetch=async(url,opts={})=>{
+  url=String(url);const b=typeof opts.body==='string'?JSON.parse(opts.body):{};
+  if(url.includes('auth/v1/user'))return response({id:'owner'});
+  if(url.includes('hanako_reply_settings')){if(opts.method==='PATCH')s={...s,...b};return response([s]);}
+  if(url.includes('/me?'))return response({id:'threads-owner',username:'hana'});
+  if(url.includes('/me/threads?'))return response({data:[{id:'pin-id',text:'固定ポスト',is_reply:false,permalink:'https://www.threads.net/@hana/post/ABC/'}]});
+  throw Error('Unexpected request '+url);
+ };
+ let result=await invoke({action:'save',settings:{...s,pinned_post_enabled:true,pinned_post_url:'https://www.threads.net/@hana/post/ABC/?x=1'}});
+ assert.equal(result.status,200);
+ assert.equal(s.pinned_post_id,'pin-id');assert.equal(s.pinned_post_text,'固定ポスト');assert.ok(Date.parse(s.pinned_started_at));
+ assert.equal(s.delay_mode,'instant');
+ result=await invoke({action:'save',settings:{...s,pinned_post_url:'https://www.threads.com/@other/post/XYZ'}});
+ assert.equal(result.status,400);assert.equal(s.pinned_post_id,'pin-id');
+ result=await invoke({action:'save',settings:{...s,pinned_post_url:'https://example.com/@hana/post/ABC'}});
+ assert.equal(result.status,400);
+});
+
+test('古い固定ポストも巡回し、有効化以前のコメントと本人返信を除外する',async()=>{
+ const s={enabled:true,mode:'draft',start_time:'00:00',end_time:'00:00',weekdays:[0,1,2,3,4,5,6],started_at:'2026-10-01T00:00:00Z',pinned_post_enabled:true,pinned_post_id:'pin-id',pinned_post_text:'固定ポスト',pinned_started_at:'2026-11-29T00:00:00Z'};
+ const scanned=[],inserted=[];
+ globalThis.fetch=async(url,opts={})=>{
+  url=String(url);const b=typeof opts.body==='string'?JSON.parse(opts.body):{};
+  if(url.includes('auth/v1/user'))return response({id:'owner'});
+  if(url.includes('rpc/hanako_reply_lock'))return response(true);
+  if(url.includes('rpc/hanako_reply_claim'))return response(null);
+  if(url.includes('hanako_reply_settings'))return response([s]);
+  if(url.includes('hanako_reply_comments')){
+   if(opts.method==='POST')inserted.push(...b);
+   return response([]);
+  }
+  if(url.includes('/me?'))return response({id:'threads-owner',username:'hana'});
+  if(url.includes('/me/threads?'))return response({data:[{id:'new-post'}]});
+  if(url.includes('/conversation?')){
+   scanned.push(new URL(url).pathname);
+   return response({data:url.includes('/pin-id/')?[
+    {id:'new-comment',username:'guest',timestamp:'2026-11-29T01:00:00Z',text:'かわいい'},
+    {id:'old-comment',username:'guest',timestamp:'2026-11-28T01:00:00Z',text:'昔のコメント'}
+   ]:[]});
+  }
+  throw Error('Unexpected request '+url);
+ };
+ assert.equal((await invoke({action:'run'})).status,200);
+ assert.ok(scanned.some(path=>path.includes('/pin-id/')));
+ assert.ok(inserted.some(c=>c.comment_id==='new-comment'));
+ assert.ok(!inserted.some(c=>c.comment_id==='old-comment'));
+});
 test('Instagram設定と認証登録は所有者だけに許可しCronは設定変更できない',async()=>{globalThis.fetch=async()=>response({id:'other'});for(const action of ['ig_save','ig_load','ig_connect'])assert.equal((await invoke({action})).status,400);for(const action of ['ig_save','ig_load','ig_connect'])assert.equal((await invoke({action},{'x-cron-secret':'cron'})).status,403);});
 test('活動を聞かれたときだけ共通予定をAIへ渡し、固定文への投稿直前の上書きをしない',async()=>{
  const answers=[];let generated=0;

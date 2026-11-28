@@ -90,6 +90,19 @@ export function validateSettings(input) {
   if (!Number.isInteger(value.delay_minutes)||value.delay_minutes<0||value.delay_minutes>1440) throw new Error('待ち時間は0〜1440分です');
   if (!Number.isInteger(value.max_chars)||value.max_chars<20||value.max_chars>500) throw new Error('文字数は20〜500です');
   if (typeof value.custom_prompt!=='string'||value.custom_prompt.length>8000) throw new Error('カスタマイズは8000文字以内です');
+  if(input.pinned_post_enabled!==undefined){
+    if(typeof input.pinned_post_enabled!=='boolean')throw new Error('固定ポストの設定が不正です');
+    value.pinned_post_enabled=input.pinned_post_enabled;
+  }
+  if(input.pinned_post_url!==undefined){
+    if(typeof input.pinned_post_url!=='string')throw new Error('固定ポストのURLが不正です');
+    const raw=input.pinned_post_url.trim();
+    if(raw){
+      let url;try{url=new URL(raw);}catch{throw new Error('Threadsの投稿URLを入力してください');}
+      if(url.protocol!=='https:'||!['www.threads.net','threads.net','www.threads.com','threads.com'].includes(url.hostname)||!/^\/@[a-zA-Z0-9._]+\/post\/[a-zA-Z0-9_-]+\/?$/.test(url.pathname)||url.username||url.password||url.port)throw new Error('Threadsの投稿URLを入力してください');
+      value.pinned_post_url='https://www.threads.com'+url.pathname.replace(/\/$/,'');
+    }else value.pinned_post_url='';
+  }
   if(input.post_limit!==undefined){if(!Number.isInteger(input.post_limit)||input.post_limit<1||input.post_limit>4)throw new Error('対象ポスト数は1〜4件です');value.post_limit=input.post_limit;}
   if(input.ai_provider!==undefined){if(!['gemini','openai'].includes(input.ai_provider))throw new Error('返信AIが不正です');value.ai_provider=input.ai_provider;}
   if(input.delay_mode!==undefined){if(!['normal','instant','relaxed'].includes(input.delay_mode))throw new Error('返信速度モードが不正です');value.delay_mode=input.delay_mode;}

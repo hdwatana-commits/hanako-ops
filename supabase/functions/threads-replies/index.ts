@@ -185,10 +185,10 @@ async function refreshFanProfile(username:string,current?:any,includeHistory=tru
   return {...(saved[0]||{}),username,auto_profile};
 }
 async function updateComment(id: string,value: any) { if(['published','skipped','uncertain'].includes(value?.status)||(value?.status==='failed'&&value.next_attempt_at===null))value={...value,reply_retry_once:false};return db(`hanako_reply_comments?${filter()}&comment_id=eq.${encodeURIComponent(id)}`,'PATCH',value); }
-async function replyHealth(){const posts=await latestPosts();return await db('rpc/hanako_reply_health','POST',{owner_id:owner(),post_ids:posts.map((p:any)=>p.id)})||{};}
+async function replyHealth(){const posts=await replyTargetPosts();return await db('rpc/hanako_reply_health','POST',{owner_id:owner(),post_ids:posts.map((p:any)=>p.id)})||{};}
 async function queueCount() {
   if(!Deno.env.get('THREADS_ACCESS_TOKEN'))return 0;
-  const posts=await latestPosts();
+  const posts=await replyTargetPosts();
   if(!posts.length)return 0;
   const query=`hanako_reply_comments?${filter()}&select=comment_id&is_owner=eq.false&container_id=is.null&reply_id=is.null&post_id=in.(${posts.map(p=>encodeURIComponent(p.id)).join(',')})&or=(status.eq.pending,and(status.eq.failed,generation_attempts.lt.3,next_attempt_at.not.is.null))`;
   const result=await fetch(`${env('SUPABASE_URL')}/rest/v1/${query}`,{method:'HEAD',headers:{apikey:env('SUPABASE_SERVICE_ROLE_KEY'),Authorization:`Bearer ${env('SUPABASE_SERVICE_ROLE_KEY')}`,Prefer:'count=exact'},signal:AbortSignal.timeout(45000)});
@@ -432,16 +432,45 @@ async function latestPosts(s?:any) {
   } while(after);
   return posts;
 }
+
+async function replyTargetPosts(s?:any) {
+  s=s||await settings();
+  const posts=await latestPosts(s);
+  if(s.pinned_post_enabled&&s.pinned_post_id&&!posts.some((p:any)=>p.id===s.pinned_post_id)){
+    posts.push({id:s.pinned_post_id,text:s.pinned_post_text||''});
+  }
+  return posts;
+}
+async function resolvePinnedPost(url:string) {
+  const requested=new URL(url);
+  let after:string|undefined;
+  for(let pageNumber=0;pageNumber<100;pageNumber++){
+    const page=await meta('me/threads',{fields:'id,text,is_reply,permalink',limit:'100',...(after?{after}:{})});
+    const post=(page.data||[]).find((post:any)=>{
+      if(post.is_reply||!post.permalink)return false;
+      return new URL(post.permalink).pathname.replace(/\/$/,'')===requested.pathname.replace(/\/$/,'');
+    });
+    if(post)return post;
+    after=page.paging?.next?page.paging?.cursors?.after:undefined;
+    if(!after)break;
+  }
+  throw new Error('本人の元ポストを確認できませんでした。投稿URLを確認してください');
+}
+
 async function skipOutsideLatest(c:any) {
   const s=await settings();
+  if(s.pinned_post_enabled&&c.post_id===s.pinned_post_id&&s.pinned_started_at&&Date.parse(c.commented_at)<Date.parse(s.pinned_started_at)){
+    await updateComment(c.comment_id,{status:'skipped',error:'固定ポスト有効化前のコメントです',next_attempt_at:null});
+    return true;
+  }
   if(c.reply_retry_once)return false;
-  if((await latestPosts(s)).some(p=>p.id===c.post_id))return false;
+  if((await replyTargetPosts(s)).some(p=>p.id===c.post_id))return false;
   await updateComment(c.comment_id,{status:'skipped',error:`直近${s.post_limit??2}件のポスト以外のため自動返信しません`,next_attempt_at:null});
   return true;
 }
 async function scanRecent(s: any,me: any) {
   const fields='id,text,username,timestamp,is_reply_owned_by_me,replied_to';
-  const newest=await latestPosts(s);
+  const newest=await replyTargetPosts(s);
   const scope=newest.length?`&post_id=not.in.(${newest.map(p=>encodeURIComponent(p.id)).join(',')})`:'';
   await db(`hanako_reply_comments?${filter()}&status=in.(pending,failed,draft)&container_id=is.null&reply_id=is.null&reply_retry_once=eq.false${scope}`,'PATCH',{status:'skipped',error:`直近${s.post_limit??2}件のポスト以外のため自動返信しません`,next_attempt_at:null});
   if(newest.length)await db(`hanako_reply_comments?${filter()}&status=eq.skipped&error=like.直近*件のポスト以外のため自動返信しません&is_owner=eq.false&container_id=is.null&reply_id=is.null&commented_at=gte.${encodeURIComponent(s.started_at)}&post_id=in.(${newest.map(p=>encodeURIComponent(p.id)).join(',')})`,'PATCH',{status:'pending',error:'',next_attempt_at:null});
@@ -454,12 +483,12 @@ async function scanRecent(s: any,me: any) {
   let checked=0;
   async function ingest(post:any,cursor?:string|null) {
     const page=await meta(`${post.id}/conversation`,{fields,limit:'50',reverse:'true',...(cursor?{after:cursor}:{})});
-    const eligible=(page.data||[]).filter((c:any)=>c.id&&c.timestamp&&c.username&&Date.parse(c.timestamp)>=Date.parse(s.started_at));
+    const eligible=(page.data||[]).filter((c:any)=>c.id&&c.timestamp&&c.username&&Date.parse(c.timestamp)>=Date.parse(s.pinned_post_enabled&&post.id===s.pinned_post_id?s.pinned_started_at||s.started_at:s.started_at));
     const rows=eligible.map((c:any)=>{const isOwner=Boolean(c.is_reply_owned_by_me)||c.username===me.username;return {user_id:owner(),comment_id:c.id,post_id:post.id,parent_id:c.replied_to?.id||null,username:c.username,comment_text:c.text||'',post_text:post.text||'',commented_at:c.timestamp,is_owner:isOwner,status:isOwner?'history':'pending'};});
     if(rows.length)await db('hanako_reply_comments?on_conflict=user_id,comment_id','POST',rows,'resolution=ignore-duplicates,return=representation');
     await skipCollectedReplies(rows);
     checked++;
-    const reachedHistory=(page.data||[]).some((c:any)=>c.timestamp&&Date.parse(c.timestamp)<Date.parse(s.started_at));
+    const reachedHistory=(page.data||[]).some((c:any)=>c.timestamp&&Date.parse(c.timestamp)<Date.parse(s.pinned_post_enabled&&post.id===s.pinned_post_id?s.pinned_started_at||s.started_at:s.started_at));
     return !reachedHistory&&page.paging?.next?page.paging?.cursors?.after:null;
   }
   const heads=new Map<string,any>();
@@ -925,6 +954,19 @@ Deno.serve(async request=>{
       if(aiProvider({...current,...value})==='gemini'&&value.ai_connection && value.ai_connection!==(current.ai_connection||'default')) {
         if(!await aiConfigured({...current,...value})) throw new Error('選択したGemini接続のAPIキーを登録してください');
         if(current.ai_retry_at&&Date.parse(current.ai_retry_at)>Date.now()) throw new Error('利用上限による待機中は接続を切り替えられません。待機終了後に変更してください');
+      }
+      if(value.pinned_post_enabled!==undefined||value.pinned_post_url!==undefined){
+        const active=value.pinned_post_enabled??current.pinned_post_enabled;
+        const url=value.pinned_post_url??current.pinned_post_url??'';
+        if(active&&!url)throw new Error('固定ポストのURLを入力してください');
+        if(url!==current.pinned_post_url||active&&!current.pinned_post_id){
+          if(url){
+            await checkThreadsOwner();
+            const post=await resolvePinnedPost(url);
+            value.pinned_post_id=post.id;value.pinned_post_text=post.text||'';
+          }else{value.pinned_post_id=null;value.pinned_post_text='';}
+        }
+        if(active&&(!current.pinned_post_enabled||url!==current.pinned_post_url))value.pinned_started_at=new Date().toISOString();
       }
       await updateSettings(value); if(value.ng_users!==undefined||value.ng_words!==undefined)await db('rpc/hanako_reply_apply_exclusions','POST',{owner_id:owner()}); return respond({saved:true}); }
     if(body.action==='history') {
