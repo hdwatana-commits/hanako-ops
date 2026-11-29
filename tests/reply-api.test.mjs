@@ -36,18 +36,31 @@ const invoke=(body,headers={})=>handler(new Request('https://function.test',{met
 
 test('固定ポストは本人の元投稿だけを登録し、有効化時刻とIDを保存する',async()=>{
  let s={enabled:true,mode:'auto',start_time:'00:00',end_time:'00:00',weekdays:[0,1,2,3,4,5,6],delay_minutes:5,delay_mode:'instant',tones:['cute'],adapt_tone:true,custom_prompt:'',max_chars:180,use_history:true};
+ let shareTarget='https://www.threads.com/@hana/post/ABC?xmt=test';
  globalThis.fetch=async(url,opts={})=>{
   url=String(url);const b=typeof opts.body==='string'?JSON.parse(opts.body):{};
+  if(url.includes('threads.com/share/')){
+    assert.equal(opts.redirect,'manual');
+    assert.equal(opts.headers,undefined);
+    return new Response(null,{status:302,headers:{location:shareTarget}});
+  }
   if(url.includes('auth/v1/user'))return response({id:'owner'});
   if(url.includes('hanako_reply_settings')){if(opts.method==='PATCH')s={...s,...b};return response([s]);}
   if(url.includes('/me?'))return response({id:'threads-owner',username:'hana'});
   if(url.includes('/me/threads?'))return response({data:[{id:'pin-id',text:'固定ポスト',is_reply:false,permalink:'https://www.threads.net/@hana/post/ABC/'}]});
   throw Error('Unexpected request '+url);
  };
- let result=await invoke({action:'save',settings:{...s,pinned_post_enabled:true,pinned_post_url:'https://www.threads.net/@hana/post/ABC/?x=1'}});
+ let result=await invoke({action:'save',settings:{...s,pinned_post_enabled:true,pinned_post_url:'https://www.threads.com/share/F8nL_h0G5'}});
  assert.equal(result.status,200);
  assert.equal(s.pinned_post_id,'pin-id');assert.equal(s.pinned_post_text,'固定ポスト');assert.ok(Date.parse(s.pinned_started_at));
+ assert.equal(s.pinned_post_url,'https://www.threads.com/@hana/post/ABC');
  assert.equal(s.delay_mode,'instant');
+ const started=s.pinned_started_at;
+ result=await invoke({action:'save',settings:{...s,pinned_post_url:'https://www.threads.net/@hana/post/ABC/?x=1'}});
+ assert.equal(result.status,200);assert.equal(s.pinned_started_at,started);
+ shareTarget='https://example.com/@hana/post/ABC';
+ result=await invoke({action:'save',settings:{...s,pinned_post_url:'https://www.threads.com/share/F8nL_h0G5'}});
+ assert.equal(result.status,400);assert.equal(s.pinned_post_id,'pin-id');
  result=await invoke({action:'save',settings:{...s,pinned_post_url:'https://www.threads.com/@other/post/XYZ'}});
  assert.equal(result.status,400);assert.equal(s.pinned_post_id,'pin-id');
  result=await invoke({action:'save',settings:{...s,pinned_post_url:'https://example.com/@hana/post/ABC'}});

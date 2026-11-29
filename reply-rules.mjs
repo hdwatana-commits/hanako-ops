@@ -99,7 +99,7 @@ export function validateSettings(input) {
     const raw=input.pinned_post_url.trim();
     if(raw){
       let url;try{url=new URL(raw);}catch{throw new Error('Threadsの投稿URLを入力してください');}
-      if(url.protocol!=='https:'||!['www.threads.net','threads.net','www.threads.com','threads.com'].includes(url.hostname)||!/^\/@[a-zA-Z0-9._]+\/post\/[a-zA-Z0-9_-]+\/?$/.test(url.pathname)||url.username||url.password||url.port)throw new Error('Threadsの投稿URLを入力してください');
+      if(url.protocol!=='https:'||!['www.threads.net','threads.net','www.threads.com','threads.com'].includes(url.hostname)||!/^\/(?:@[a-zA-Z0-9._]+\/post\/[a-zA-Z0-9_-]+|share\/[a-zA-Z0-9_-]+)\/?$/.test(url.pathname)||url.username||url.password||url.port)throw new Error('Threadsの投稿URLを入力してください');
       value.pinned_post_url='https://www.threads.com'+url.pathname.replace(/\/$/,'');
     }else value.pinned_post_url='';
   }

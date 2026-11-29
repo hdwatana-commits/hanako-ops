@@ -441,6 +441,32 @@ async function replyTargetPosts(s?:any) {
   }
   return posts;
 }
+async function expandPinnedShareUrl(raw:string) {
+  let url=new URL(raw);
+  if(!url.pathname.startsWith('/share/'))return raw;
+  for(let hop=0;hop<5;hop++){
+    if(url.protocol!=='https:'||!['threads.com','www.threads.com','threads.net','www.threads.net'].includes(url.hostname)||url.username||url.password||url.port)throw new Error('Threadsの共有先URLを確認できませんでした');
+    if(/^\/@[a-zA-Z0-9._]+\/post\/[a-zA-Z0-9_-]+\/?$/.test(url.pathname))return 'https://www.threads.com'+url.pathname.replace(/\/$/,'');
+    const response=await fetch(url.toString(),{redirect:'manual',signal:AbortSignal.timeout(15000)});
+    const location=response.headers.get('location');
+    if(response.status>=300&&response.status<400&&location){
+      await response.body?.cancel();
+      url=new URL(location,url);
+      continue;
+    }
+    if(response.ok){
+      const html=await response.text();
+      const canonical=html.match(/<link\b[^>]*\brel=["']canonical["'][^>]*\bhref=["']([^"']+)["']/i)?.[1];
+      if(canonical){
+        url=new URL(canonical.replace(/&#0*64;|&#x0*40;|&commat;/gi,'@').replace(/&amp;/gi,'&'),url);
+        continue;
+      }
+    }
+    throw new Error('共有リンクを開けませんでした。通常の投稿URLでも保存できます');
+  }
+  throw new Error('共有リンクの転送先を確認できませんでした。通常の投稿URLを入力してください');
+}
+
 async function resolvePinnedPost(url:string) {
   const requested=new URL(url);
   let after:string|undefined;
@@ -957,7 +983,9 @@ Deno.serve(async request=>{
       }
       if(value.pinned_post_enabled!==undefined||value.pinned_post_url!==undefined){
         const active=value.pinned_post_enabled??current.pinned_post_enabled;
-        const url=value.pinned_post_url??current.pinned_post_url??'';
+        const inputUrl=value.pinned_post_url??current.pinned_post_url??'';
+        const url=inputUrl?await expandPinnedShareUrl(inputUrl):'';
+        if(value.pinned_post_url!==undefined)value.pinned_post_url=url;
         if(active&&!url)throw new Error('固定ポストのURLを入力してください');
         if(url!==current.pinned_post_url||active&&!current.pinned_post_id){
           if(url){

@@ -1,7 +1,7 @@
 import {createGifReplyPanel,createGifPreview} from './gif-reply-ui.mjs?v=9';
 import { renderReplyAnalytics } from './reply-analytics.mjs?v=2';
 import { FAN_PROFILE_FIELDS } from './fan-profile.mjs?v=3';
-import { TONES } from './reply-rules.mjs?v=18';
+import { TONES } from './reply-rules.mjs?v=19';
 const section=document.createElement('section');
 section.id='threads-replies'; section.className='view';
 section.innerHTML=`
@@ -14,7 +14,7 @@ section.innerHTML=`
 <label>開始時間（日本時間）<input name="start_time" type="time" value="09:00" required></label>
 <label>終了時間（日本時間）<input name="end_time" type="time" value="23:00" required></label>
 <label>返信速度モード<select name="delay_mode"><option value="normal">通常モード（5〜45分ランダム）</option><option value="instant">即返信モード（コメントから3分後）</option><option value="relaxed">ゆったりモード（1〜2時間ランダム）</option></select></label><p class="reply-help">通常は5〜45分、ゆったりは1〜2時間のランダム、即返信はコメントから3分後に返信可能になります。切り替えて「クラウドに保存」で待機中のコメントにも適用します。稼働時間外・混雑・API制限時はさらに遅れることがあります。</p><label>自動返信NG対象者<textarea name="ng_users" rows="4" placeholder="ユーザー名を1行ずつ（@付きでも可）"></textarea></label><label>自動返信NGワード<textarea name="ng_words" rows="4" placeholder="除外するワードを1行ずつ"></textarea></label><p class="reply-help">NG対象者はユーザー名の完全一致、NGワードはコメント本文の部分一致。大文字・小文字や全角・半角の違いを同一視します。各200件まで。登録後は「クラウドに保存」を押してください。</p>
-<label class="reply-check"><input name="pinned_post_enabled" type="checkbox"> 固定ポストへの自動返信を有効にする</label><label>固定ポストのURL<input name="pinned_post_url" type="url" placeholder="https://www.threads.com/@…/post/…"></label><p class="reply-help">固定ポストは常時対象です。有効化以降のコメントに1〜2時間後に返信します。稼働時間とAPIの制限により遅れる場合があります。</p><label>自動返信の対象ポスト数<select name="post_limit"><option value="1">最新1件</option><option value="2" selected>最新2件</option><option value="3">最新3件</option><option value="4">最新4件</option></select></label><label>返信の最大文字数<input name="max_chars" type="number" min="20" max="500" value="180" required></label></div>
+<label class="reply-check"><input name="pinned_post_enabled" type="checkbox"> 固定ポストへの自動返信を有効にする</label><label>固定ポストのURL<input name="pinned_post_url" type="url" placeholder="https://www.threads.com/@…/post/…"></label><p class="reply-help">共有リンク（/share/）も登録できます。固定ポストは常時対象です。有効化以降のコメントに1〜2時間後に返信します。稼働時間とAPIの制限により遅れる場合があります。</p><label>自動返信の対象ポスト数<select name="post_limit"><option value="1">最新1件</option><option value="2" selected>最新2件</option><option value="3">最新3件</option><option value="4">最新4件</option></select></label><label>返信の最大文字数<input name="max_chars" type="number" min="20" max="500" value="180" required></label></div>
 <p class="reply-help">同じ開始・終了時間は24時間。日付をまたぐ場合は開始曜日を基準にします。時間外のコメントは次の稼働時間まで待機します。</p>
 <p class="reply-help" id="replyConnectionHelp">接続先を選んで「クラウドに保存」で変更します。APIキーはSupabaseのSecretsに登録してください。Geminiの日次枠に達したらOpenAIに切り替え、毎日17:05（日本時間）以降にGeminiへ戻します。</p>
 <fieldset><legend>稼働する曜日</legend><div class="reply-choices">${['日','月','火','水','木','金','土'].map((x,i)=>`<label><input type="checkbox" name="weekdays" value="${i}" checked> ${x}</label>`).join('')}</div></fieldset>
