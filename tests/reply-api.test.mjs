@@ -34,6 +34,50 @@ await import('../supabase/functions/threads-replies/index.ts');
 const response=value=>new Response(JSON.stringify(value),{headers:{'Content-Type':'application/json'}});
 const invoke=(body,headers={})=>handler(new Request('https://function.test',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer owner',...headers},body:JSON.stringify(body)}));
 
+test('一時的なDB読み取りエラーだけを再試行し、書き込みは再送しない',async()=>{
+ let reads=0,writes=0;let c={comment_id:'retry-db',status:'failed'};
+ globalThis.fetch=async(url,opts={})=>{url=String(url);
+  if(url.includes('auth/v1/user'))return response({id:'owner'});
+  if(url.includes('hanako_reply_settings')){if(opts.method==='PATCH')return response([{}]);reads++;return reads===1?new Response('',{status:500}):response([{}]);}
+  if(url.includes('rpc/hanako_reply_lock'))return response(true);
+  if(url.includes('hanako_reply_comments')){if(opts.method==='PATCH'){writes++;return new Response('',{status:500});}return response([c]);}
+  throw Error('Unexpected '+url);
+ };
+ const r=await invoke({action:'retry',commentId:c.comment_id});assert.equal(r.status,400);assert.equal(reads,2);assert.equal(writes,1);
+});
+
+test('お疲れ様・ちゃんと・キティちゃんを宛名と誤判定せず、最終候補にも普段の口調を指定する',async()=>{
+ for(const text of ['お疲れ様！ちゃんと帰れたんだね☺️','キティちゃんだったんだね、かわいい🤭']){
+  let generations=0,c={post_id:'test-post',comment_id:'format-safe',username:'guest',comment_text:'キティちゃんだったよ。帰って来た！',status:'generating'};
+  const s={enabled:true,mode:'draft',start_time:'00:00',end_time:'00:00',weekdays:[0,1,2,3,4,5,6],use_history:false,tones:['cute'],max_chars:180,custom_prompt:'',ai_provider:'openai',openai_ready:true};
+  globalThis.fetch=async(url,opts={})=>{url=String(url);const b=typeof opts.body==='string'?JSON.parse(opts.body):{};
+   if(url.includes('auth/v1/user'))return response({id:'owner'});if(url.includes('rpc/hanako_reply_lock'))return response(true);if(url.includes('rpc/hanako_reply_claim'))return response(c);if(url.includes('hanako_reply_settings'))return response([s]);
+   if(url.includes('hanako_reply_comments')){if(opts.method==='PATCH')c={...c,...b};return response([]);}if(url.includes('/me?'))return response({id:'threads-owner',username:'hana'});if(url.includes('/me/threads?'))return response({data:[{id:'test-post'}]});
+   if(url.includes('api.openai.com')){generations++;if(generations===3)assert.match(b.instructions,/敬語にせず/);return response({status:'completed',output:[{type:'message',content:[{type:'output_text',text:generations<3?'ありがとうございます':text}]}]});}
+   throw Error('Unexpected '+url);
+  };
+  const r=await invoke({action:'run'});assert.equal(r.status,200,JSON.stringify(await r.json()));assert.equal(c.status,'draft');assert.equal(generations,3);
+ }
+});
+
+test('未公開動画の準備が5分を超えたときだけ文章で継続し、手動返信済みと公開結果不明は再送しない',async()=>{
+ for(const scenario of ['timeout','manual','unknown']){
+  let posts=0;let c={comment_id:'slow-video',post_id:'test-post',username:'guest',comment_text:'💕',reply_text:'ありがとう💕',status:'uncertain',reply_retry_once:true,container_id:'slow-container',error:scenario==='unknown'?'投稿結果が不明です。Threads側を確認してください。自動再送はしません':'GIF動画の準備を5分待ちました。公開せず停止しました。状態を確認してください',reply_gif:{provider:'GIPHY',gif_id:'Alpha123',scene:'affection',delivery:'video',preparing_started_at:new Date(Date.now()-360000).toISOString()}};
+  const s={enabled:true,mode:'auto',use_history:false,start_time:'00:00',end_time:'00:00',weekdays:[0,1,2,3,4,5,6],gif_reply:{enabled:true,rate:100,emoji_enabled:true,video_mode:true,items:[{gif_id:'Alpha123',scene:'affection',label:'a',enabled:true}]},threads_publish_state:{status:'available',checked_at:new Date().toISOString()}};
+  directReplies=()=>({data:scenario==='manual'?[{id:'manual-reply',is_reply_owned_by_me:true}]:[]});
+  globalThis.fetch=async(url,opts={})=>{url=String(url);const b=typeof opts.body==='string'?JSON.parse(opts.body):{};
+   if(url.includes('auth/v1/user'))return response({id:'owner'});if(url.includes('hanako_reply_settings'))return response([s]);if(url.includes('rpc/hanako_reply_lock'))return response(true);if(url.includes('rpc/hanako_reply_claim'))return response(null);
+   if(url.includes('hanako_reply_comments')){if(opts.method==='PATCH'){c={...c,...b};return response([c]);}return response(url.includes('status=in.(publishing,uncertain)')?[c]:[]);}
+   if(url.includes('/me?'))return response({id:'threads-owner',username:'hana'});if(url.includes('/me/threads?'))return response({data:[{id:'test-post'}]});
+   if(url.includes('/slow-container?'))return response({status:'IN_PROGRESS'});
+   if(url.endsWith('/me/threads')){assert.equal(opts.body.get('media_type'),'TEXT');posts++;return response({id:'text-container'});}
+   if(url.includes('/text-container?'))return response({status:'FINISHED'});if(url.endsWith('/me/threads_publish'))return response({id:'text-reply'});
+   throw Error('Unexpected '+url);
+  };
+  try{const r=await invoke({action:'run'});assert.equal(r.status,200,JSON.stringify(await r.json()));assert.equal(posts,scenario==='timeout'?1:0);assert.equal(c.status,scenario==='timeout'?'published':scenario==='manual'?'skipped':'uncertain');}finally{directReplies=null;}
+ }
+});
+
 test('固定ポストは本人の元投稿だけを登録し、有効化時刻とIDを保存する',async()=>{
  let s={enabled:true,mode:'auto',start_time:'00:00',end_time:'00:00',weekdays:[0,1,2,3,4,5,6],delay_minutes:5,delay_mode:'instant',tones:['cute'],adapt_tone:true,custom_prompt:'',max_chars:180,use_history:true};
  let shareTarget='https://www.threads.com/@hana/post/ABC?xmt=test';
