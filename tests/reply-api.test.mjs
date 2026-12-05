@@ -34,6 +34,20 @@ await import('../supabase/functions/threads-replies/index.ts');
 const response=value=>new Response(JSON.stringify(value),{headers:{'Content-Type':'application/json'}});
 const invoke=(body,headers={})=>handler(new Request('https://function.test',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer owner',...headers},body:JSON.stringify(body)}));
 
+test('保留監査は本人返信と未公開コンテナを確認し、結果不明の投稿を再送しない',async()=>{
+ let writes=0;
+ const rows=[{comment_id:'held-safe',post_id:'test-post',status:'uncertain',container_id:'held-container'},{comment_id:'held-unknown',post_id:'test-post',status:'uncertain'}];
+ globalThis.fetch=async(url,opts={})=>{url=String(url);
+  if(url.includes('auth/v1/user'))return response({id:'owner'});
+  if(url.includes('/me?'))return response({id:'threads-owner',username:'hana'});
+  if(url.includes('hanako_reply_comments'))return response(rows);
+  if(url.includes('/held-container?'))return response({status:'FINISHED'});
+  if(opts.method==='POST')writes++;
+  throw Error('Unexpected '+url);
+ };
+ const r=await invoke({action:'check',audit_held:true});assert.equal(r.status,200);const b=await r.json();assert.equal(b.results[0].status,'unpublished');assert.equal(b.results[1].status,'unresolved');assert.equal(writes,0);
+});
+
 test('一時的なDB読み取りエラーだけを再試行し、書き込みは再送しない',async()=>{
  let reads=0,writes=0;let c={comment_id:'retry-db',status:'failed'};
  globalThis.fetch=async(url,opts={})=>{url=String(url);

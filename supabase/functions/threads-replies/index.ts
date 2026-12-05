@@ -595,6 +595,21 @@ async function auditFailedReplies() {
   }
   return result;
 }
+async function auditHeldReplies(after='') {
+  await checkThreadsOwner();
+  const rows=await db(`hanako_reply_comments?${filter()}&is_owner=eq.false&status=in.(uncertain,publishing,draft)&reply_id=is.null${after?'&comment_id=gt.'+encodeURIComponent(after):''}&order=comment_id&limit=10`);
+  const results=[];
+  for(const c of rows){
+    if(c.status==='publishing'&&Date.now()-Date.parse(c.reply_runtime?.started_at||c.created_at)<600000)continue;
+    try{
+      if(await skipIfReplied(c)){results.push({comment_id:c.comment_id,status:'skipped'});continue;}
+      if(!c.container_id){results.push({comment_id:c.comment_id,status:'unresolved'});continue;}
+      const state=await meta(c.container_id,{fields:'id,status,error_message'});
+      results.push({comment_id:c.comment_id,status:['FINISHED','ERROR','EXPIRED'].includes(state.status)?'unpublished':'unresolved',container_status:state.status});
+    }catch{results.push({comment_id:c.comment_id,status:'unresolved'});}
+  }
+  return {results,next:rows.length===10?rows.at(-1).comment_id:null};
+}
 async function diagnoseReplyGifs() {
   const rows=await db(`hanako_reply_comments?${filter()}&status=in.(uncertain,publishing)&reply_gif=not.is.null&container_id=not.is.null&select=comment_id,container_id&order=commented_at.desc&limit=10`);
   const containers=[];
@@ -921,6 +936,7 @@ Deno.serve(async request=>{
       }
       if(body.gif_status===true)return respond(await diagnoseReplyGifs());
       if(body.audit_failed===true)return respond(await auditFailedReplies());
+      if(body.audit_held===true)return respond(await auditHeldReplies(typeof body.after==='string'?body.after:''));
       if(body.provider==='openai') {
         if(!await db('rpc/hanako_reply_lock','POST',{owner_id:owner()}))return respond({status:'busy'});
         try {const result=await checkConnections('openai');const current=await settings();await updateSettings({openai_ready:result.openai.ok,...(result.openai.ok&&effectiveReplyProvider(current)==='openai'?{ai_retry_at:null,last_error:''}:{})});return respond(result);}
