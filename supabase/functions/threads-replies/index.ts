@@ -755,6 +755,7 @@ async function publish(c: any,automatic=false,resumeContainer=false) {
   }
   if(c.reply_gif?.delivery==='video'&&!resumeContainer)c={...c,reply_gif:{...c.reply_gif,preparing_started_at:new Date().toISOString()}};
   await updateComment(c.comment_id,{status:'publishing',error:'',reply_automatic:automatic,reply_text:c.reply_text,reply_gif:c.reply_gif});
+  let publicationAttempted=false;
   try {
     let container:any,gifFallback=c.gif_fallback_note||'';
     try {container=resumeContainer?{id:c.container_id}:await meta('me/threads',{media_type:c.reply_gif?.delivery==='video'?'VIDEO':'TEXT',text:c.reply_text,reply_to_id:c.comment_id,...(c.reply_gif?.delivery==='video'?{video_url:gifVideoUrl(c.reply_gif.gif_id)}:c.reply_gif?{gif_attachment:JSON.stringify({gif_id:c.reply_gif.gif_id,provider:'GIPHY'})}:{})},'POST');}
@@ -812,11 +813,15 @@ async function publish(c: any,automatic=false,resumeContainer=false) {
       if(!await db('rpc/hanako_instagram_claim','POST',{owner_id:owner(),fan_username:c.username,target_comment_id:c.comment_id}))throw new Error('日付変更後のInstagram案内上限です');
     }
     const beforePublish=await threadsPublishingState();if(threadsBlocked(beforePublish,c.reply_gif?.delivery==='video')){await deferForThreadsLimit(c,new ThreadsRateLimitError(429,'Threadsの上限回復を待機しています'));return;}
+    publicationAttempted=true;
     const result=await meta('me/threads_publish',{creation_id:container.id},'POST');
     if(!result.id) throw new Error('Threads投稿結果IDがありません');
     await updateComment(c.comment_id,{status:'published',reply_id:result.id,reply_published_at:new Date().toISOString(),reply_automatic:automatic,error:gifFallback,reply_runtime:{...c.reply_runtime,threads_quota_wait:false}});
   } catch(e) {
     if(e instanceof ThreadsRateLimitError){await deferForThreadsLimit(c,e);return;}
+    if(!publicationAttempted&&e instanceof ThreadsReadError&&[400,403,404].includes(e.status)&&/code (?:10|100) \/.*\[POST me\/threads\]/.test(e.message)){
+      await updateComment(c.comment_id,{status:'skipped',next_attempt_at:null,error:'Meta側の権限・公開範囲の制限により、このコメントには返信できません · '+e.message});return;
+    }
     await updateComment(c.comment_id,{status:'uncertain',error:'投稿結果が不明です。Threads側を確認してください。自動再送はしません'+(c.reply_gif&&e instanceof ThreadsReadError?' · '+e.message:'')}).catch(()=>{});
     throw e;
   }
