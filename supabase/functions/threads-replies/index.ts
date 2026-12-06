@@ -306,7 +306,7 @@ ${INSTAGRAM_PROMPT}\nnickname_requested_nowがtrueなら、今のコメントで
   const directInvitationFallback=()=>{
     if(isInstagram||attempt!==2||replyLanguageHint(c.comment_text)!=='ja')return '';
     const comment=String(c.comment_text||'');
-    if(!/(?:会いたい|お会いしたい|会ってみたい|会おう|デート|連絡先|電話したい|通話したい|DMして)/iu.test(comment))return '';
+    if(!/(?:会いたい|お会いしたい|会ってみたい|会おう|デート|連絡先|電話したい|通話したい|DMして|LINE|L1NE|ライン)/iu.test(comment))return '';
     if(/つらい|辛い|苦しい|入院|不安|死にたい|落ち込|寂し|嫌われ/u.test(comment))return '';
     if(/[?？]/u.test(comment)&&!/^(?:会えますか|会える|デートしない|連絡先を教えて)[?？]/u.test(comment.trim()))return '';
     const candidates=/夢/u.test(comment)
