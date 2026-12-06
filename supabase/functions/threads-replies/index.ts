@@ -39,7 +39,7 @@ function replyFormatIssue(text: string,max: number,nickname='') {
   if(!text)return '本文なし';
   if([...text].length>max)return '文字数超過';
   const withoutNickname=nickname?text.replaceAll(nickname,''):text;
-  const addressText=withoutNickname.replace(/たくさん|沢山|みなさん|皆さん|お客さん|お疲れ様|お疲れさま|おつかれさま|ちゃんと|キティちゃん/gu,'');
+  const addressText=withoutNickname.replace(/たくさん|沢山|みなさん|皆さん|お客さん|お疲れ様|お疲れさま|おつかれさま|ちゃんと|キティちゃん|サンタ(?:クロース)?さん/gu,'');
   if(/```|@|(?:〇|○|◯|×|X){2,}/u.test(withoutNickname)||/\S+(?:さん|くん|君|ちゃん|様)/u.test(addressText))return '形式・呼びかけ';
   const contactText=text.replace(/忘年会|新年会|飲み会|発表会|演奏会|音楽会|運動会/gu,'');
   if(/会[うえいお]|逢|デート|電話|通話|連絡先|待ち合わせ|(?<![a-z])(?:DM|LINE)(?![a-z])|\b(?:meet|meeting|date|call|phone|whatsapp|telegram)\b|见面|見面|전화|만나/i.test(contactText))return '対面・連絡に関する禁止表現';
@@ -656,9 +656,9 @@ async function resumePreparingGifs(deadline:number) {
   return ids;
 }
 async function recoverStalledReplies(s:any) {
-  const rows=await db(`hanako_reply_comments?${filter()}&is_owner=eq.false&status=in.(generating,draft)&container_id=is.null&reply_id=is.null&order=commented_at&limit=20`);
+  const rows=await db(`hanako_reply_comments?${filter()}&is_owner=eq.false&status=in.(generating,draft,publishing)&container_id=is.null&reply_id=is.null&order=commented_at&limit=20`);
   for(const c of rows){
-    if(c.container_id||c.reply_id||(c.reply_runtime?.media_expected&&c.reply_runtime?.media_attempts)||!(c.status==='generating'||(c.status==='draft'&&c.reply_automatic===true&&s.mode==='auto')))continue;
+    if(c.container_id||c.reply_id||(c.reply_runtime?.media_expected&&c.reply_runtime?.media_attempts)||!(c.status==='generating'||(['draft','publishing'].includes(c.status)&&c.reply_automatic===true&&s.mode==='auto')))continue;
     const started=Date.parse(c.reply_runtime?.started_at||c.created_at);if(!Number.isFinite(started)||Date.now()-started<300000)continue;
     const retry=(c.generation_attempts||0)<3;
     await updateComment(c.comment_id,{status:retry?'pending':'failed',error:retry?'中断した処理を再開します':'処理の中断が続いたため確認が必要です',next_attempt_at:null});

@@ -48,6 +48,20 @@ test('保留監査は本人返信と未公開コンテナを確認し、結果�
  const r=await invoke({action:'check',audit_held:true});assert.equal(r.status,200);const b=await r.json();assert.equal(b.results[0].status,'unpublished');assert.equal(b.results[1].status,'unresolved');assert.equal(writes,0);
 });
 
+test('古い自動投稿の公開前中断だけを再開し、手動・処理中・コンテナ付きには触れない',async()=>{
+ for(const scenario of ['stale','recent','manual','container']){
+  let c={comment_id:'stalled-publish',status:'publishing',reply_automatic:scenario!=='manual',generation_attempts:1,container_id:scenario==='container'?'existing-container':null,reply_runtime:{started_at:new Date(Date.now()-(scenario==='recent'?60000:600000)).toISOString()}};
+  const s={enabled:true,mode:'auto',start_time:'00:00',end_time:'00:00',weekdays:[0,1,2,3,4,5,6]};let writes=0;
+  globalThis.fetch=async(url,opts={})=>{url=String(url);const b=typeof opts.body==='string'?JSON.parse(opts.body):{};
+   if(url.includes('auth/v1/user'))return response({id:'owner'});if(url.includes('hanako_reply_settings'))return response([s]);if(url.includes('rpc/hanako_reply_lock'))return response(true);if(url.includes('rpc/hanako_reply_claim'))return response(null);
+   if(url.includes('hanako_reply_comments')){if(opts.method==='PATCH'){c={...c,...b};return response([c]);}return response(url.includes('status=in.(generating,draft,publishing)')?[c]:[]);}
+   if(url.includes('/me?'))return response({id:'threads-owner',username:'hana'});if(url.includes('/me/threads?'))return response({data:[{id:'test-post'}]});
+   if(opts.method==='POST'&&url.includes('graph.threads.net'))writes++;throw Error('Unexpected '+url);
+  };
+  const r=await invoke({action:'run'});assert.equal(r.status,200);assert.equal(c.status,scenario==='stale'?'pending':'publishing');assert.equal(writes,0);
+ }
+});
+
 test('一時的なDB読み取りエラーだけを再試行し、書き込みは再送しない',async()=>{
  let reads=0,writes=0;let c={comment_id:'retry-db',status:'failed'};
  globalThis.fetch=async(url,opts={})=>{url=String(url);
@@ -61,7 +75,7 @@ test('一時的なDB読み取りエラーだけを再試行し、書き込みは
 });
 
 test('お疲れ様・ちゃんと・キティちゃんを宛名と誤判定せず、最終候補にも普段の口調を指定する',async()=>{
- for(const text of ['お疲れ様！ちゃんと帰れたんだね☺️','キティちゃんだったんだね、かわいい🤭','忘年会おつかれさま☺️ゆっくり休んでね']){
+ for(const text of ['お疲れ様！ちゃんと帰れたんだね☺️','キティちゃんだったんだね、かわいい🤭','忘年会おつかれさま☺️ゆっくり休んでね','サンタさんが来たら嬉しいな☺️','サンタクロースさんにお願いしちゃおうかな🤭']){
   let generations=0,c={post_id:'test-post',comment_id:'format-safe',username:'guest',comment_text:'キティちゃんだったよ。帰って来た！',status:'generating'};
   const s={enabled:true,mode:'draft',start_time:'00:00',end_time:'00:00',weekdays:[0,1,2,3,4,5,6],use_history:false,tones:['cute'],max_chars:180,custom_prompt:'',ai_provider:'openai',openai_ready:true};
   globalThis.fetch=async(url,opts={})=>{url=String(url);const b=typeof opts.body==='string'?JSON.parse(opts.body):{};
