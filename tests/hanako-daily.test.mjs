@@ -7,13 +7,15 @@ import vm from "node:vm";
 
 const source = fs.readFileSync(path.resolve("supabase/functions/hanako-daily/index.ts"), "utf8");
 
-function worker(fetch = async () => { throw new Error("unexpected fetch"); }) {
+function worker(fetch = async () => { throw new Error("unexpected fetch"); }, runRoomMorning = async () => "disabled") {
   let handler;
   const context = vm.createContext({
     Deno: { env: { get: (name) => ({ SUPABASE_URL: "https://example.supabase.co", SUPABASE_SERVICE_ROLE_KEY: "service", OPENAI_API_KEY: "test", HANAKO_OWNER_USER_ID: "owner", HANAKO_CRON_SECRET: "cron" })[name] || "" }, serve: (fn) => { handler = fn; } },
     fetch,
+    runRoomMorning,
     Response,
     FormData,
+    Headers,
     Blob,
     AbortSignal,
     TextEncoder,
@@ -23,7 +25,7 @@ function worker(fetch = async () => { throw new Error("unexpected fetch"); }) {
     setTimeout,
     crypto,
   });
-  vm.runInContext(stripTypeScriptTypes(source), context);
+  vm.runInContext(stripTypeScriptTypes(source.replace(/^import [^\n]+\n/, "")), context);
   context.handleRequest = handler;
   return context;
 }
@@ -160,4 +162,20 @@ test("image edit sends the private identity reference and keeps 4:5 portrait out
   assert.equal(await request.body.get("image[]").text(), "reference-bytes");
   assert.equal(request.headers.Authorization, "Bearer test");
   assert.equal(new TextDecoder().decode(image), "jpeg-bytes");
+});
+
+test("ROOM morning work runs only after the existing SNS queue is empty", async () => {
+  let checked = false;
+  const context = worker(async (url) => {
+    assert.match(url, /hanako_claim_daily_image/);
+    return Response.json(null);
+  }, async ({ ownerId }) => {
+    checked = true;
+    assert.equal(ownerId, "owner");
+    return "ready";
+  });
+  const result = await context.handleRequest({ method: "POST", headers: new Headers({ "x-cron-secret": "cron" }) });
+  assert.equal(result.status, 200);
+  assert.deepEqual(await result.json(), { status: "idle", roomStatus: "ready" });
+  assert.equal(checked, true);
 });

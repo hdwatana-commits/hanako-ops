@@ -1,3 +1,5 @@
+import { runRoomMorning } from "./room-morning.ts";
+
 // Cron-only. The owner explicitly opts in to using their selected private photo
 // as an image-generation reference; no private URLs are returned to the browser.
 const base = Deno.env.get("SUPABASE_URL") || "";
@@ -11,7 +13,10 @@ Deno.serve(async (request) => {
   let draft: any = null;
   try {
     draft = await db("/rest/v1/rpc/hanako_claim_daily_image", "POST", { owner_id: Deno.env.get("HANAKO_OWNER_USER_ID") });
-    if (!draft) return respond({ status: "idle" });
+    if (!draft) {
+      const roomStatus = await runRoomMorning({ base, key, ownerId: Deno.env.get("HANAKO_OWNER_USER_ID") || "" }).catch(() => "unavailable");
+      return respond({ status: "idle", roomStatus });
+    }
     const paths: string[] = Array.isArray(draft.image_paths) ? [...draft.image_paths] : [];
     const look = chooseLook(draft);
     const imageCount = look.imageCount === 4 ? 4 : 3;
@@ -74,7 +79,10 @@ function chooseLook(draft: any) {
     "dailyGirlLocationHomeIntercomWall", "dailyGirlLocationLinenCabinetDoor", "dailyGirlLocationResidentialHedgeWall", "dailyGirlLocationQuietRollerShutter", "dailyGirlLocationNeighborhoodTileWall",
     "dailyGirlLocationNarrowLaneCorner", "dailyGirlLocationOrdinaryFencePath", "dailyGirlLocationUtilityPoleShadowWall", "dailyGirlLocationPedestrianStoneEdge", "dailyGirlLocationBackstreetWhiteGarage",
   );
-  const overrides: Record<string, string> = fixed ? Object.fromEntries(Object.entries(saved).filter(([name, value]) => name in defaults && typeof value === "string" && value && value !== "自動")) : {};
+  const overrides: Record<string, string> = fixed ? Object.fromEntries(Object.entries(saved).filter((entry): entry is [string, string] => {
+    const [name, value] = entry;
+    return Object.hasOwn(defaults, name) && typeof value === "string" && value !== "" && value !== "自動";
+  })) : {};
   if (!allowedLocationIds.includes(saved.locationId)) delete overrides.location;
   // The queue snapshots this count. Never reinterpret an in-progress legacy draft.
   const imageCount = saved.imageCount === 4 ? 4 : 3;
@@ -196,7 +204,7 @@ async function signPrivateImage(path: string, ownerPrefix: string) {
 
 async function upload(path: string, image: Uint8Array) {
   const response = await fetch(`${base}/storage/v1/object/${bucket}/${encodePath(path)}`, {
-    method: "POST", headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "image/jpeg", "x-upsert": "true" }, body: image,
+    method: "POST", headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "image/jpeg", "x-upsert": "true" }, body: new Uint8Array(image),
   });
   if (!response.ok) throw new Error(`Image save: ${response.status} ${await response.text()}`);
 }

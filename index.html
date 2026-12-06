@@ -1819,6 +1819,13 @@
               <h3>投稿カレンダー</h3>
               <button id="clearCalendar">完了済みを整理</button>
             </div>
+            <article id="roomMorningDraft" class="calendar-item" aria-label="楽天ROOMの朝コーデ下書き">
+              <strong>楽天ROOMの朝コーデ下書き</strong>
+              <p class="muted" id="roomMorningMessage" aria-live="polite">同期ログイン後に確認できます。</p>
+              <div id="roomMorningContent"></div>
+              <button id="refreshRoomMorning" type="button">朝コーデを更新</button>
+              <button id="toggleRoomMorning" type="button" hidden>毎朝の作成をオン</button>
+            </article>
             <div class="calendar-list" id="calendarList"></div>
           </div>
         </section>
@@ -2005,7 +2012,8 @@
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
     <script src="room-review-generator.js?v=253"></script>
     <script src="hanako-four-shot-plans.js?v=1"></script>
-    <script src="app.js?v=422"></script>
+    <script src="app.js?v=429"></script>
+    <script src="room-morning-ui.js?v=1"></script>
     <script type="module" src="sns-studio.mjs?v=2"></script>
     <script type="module" src="reel-maker.mjs?v=29"></script>
     <script type="module" src="threads-replies.js?v=55"></script>

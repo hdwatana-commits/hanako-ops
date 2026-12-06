@@ -1,4 +1,4 @@
-const CACHE_NAME = "hanako-room-ops-v428";
+const CACHE_NAME = "hanako-room-ops-v429";
 const PERSISTENT_CACHES = new Set([CACHE_NAME, "hanako-private-photo-previews-v1"]);
 const APP_SHELL = [
   "./gif-replies.mjs?v=9", "./gif-reply-ui.mjs?v=9",
@@ -26,7 +26,8 @@ const APP_SHELL = [
   "./index.html",
   "./styles.css?v=418",
   "./hanako-four-shot-plans.js?v=1",
-    "./app.js?v=422",
+    "./app.js?v=429",
+    "./room-morning-ui.js?v=1",
   "./cloud-sync.js?v=307",
   "./ops-engine.js?v=222",
   "./ops-phase2-engine.js?v=222",
@@ -433,7 +434,8 @@ const CORE_SHELL = [
   "./index.html",
     "./styles.css?v=418",
     "./hanako-four-shot-plans.js?v=1",
-    "./app.js?v=422",
+    "./app.js?v=429",
+    "./room-morning-ui.js?v=1",
     "./cloud-sync.js?v=307",
     "./ops-engine.js?v=222",
     "./ops-phase2-engine.js?v=222",
