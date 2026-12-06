@@ -3,6 +3,11 @@ import assert from 'node:assert/strict';
 let handler; let dailyPlanReads=0; let directReplies=null; let countResult=0;let noteAllowed=true;let noteClaimed=true;
 let vault={}, vaultWrites=0, vaultReads=0, fetchMock;let openaiVault=null;
 Object.defineProperty(globalThis,'fetch',{configurable:true,get:()=>fetchMock,set:fn=>{fetchMock=async(url,opts={})=>{
+  if(String(url).includes('/rpc/hanako_reply_fan_stats')){
+   const input=JSON.parse(opts.body);assert.equal(input.owner_id,'owner');assert.ok(input.fan_username);
+   const result=await fn(String(url).replace('/hanako_reply_fan_stats','/hanako_reply_fans'),opts);
+   const rows=await result.json();return response((rows||[]).find(x=>x.username===input.fan_username)||{});
+  }
   if(String(url).includes('/rpc/hanako_daily_activity_get')){dailyPlanReads++;return response({day_jst:new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Tokyo'}),activity_code:'shopping',day_kind:'holiday',answer_ja:'今日はお買い物を楽しむ日だよ☺️'});}
   if(String(url).includes('/rpc/hanako_instagram_available'))return response(true);
   if(String(url).includes('/rpc/hanako_instagram_claim'))return response(true);

@@ -264,8 +264,7 @@ async function generateWithProvider(s: any,c: any,attempt=0): Promise<string> {
   const history=isInstagram ? (c.instagram_history||[]) : s.use_history ? await db(`hanako_reply_comments?${filter()}&username=eq.${encodeURIComponent(c.username)}&comment_id=neq.${encodeURIComponent(c.comment_id)}&commented_at=lte.${encodeURIComponent(c.commented_at||new Date().toISOString())}&order=commented_at.desc&limit=20&select=comment_id,comment_text,reply_text,post_text,commented_at,status,reply_id`) : [];
   const ids=history.map((h:any)=>h.comment_id).filter(Boolean);
   const manual=!isInstagram&&ids.length ? await db(`hanako_reply_comments?${filter()}&is_owner=eq.true&parent_id=in.(${ids.map((id:string)=>encodeURIComponent(id)).join(',')})&select=comment_id,parent_id,comment_text,commented_at&order=commented_at.asc`) : [];
-  const fans=s.use_history ? await db('rpc/hanako_reply_fans','POST',{owner_id:owner()}) : [];
-  const stats=(fans||[]).find((f:any)=>f.username===c.username)||{};
+  const stats=s.use_history ? await db('rpc/hanako_reply_fan_stats','POST',{owner_id:owner(),fan_username:c.username})||{} : {};
   const relationship=relationshipLevel(stats);
   const conversation=[...history].reverse().map((h:any)=>({post:h.post_text,comment:h.comment_text,at:h.commented_at,replies:[...new Set([...(h.status==='published'&&h.reply_text?[h.reply_text]:[]),...manual.filter((r:any)=>r.parent_id===h.comment_id).map((r:any)=>r.comment_text)])]}));
   const recentReplies=isInstagram ? [...new Set([...conversation.flatMap((h:any)=>h.replies).slice(-3),...(c.instagram_recent_replies||[])])] : conversation.flatMap((h:any)=>h.replies).slice(-3);
