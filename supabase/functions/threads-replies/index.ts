@@ -41,7 +41,8 @@ function replyFormatIssue(text: string,max: number,nickname='') {
   const withoutNickname=nickname?text.replaceAll(nickname,''):text;
   const addressText=withoutNickname.replace(/たくさん|沢山|みなさん|皆さん|お客さん|お疲れ様|お疲れさま|おつかれさま|ちゃんと|キティちゃん/gu,'');
   if(/```|@|(?:〇|○|◯|×|X){2,}/u.test(withoutNickname)||/\S+(?:さん|くん|君|ちゃん|様)/u.test(addressText))return '形式・呼びかけ';
-  if(/会[うえいお]|逢|デート|電話|通話|連絡先|待ち合わせ|(?<![a-z])(?:DM|LINE)(?![a-z])|\b(?:meet|meeting|date|call|phone|whatsapp|telegram)\b|见面|見面|전화|만나/i.test(text))return '対面・連絡に関する禁止表現';
+  const contactText=text.replace(/忘年会|新年会|飲み会|発表会|演奏会|音楽会|運動会/gu,'');
+  if(/会[うえいお]|逢|デート|電話|通話|連絡先|待ち合わせ|(?<![a-z])(?:DM|LINE)(?![a-z])|\b(?:meet|meeting|date|call|phone|whatsapp|telegram)\b|见面|見面|전화|만나/i.test(contactText))return '対面・連絡に関する禁止表現';
   return '';
 }
 const invalidReply = (text: string,max: number,nickname='') => Boolean(replyFormatIssue(text,max,nickname));

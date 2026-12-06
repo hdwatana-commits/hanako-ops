@@ -61,7 +61,7 @@ test('一時的なDB読み取りエラーだけを再試行し、書き込みは
 });
 
 test('お疲れ様・ちゃんと・キティちゃんを宛名と誤判定せず、最終候補にも普段の口調を指定する',async()=>{
- for(const text of ['お疲れ様！ちゃんと帰れたんだね☺️','キティちゃんだったんだね、かわいい🤭']){
+ for(const text of ['お疲れ様！ちゃんと帰れたんだね☺️','キティちゃんだったんだね、かわいい🤭','忘年会おつかれさま☺️ゆっくり休んでね']){
   let generations=0,c={post_id:'test-post',comment_id:'format-safe',username:'guest',comment_text:'キティちゃんだったよ。帰って来た！',status:'generating'};
   const s={enabled:true,mode:'draft',start_time:'00:00',end_time:'00:00',weekdays:[0,1,2,3,4,5,6],use_history:false,tones:['cute'],max_chars:180,custom_prompt:'',ai_provider:'openai',openai_ready:true};
   globalThis.fetch=async(url,opts={})=>{url=String(url);const b=typeof opts.body==='string'?JSON.parse(opts.body):{};
