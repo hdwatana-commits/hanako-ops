@@ -66,6 +66,11 @@ export function inWindow(settings, now = new Date()) {
   return settings.weekdays.includes(weekday) && (start === end || (time >= start && time < end));
 }
 export const NOTE_ARTICLE_URL='https://note.com/hanako47258/n/n45ba7166f498';
+export function dailyReplyMode(now=new Date()){
+ const parts=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Tokyo',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(now).map(p=>[p.type,p.value]));
+ const time=parts.hour+':'+parts.minute;
+ return time>='06:15'&&time<'08:00'?'instant':time>='13:00'&&time<'18:00'?'relaxed':'normal';
+}
 export function specialCodeReply(value){
  const text=String(value||'').normalize('NFKC');
  if(/[?？]|(?:もし|例えば|買わない|買いません|言ってない|言っていない|と言えば|って言えば|と言ったら|って言ったら|どういう意味)/.test(text))return '';
@@ -106,6 +111,7 @@ export function validateSettings(input) {
   if(input.post_limit!==undefined){if(!Number.isInteger(input.post_limit)||input.post_limit<1||input.post_limit>4)throw new Error('対象ポスト数は1〜4件です');value.post_limit=input.post_limit;}
   if(input.ai_provider!==undefined){if(!['gemini','openai'].includes(input.ai_provider))throw new Error('返信AIが不正です');value.ai_provider=input.ai_provider;}
   if(input.delay_mode!==undefined){if(!['normal','instant','relaxed'].includes(input.delay_mode))throw new Error('返信速度モードが不正です');value.delay_mode=input.delay_mode;}
+  if(input.daily_mode!==undefined){if(typeof input.daily_mode!=='boolean')throw new Error('日常モードはチェックで選択してください');value.daily_mode=input.daily_mode;}
   if (input.ai_connection !== undefined) {
     if (!['default','secondary','third'].includes(input.ai_connection)) throw new Error('Gemini接続が不正です');
     value.ai_connection=input.ai_connection;

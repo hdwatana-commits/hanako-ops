@@ -1,7 +1,7 @@
 import {createGifReplyPanel,createGifPreview} from './gif-reply-ui.mjs?v=9';
 import { renderReplyAnalytics } from './reply-analytics.mjs?v=2';
 import { FAN_PROFILE_FIELDS } from './fan-profile.mjs?v=3';
-import { TONES } from './reply-rules.mjs?v=21';
+import { TONES, dailyReplyMode } from './reply-rules.mjs?v=22';
 const section=document.createElement('section');
 section.id='threads-replies'; section.className='view';
 section.innerHTML=`
@@ -13,7 +13,7 @@ section.innerHTML=`
 <label>返信を作るAI<select name="ai_provider"><option value="gemini">Gemini</option><option value="openai">OpenAI GPT-6 Luna</option></select></label><label>Geminiの接続先<select name="ai_connection"><option value="default">接続1（現在のアカウント）</option><option value="secondary">接続2</option><option value="third">接続3</option></select></label>
 <label>開始時間（日本時間）<input name="start_time" type="time" value="09:00" required></label>
 <label>終了時間（日本時間）<input name="end_time" type="time" value="23:00" required></label>
-<label>返信速度モード<select name="delay_mode"><option value="normal">通常モード（5〜45分ランダム）</option><option value="instant">即返信モード（コメントから3分後）</option><option value="relaxed">ゆったりモード（1〜2時間ランダム）</option></select></label><p class="reply-help">通常は5〜45分、ゆったりは1〜2時間のランダム、即返信はコメントから3分後に返信可能になります。切り替えて「クラウドに保存」で待機中のコメントにも適用します。稼働時間外・混雑・API制限時はさらに遅れることがあります。</p><label>自動返信NG対象者<textarea name="ng_users" rows="4" placeholder="ユーザー名を1行ずつ（@付きでも可）"></textarea></label><label>自動返信NGワード<textarea name="ng_words" rows="4" placeholder="除外するワードを1行ずつ"></textarea></label><p class="reply-help">NG対象者はユーザー名の完全一致、NGワードはコメント本文の部分一致。大文字・小文字や全角・半角の違いを同一視します。各200件まで。登録後は「クラウドに保存」を押してください。</p>
+<label class="reply-check"><input type="checkbox" name="daily_mode"> 日常モード（時間帯に合わせて返信速度を自動切替）</label><p class="reply-help">日本時間で6:15〜8:00は即返信、8:00〜13:00は通常、13:00〜18:00はゆったり、18:00〜翌6:15は通常に切り替わります。開始・終了時間と曜日の設定を優先し、稼働時間外は停止します。固定ポストは1〜2時間後の返信を維持します。</p><p id="replyDailyModeState" class="reply-help" role="status"></p><label>返信速度モード（日常モードOFF時）<select name="delay_mode"><option value="normal">通常モード（5〜45分ランダム）</option><option value="instant">即返信モード（コメントから3分後）</option><option value="relaxed">ゆったりモード（1〜2時間ランダム）</option></select></label><p class="reply-help">通常は5〜45分、ゆったりは1〜2時間のランダム、即返信はコメントから3分後に返信可能になります。切り替えて「クラウドに保存」で待機中のコメントにも適用します。稼働時間外・混雑・API制限時はさらに遅れることがあります。</p><label>自動返信NG対象者<textarea name="ng_users" rows="4" placeholder="ユーザー名を1行ずつ（@付きでも可）"></textarea></label><label>自動返信NGワード<textarea name="ng_words" rows="4" placeholder="除外するワードを1行ずつ"></textarea></label><p class="reply-help">NG対象者はユーザー名の完全一致、NGワードはコメント本文の部分一致。大文字・小文字や全角・半角の違いを同一視します。各200件まで。登録後は「クラウドに保存」を押してください。</p>
 <label class="reply-check"><input name="pinned_post_enabled" type="checkbox"> 固定ポストへの自動返信を有効にする</label><label>固定ポストのURL<input name="pinned_post_url" type="url" placeholder="https://www.threads.com/@…/post/…"></label><p class="reply-help">共有リンク（/share/）も登録できます。固定ポストは常時対象です。有効化以降のコメントに1〜2時間後に返信します。稼働時間とAPIの制限により遅れる場合があります。</p><label>自動返信の対象ポスト数<select name="post_limit"><option value="1">最新1件</option><option value="2" selected>最新2件</option><option value="3">最新3件</option><option value="4">最新4件</option></select></label><label>返信の最大文字数<input name="max_chars" type="number" min="20" max="500" value="180" required></label></div>
 <p class="reply-help">同じ開始・終了時間は24時間。日付をまたぐ場合は開始曜日を基準にします。時間外のコメントは次の稼働時間まで待機します。</p>
 <p class="reply-help" id="replyConnectionHelp">接続先を選んで「クラウドに保存」で変更します。APIキーはSupabaseのSecretsに登録してください。Geminiの日次枠に達したらOpenAIに切り替え、毎日17:05（日本時間）以降にGeminiへ戻します。</p>
@@ -76,6 +76,7 @@ async function load(){
   $('#replyFields').disabled=false;form.querySelector('[type="submit"]').disabled=false;$('#replyRun').disabled=!data.connected;$('#replyCheck').disabled=false;
   if(!data.settings.ai_connection)connectionSelect.value='default';
   form.elements.namedItem('delay_mode').value=data.settings.delay_mode||'normal';
+  form.elements.namedItem('daily_mode').checked=data.settings.daily_mode===true;updateDailyModeState();
   $('#replyConnectionHelp').textContent='下のAPIキー登録欄で登録し、接続先を選んで「クラウドに保存」で変更します。Geminiの日次枠に達すると、接続済みのOpenAIで返信します。毎日17:05（日本時間）以降にGeminiを再試行します。OpenAI利用分は従量課金です。';
   $('#replyKeyFields').disabled=false;renderKeyState();
   status(`${data.settings.enabled?'有効':'停止中'} · ${data.settings.mode==='auto'?'自動投稿':'下書きのみ'} · ${data.connected?'API設定あり（接続の動作確認は今すぐ確認から）':'Threads・AIのサーバー設定が必要です'}${data.settings.last_error?' · '+data.settings.last_error:''}`);
@@ -102,7 +103,14 @@ $('#replyLoad').onclick=()=>task(load);
 $('#replyThreadsQuota').onclick=()=>task(async()=>{status('Threadsの上限の回復を確認しています。');const result=await call('check',{threads_quota:true});await load();status(result.status==='limited'?(result.scope==='video'?'動画枠の上限が続いています。回復まで文章・絵文字だけで返信します。':'Metaの返信上限が続いています。返信を保留して回復を確認します。'):result.status==='available'?'Threadsの返信枠を確認できました。待機中の返信を順次再開します。':'Threadsの上限状態を取得できませんでした。');});
 $('#replyCheck').onclick=()=>task(async()=>{status('ThreadsとAIの接続を確認しています。');const result=await call('check');$('#replyCheckResult').textContent=[`AI（${result.openai.provider||'openai'} / ${result.openai.model}）: ${result.openai.ok?'返信生成OK':result.openai.error||'キー未設定'}`,`Threads: ${result.threads.ok?'接続OK（'+result.threads.username+'）':result.threads.error||'認証未設定'}`,result.openai.sample?'生成例: '+result.openai.sample:''].filter(Boolean).join('\n');status(result.ready?'ThreadsとAIの接続を確認しました。': '接続結果を確認してください。');});
 $('#replyRun').onclick=()=>task(async()=>{const result=await call('run');await load();status(({quota_wait:'AIの利用上限です。待機中のコメントは後で再試行します。',openai_not_ready:'OpenAIの接続テストを完了してください。返信は待機中です。',busy:'処理中です。少し待って再度読み込んでください。',off:'自動処理は停止中です。',outside_window:'コメントを確認しました。返信は次の稼働時間まで待機します。',skipped:'本人の返信を確認したためスキップしました。',processed:'返信を1件処理しました。',idle:'コメントを確認しました。ページを順番に収集中です。'})[result.status]||result.status);});
-form.onsubmit=e=>{e.preventDefault();task(async()=>{const f=new FormData(form);await call('save',{settings:{enabled:f.has('enabled'),mode:f.get('mode'),ai_connection:f.get('ai_connection'),ai_provider:f.get('ai_provider'),start_time:f.get('start_time'),end_time:f.get('end_time'),weekdays:f.getAll('weekdays').map(Number),delay_minutes:5,delay_mode:f.get('delay_mode'),ng_users:String(f.get('ng_users')||'').split(/\r?\n/),ng_words:String(f.get('ng_words')||'').split(/\r?\n/),tones:f.getAll('tones'),adapt_tone:f.has('adapt_tone'),custom_prompt:f.get('custom_prompt'),pinned_post_enabled:f.has('pinned_post_enabled'),pinned_post_url:String(f.get('pinned_post_url')||''),post_limit:Number(f.get('post_limit')),max_chars:Number(f.get('max_chars')),use_history:f.has('use_history')}});await load();status('返信設定をクラウドに保存しました。');});};
+function updateDailyModeState(){
+ const daily=form.elements.namedItem('daily_mode').checked;
+ form.elements.namedItem('delay_mode').disabled=daily;
+ $('#replyDailyModeState').textContent=daily?'日常モードの現在の速度：'+({instant:'即返信（3分後）',normal:'通常（5〜45分）',relaxed:'ゆったり（1〜2時間）'})[dailyReplyMode()]+'。変更後は「クラウドに保存」で反映します。':'手動で選んだ返信速度を使います。';
+}
+form.elements.namedItem('daily_mode').addEventListener('change',updateDailyModeState);
+setInterval(updateDailyModeState,60000);
+form.onsubmit=e=>{e.preventDefault();task(async()=>{const f=new FormData(form);await call('save',{settings:{enabled:f.has('enabled'),mode:f.get('mode'),ai_connection:f.get('ai_connection'),ai_provider:f.get('ai_provider'),start_time:f.get('start_time'),end_time:f.get('end_time'),weekdays:f.getAll('weekdays').map(Number),delay_minutes:5,delay_mode:form.elements.namedItem('delay_mode').value,daily_mode:f.has('daily_mode'),ng_users:String(f.get('ng_users')||'').split(/\r?\n/),ng_words:String(f.get('ng_words')||'').split(/\r?\n/),tones:f.getAll('tones'),adapt_tone:f.has('adapt_tone'),custom_prompt:f.get('custom_prompt'),pinned_post_enabled:f.has('pinned_post_enabled'),pinned_post_url:String(f.get('pinned_post_url')||''),post_limit:Number(f.get('post_limit')),max_chars:Number(f.get('max_chars')),use_history:f.has('use_history')}});await load();status('返信設定をクラウドに保存しました。');});};
 $('#replyFilter').onchange=renderQueue;$('#replySearch').oninput=renderFans;
 $('#replyHistoryClose').onclick=()=>$('#replyHistoryPanel').hidden=true;
 $('#replyMore').onclick=()=>task(()=>showHistory(person,true));
