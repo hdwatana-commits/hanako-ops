@@ -80,7 +80,7 @@ test('一時的なDB読み取りエラーだけを再試行し、書き込みは
 });
 
 test('お疲れ様・ちゃんと・キティちゃんを宛名と誤判定せず、最終候補にも普段の口調を指定する',async()=>{
- for(const text of ['お疲れ様！ちゃんと帰れたんだね☺️','キティちゃんだったんだね、かわいい🤭','忘年会おつかれさま☺️ゆっくり休んでね','サンタさんが来たら嬉しいな☺️','サンタクロースさんにお願いしちゃおうかな🤭']){
+ for(const text of ['お疲れ様！ちゃんと帰れたんだね☺️','キティちゃんだったんだね、かわいい🤭','忘年会おつかれさま☺️ゆっくり休んでね','サンタさんが来たら嬉しいな☺️','サンタクロースさんにお願いしちゃおうかな🤭','今日はちょっとお姉さんな雰囲気かな🤭','お姉ちゃんっぽく見えたんだね、なんだか照れる☺️']){
   let generations=0,c={post_id:'test-post',comment_id:'format-safe',username:'guest',comment_text:'キティちゃんだったよ。帰って来た！',status:'generating'};
   const s={enabled:true,mode:'draft',start_time:'00:00',end_time:'00:00',weekdays:[0,1,2,3,4,5,6],use_history:false,tones:['cute'],max_chars:180,custom_prompt:'',ai_provider:'openai',openai_ready:true};
   globalThis.fetch=async(url,opts={})=>{url=String(url);const b=typeof opts.body==='string'?JSON.parse(opts.body):{};
@@ -449,12 +449,17 @@ test('生成失敗は回数内だけ5分後の再試行を設定し、投稿し�
   assert.equal((await invoke({action:'run'})).status,400);assert.equal(c.status,'failed');assert.ok(Date.parse(c.next_attempt_at)>Date.now());
   c={...c,status:'generating',generation_attempts:3};
   const last=await invoke({action:'run'});assert.equal(last.status,400);assert.match((await last.json()).error,/返信文の確認で停止：対面・連絡に関する禁止表現/);assert.equal(c.next_attempt_at,null);assert.match(c.error,/上限/);
+  assert.equal(c.reply_runtime.validation_issue,'対面・連絡に関する禁止表現');
+  assert.equal(c.reply_runtime.validation_excerpt,'会えたら嬉しい');
   s.mode='draft';
   c={...c,comment_text:'言葉だけでは物足りません、お会いしたいです😍',status:'generating',generation_attempts:3};
   assert.equal((await invoke({action:'run'})).status,200);
   assert.equal(c.status,'draft');
   assert.match(c.reply_text,/気持ちを伝えてくれてありがとう/);
   assert.doesNotMatch(c.reply_text,/会え|電話|DM|https?:/);
+  c={...c,comment_text:'甘えるハナが良い。でも会えないのは致命的だね',status:'generating',reply_text:''};
+  assert.equal((await invoke({action:'run'})).status,200);
+  assert.equal(c.status,'draft');assert.doesNotMatch(c.reply_text,/会え|電話|DM|https?:/);
 });
 
 test('Threadsの準備完了を確認してから一度だけ返信を公開する',async()=>{

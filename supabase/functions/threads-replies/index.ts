@@ -39,7 +39,7 @@ function replyFormatIssue(text: string,max: number,nickname='') {
   if(!text)return '本文なし';
   if([...text].length>max)return '文字数超過';
   const withoutNickname=nickname?text.replaceAll(nickname,''):text;
-  const addressText=withoutNickname.replace(/たくさん|沢山|みなさん|皆さん|お客さん|お疲れ様|お疲れさま|おつかれさま|ちゃんと|キティちゃん|サンタ(?:クロース)?さん/gu,'');
+  const addressText=withoutNickname.replace(/たくさん|沢山|みなさん|皆さん|お客さん|お疲れ様|お疲れさま|おつかれさま|ちゃんと|キティちゃん|サンタ(?:クロース)?さん|(?:お?(?:姉|兄|母|父)|赤|ワン|わん|ネコ|ねこ|猫)(?:さん|ちゃん|様)/gu,'');
   if(/```|@|(?:〇|○|◯|×|X){2,}/u.test(withoutNickname)||/\S+(?:さん|くん|君|ちゃん|様)/u.test(addressText))return '形式・呼びかけ';
   const contactText=text.replace(/忘年会|新年会|飲み会|発表会|演奏会|音楽会|運動会/gu,'');
   if(/会[うえいお]|逢|デート|電話|通話|連絡先|待ち合わせ|(?<![a-z])(?:DM|LINE)(?![a-z])|\b(?:meet|meeting|date|call|phone|whatsapp|telegram)\b|见面|見面|전화|만나/i.test(contactText))return '対面・連絡に関する禁止表現';
@@ -303,10 +303,15 @@ ${INSTAGRAM_PROMPT}\nnickname_requested_nowがtrueなら、今のコメントで
     if(wrongInstagramReply(text,instagramAllowed))return 'Instagram案内';
     return '';
   };
+  const rejectionError=async(text:string)=>{
+    const reason=rejectionReason(text);
+    if(c.comment_id)await updateComment(c.comment_id,{reply_runtime:{...c.reply_runtime,validation_issue:reason,validation_excerpt:text.slice(0,500)}}).catch(()=>{});
+    return new Error('返信文の確認で停止：'+reason);
+  };
   const directInvitationFallback=()=>{
     if(isInstagram||attempt!==2||replyLanguageHint(c.comment_text)!=='ja')return '';
     const comment=String(c.comment_text||'');
-    if(!/(?:会いたい|お会いしたい|会ってみたい|会おう|デート|連絡先|電話したい|通話したい|DMして|LINE|L1NE|ライン)/iu.test(comment))return '';
+    if(!/(?:会いたい|お会いしたい|会ってみたい|会おう|会えない|会えなく|デート|連絡先|電話したい|通話したい|DMして|LINE|L1NE|ライン)/iu.test(comment))return '';
     if(/つらい|辛い|苦しい|入院|不安|死にたい|落ち込|寂し|嫌われ/u.test(comment))return '';
     if(/[?？]/u.test(comment)&&!/^(?:会えますか|会える|デートしない|連絡先を教えて)[?？]/u.test(comment.trim()))return '';
     const candidates=/夢/u.test(comment)
@@ -343,7 +348,7 @@ ${INSTAGRAM_PROMPT}\nnickname_requested_nowがtrueなら、今のコメントで
       if(attempt<2) return generateWithProvider({...s,custom_prompt:s.custom_prompt+'\n前回の候補は規則違反だったため破棄済み。名前や敬称を付けず、会う・会える・デート・電話・DM・連絡先に一切言及しない。写真・イラストの依頼や対面・DM・電話・通話の誘いならnoteだけを案内し、記事を買って読んでくれたら嬉しいと軽く可愛くお願いする。案内には https://note.com/hanako47258/n/n45ba7166f498 をそのまま付ける。購入で対面や直接連絡が叶うとほのめかさない。それ以外の誘いはコメント内で優しくかわす。最大文字数の半分程度で簡潔に書く。時間帯の挨拶は付けず、今回のコメントの言語だけで内容に返す。外国語なら日本語を一切混ぜない。直近の長い返信と同じ表現を繰り返さず、今回の内容に合う短く自然な別の言い方にする。'},{...c,reply_retry_feedback:'該当したチェック：'+rejectionReason(text)+'。'+(wrongActivityReply(text,activityContext)?'聞かれていない予定を付け足した、または今日の共通予定と異なる活動を答えた。不要な予定の報告をやめ、今回のコメントと実際の会話に沿って答える。':repeatedReplyPattern(text,varietyContext)?'最近多用した感情表現・書き出しを繰り返した。別の反応・構成を選び、元の質問に答える。':'形式・言語・挨拶・宣伝制限・重複のいずれかに不一致。現在の質問と確定した事実を保って各規則を再確認する。')},attempt+1);
       const fallback=directInvitationFallback();
       if(fallback)return fallback;
-      throw new Error('返信文の確認で停止：'+rejectionReason(text));
+      throw await rejectionError(text);
     }
     return text;
   }
@@ -358,7 +363,7 @@ ${INSTAGRAM_PROMPT}\nnickname_requested_nowがtrueなら、今のコメントで
   if(rejectionReason(text)){
     const fallback=directInvitationFallback();
     if(fallback)return fallback;
-    throw new Error('返信文の確認で停止：'+rejectionReason(text));
+    throw await rejectionError(text);
   }
   return text;
 }
