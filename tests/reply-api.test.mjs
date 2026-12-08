@@ -39,6 +39,38 @@ await import('../supabase/functions/threads-replies/index.ts');
 const response=value=>new Response(JSON.stringify(value),{headers:{'Content-Type':'application/json'}});
 const invoke=(body,headers={})=>handler(new Request('https://function.test',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer owner',...headers},body:JSON.stringify(body)}));
 
+test('AI提供元の一時障害は生成回数を消費せず段階的に待機し、別のAIや公開へ進まない',async()=>{
+ for(const provider of ['gemini','openai']){
+  let s={enabled:true,mode:'draft',start_time:'00:00',end_time:'00:00',weekdays:[0,1,2,3,4,5,6],tones:['cute'],max_chars:180,custom_prompt:'',use_history:false,ai_provider:provider,openai_ready:true};
+  let c={comment_id:'service-test',post_id:'test-post',username:'guest',comment_text:'今日の服かわいいね',status:'generating',generation_attempts:3};
+  let phase='503',calls=0,wrongProvider=0,writes=0;secrets.GEMINI_API_KEY='test-service-key';
+  globalThis.fetch=async(url,opts={})=>{url=String(url);const b=typeof opts.body==='string'?JSON.parse(opts.body):{};
+   if(url.includes('auth/v1/user'))return response({id:'owner'});if(url.includes('hanako_reply_settings')){if(opts.method==='PATCH')s={...s,...b};return response([s]);}
+   if(url.includes('rpc/hanako_reply_lock'))return response(true);if(url.includes('rpc/hanako_reply_claim'))return response(c);
+   if(url.includes('hanako_reply_comments')){if(opts.method==='PATCH')c={...c,...b};return response([]);}
+   if(url.includes('/me?'))return response({id:'threads-owner',username:'hana'});if(url.includes('/me/threads?'))return response({data:[{id:'test-post'}]});
+   if(url.includes('generativelanguage.googleapis.com')||url.includes('api.openai.com')){
+    calls++;if(url.includes('generativelanguage.googleapis.com')!==(provider==='gemini'))wrongProvider++;
+    if(phase==='network')throw Error('private network detail');
+    if(phase!=='ok')return new Response(JSON.stringify({error:{message:'unavailable'}}),{status:Number(phase)});
+    return provider==='gemini'?response({candidates:[{finishReason:'STOP',content:{parts:[{text:'コーデを気に入ってもらえて嬉しいな☺️'}]}}]}):response({status:'completed',output:[{type:'message',content:[{type:'output_text',text:'コーデを気に入ってもらえて嬉しいな☺️'}]}]});
+   }
+   if(opts.method==='POST'&&url.includes('graph.threads.net'))writes++;
+   throw Error('Unexpected '+url);
+  };
+  try{
+   for(const [problem,minutes] of [['503',5],['502',10],['network',20],['503',60]]){
+    phase=problem;s.ai_retry_at=null;c={...c,status:'generating',generation_attempts:3};if(minutes===60)c.reply_runtime.ai_service_retries=20;
+    const r=await invoke({action:'run'});assert.equal(r.status,200);const b=await r.json();assert.equal(b.status,'ai_service_wait');assert.equal(c.status,'pending');assert.equal(c.generation_attempts,2);
+    assert.ok(Date.parse(b.retry_at)>Date.now()+(minutes*60-3)*1000);assert.ok(Date.parse(b.retry_at)<=Date.now()+minutes*60000);assert.doesNotMatch(c.error,/private|上限です|設定を確認/);
+   }
+   phase='ok';s.ai_retry_at=null;c={...c,status:'generating',generation_attempts:3};
+   const recovered=await invoke({action:'run'});assert.equal(recovered.status,200);assert.equal(c.status,'draft');assert.equal(c.reply_runtime.ai_service_retries,0);assert.equal(s.ai_retry_at,null);
+   assert.equal(writes,0);assert.equal(wrongProvider,0);assert.equal(calls,5);
+  }finally{delete secrets.GEMINI_API_KEY;}
+ }
+});
+
 test('保留監査は本人返信と未公開コンテナを確認し、結果不明の投稿を再送しない',async()=>{
  let writes=0;
  const rows=[{comment_id:'held-safe',post_id:'test-post',status:'uncertain',container_id:'held-container'},{comment_id:'held-unknown',post_id:'test-post',status:'uncertain'}];

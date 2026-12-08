@@ -51,6 +51,7 @@ function unwrapReplyText(text: string) {
   return trimmed.match(/^\x60{3}(?:text|plaintext)?[ \t]*\r?\n([\s\S]*?)\r?\n\x60{3}$/i)?.[1].trim()||trimmed;
 }
 class FreeQuotaError extends Error {}
+class AIServiceError extends Error {}
 class GeminiDailyQuotaError extends FreeQuotaError {}
 class ThreadsReadError extends Error {status:number;constructor(status:number,message:string){super(message);this.status=status;}}
 class ThreadsRateLimitError extends ThreadsReadError {}
@@ -61,12 +62,13 @@ const respond = (body: unknown,status=200) => new Response(JSON.stringify(body),
 async function api(url: string, options: RequestInit, label: string) {
   let response: Response;
   try { response=await fetch(url,{...options,signal:AbortSignal.timeout(45000)}); }
-  catch { throw new Error(`${label}: 通信または認証設定を確認してください`); }
+  catch { if(['Gemini返信生成','AI返信生成'].includes(label))throw new AIServiceError(`${label}: 一時的な通信障害です`);throw new Error(`${label}: 通信または認証設定を確認してください`); }
   let body=null;
   if(response.status!==204){
     try {body=await response.json();}
     catch {if(response.ok)throw new Error(`${label}: APIから読み取れない応答が返りました`);}
   }
+  if(['Gemini返信生成','AI返信生成'].includes(label)&&(response.status===408||response.status>=500))throw new AIServiceError(`${label}: 一時的なサービス障害です（HTTP ${response.status}）`);
   if(label==='Gemini返信生成'&&response.status===429&&geminiDailyQuota(body?.error))throw new GeminiDailyQuotaError('Geminiの日次利用枠に達しました');
   if(label==='AI返信生成'&&!response.ok) {
     const code=body?.error?.code;
@@ -850,6 +852,7 @@ async function processReplyComment(c:any,s:any,aiWait:boolean,checked:number) {
         const emoji=specialCodeReply(c.comment_text)||emojiReply(c.comment_text);
         if(aiWait&&!emoji){await updateComment(c.comment_id,{status:'pending',generation_attempts:Math.max(0,(c.generation_attempts||1)-1)});return {status:'quota_wait',retry_at:s.ai_retry_at};}
             const text=emoji||await generate(s,c);
+        if(!emoji&&c.reply_runtime.ai_service_retries){c={...c,reply_runtime:{...c.reply_runtime,ai_service_retries:0}};await updateComment(c.comment_id,{reply_runtime:c.reply_runtime});}
         const replyGif=await selectReplyGif(s,c,text);
         await updateComment(c.comment_id,{status:'draft',reply_text:text,reply_gif:replyGif,reply_automatic:s.mode==='auto',error:'',next_attempt_at:null});
         // Re-read after generation so OFF and changed hours take effect before posting.
@@ -857,6 +860,14 @@ async function processReplyComment(c:any,s:any,aiWait:boolean,checked:number) {
         if(fresh.enabled&&fresh.mode==='auto'&&(emoji||aiProvider(fresh)===aiProvider(s))&&inWindow(fresh)&&(emoji||(fresh.ai_connection||'default')===(s.ai_connection||'default'))) await publish({...c,reply_text:text,reply_gif:replyGif},true);
       } catch(e) {
         if(e instanceof ThreadsRateLimitError){await deferForThreadsLimit(c,e);return {status:'threads_rate_wait'};}
+        if(e instanceof AIServiceError){
+          const retries=(c.reply_runtime?.ai_service_retries||0)+1;
+          const minutes=Math.min(60,5*2**Math.min(retries-1,4));
+          const retry_at=new Date(Date.now()+minutes*60000).toISOString(),message=e.message+`。${minutes}分後に自動再試行します`;
+          await updateComment(c.comment_id,{status:'pending',error:message,next_attempt_at:null,generation_attempts:Math.max(0,(c.generation_attempts||1)-1),reply_runtime:{...c.reply_runtime,ai_service_retries:retries}});
+          await updateSettings({ai_retry_at:retry_at,last_error:message,last_run:new Date().toISOString()});
+          return {status:'ai_service_wait',retry_at};
+        }
         if(e instanceof FreeQuotaError) {
           await updateComment(c.comment_id,{status:'pending',error:e.message,generation_attempts:Math.max(0,(c.generation_attempts||1)-1)});
           const retry_at=new Date(Date.now()+3600000).toISOString();
@@ -907,12 +918,12 @@ async function run(action: string,body: any) {
       }
       c=aiWait?await claimEmoji():await db('rpc/hanako_reply_claim','POST',{owner_id:owner()});
       if(!c||seen.has(c.comment_id))break;seen.add(c.comment_id);
-      try{const result=await processReplyComment(c,s,aiWait,checked);processed++;lastStatus=result.status;if(result.status==='quota_wait'||result.status==='threads_rate_wait'){quota=result;break;}}
+      try{const result=await processReplyComment(c,s,aiWait,checked);processed++;lastStatus=result.status;if(['quota_wait','threads_rate_wait','ai_service_wait'].includes(result.status)){quota=result;break;}}
       catch(e){errors.push(e);}
     }
     if(quota)return quota;
     if(errors.length&&!processed&&!resumed.length)throw errors[0];
-    if(!c&&aiWait&&!resumed.length)return {status:effectiveReplyProvider(s)==='openai'&&s.openai_ready!==true?'openai_not_ready':'quota_wait',retry_at:s.ai_retry_at};
+    if(!c&&aiWait&&!resumed.length)return {status:effectiveReplyProvider(s)==='openai'&&s.openai_ready!==true?'openai_not_ready':/一時的な(?:サービス|通信)障害/.test(s.last_error||'')?'ai_service_wait':'quota_wait',retry_at:s.ai_retry_at};
     // Historical fan statistics are lower priority and keep their original cursors.
     let historyError='';
     if(!c&&!aiWait&&new Date().getUTCMinutes()%5===0)try{await scan(s,me);}catch(e){historyError=e instanceof Error?e.message:'履歴の収集に失敗しました';}
