@@ -60,6 +60,7 @@ export function mergeFanProfile(previous={},rows=[],{nicknameOnly=false}={}){
   };
   for(const [key,re] of Object.entries(checks)){
    const m=factsText.match(re);if(!m)continue;
+   if(['hobbies','music'].includes(key)&&/^(?:ある|あって|あります|あった|いっぱい|いくつ|いろいろ|色々|たくさん|ない|なく|何|なん|どれ|どん)/.test(m[1].trim()))continue;
    if(key==='age'&&(Number(m[1])<1||Number(m[1])>120))continue;
    if(key==='place'&&/\d|丁目|番地|号室|マンション|アパート/.test(m[1]))continue;
    const at=r.commented_at||'';if(result[key]?.at&&result[key].at>at)continue;

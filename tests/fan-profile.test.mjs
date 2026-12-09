@@ -1,5 +1,10 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {mergeFanProfile,fanReplyContext,profileNickname,safeNickname} from '../fan-profile.mjs';
 const row=(comment_text,commented_at='2026-10-10T00:00:00Z')=>({comment_id:'c1',comment_text,commented_at,is_owner:false});
+test('趣味や音楽の有無を話す表現を好みの名前として記録しない',()=>{
+ const previous={music:{value:'竹内まりや',at:'2026-01-01T00:00:00Z'}};
+ const result=mergeFanProfile(previous,[row('好きな音楽があって、\n好きな人もいて楽しい','2026-12-09T00:00:00Z'),row('趣味は色々あるよ','2026-12-09T00:01:00Z')]);
+ assert.equal(result.music.value,'竹内まりや');assert.equal(result.hobbies,undefined);
+});
 
 test('名前を呼ばなくて良いという希望と、根拠付きの趣味・音楽を保持する',()=>{
  const p=mergeFanProfile({nickname:{value:'たか',at:'2026-10-09T00:00:00Z'}},[row('名前呼ばなくて良いから 終わり')]);
