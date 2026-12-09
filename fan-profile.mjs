@@ -1,4 +1,4 @@
-export const FAN_PROFILE_FIELDS={foods:'好きな食べ物',vegetables:'好きな野菜',recommended_shops:'おすすめのお店',place:'本人が話した地域',age:'本人が話した年齢',character:'本人が話した性格',style:'本人が希望する会話・距離感'};
+export const FAN_PROFILE_FIELDS={foods:'好きな食べ物',vegetables:'好きな野菜',recommended_shops:'おすすめのお店',hobbies:'趣味・好きな話題',music:'好きな音楽・楽器',pets:'本人が話したペット',place:'本人が話した地域',age:'本人が話した年齢',character:'本人が話した性格',style:'本人が希望する会話・距離感',conversation_notes:'履歴からの会話メモ'};
 export function safeNickname(value){return typeof value==='string'&&/^[\p{L}\p{M}ー・]{2,20}$/u.test(value)&&!/(?:エロ|変態|奴隷|おじ|おば|童貞|処女|豚|ブス|バカ|馬鹿|会い|電話|sex|fuck|slave)/i.test(value);}
 export function japaneseUsername(value){
  const stem=String(value||'').split(/[._]/)[0].replace(/\d+$/,'').toLowerCase();
@@ -36,7 +36,7 @@ export function mergeFanProfile(previous={},rows=[],{nicknameOnly=false}={}){
   const nickAt=r.commented_at||'';
   const recentNickname=!result.nickname?.at||result.nickname.at<=nickAt;
   const recentStop=!result.nickname_stop?.at||result.nickname_stop.at<=nickAt;
-  const wantsChange=/(?:あだ名|呼び名|呼び方|名前).{0,16}(?:やめて|呼ばない|違う|変えて|変更|別の)|呼ばないで/.test(text);
+  const wantsChange=/(?:あだ名|呼び名|呼び方|名前).{0,16}(?:やめて|呼ばない|違う|変えて|変更|別の)|呼ばないで|(?:あだ名|呼び名|名前).{0,4}(?:呼ばなくて|使わなくて)(?:も)?(?:良い|いい)|(?:あだ名|呼び名|名前)(?:は|を)?(?:不要|いらない)/.test(text);
   const nickname=text.match(/(?:^|[。！？!?、,\n])\s*(?:(?:じゃあ|これからは|今度から|今後は|よかったら|できれば)[、,]?\s*)?(?:(?:私|僕|俺|自分)(?:のこと)?(?:を|は)\s*)?[「『"]?([\p{L}\p{M}ー・]{2,20})[」』"]?\s*[、,]?\s*(?:って|と)\s*呼んで(?:ください(?:ね)?|ほしい(?:な|です)?|くれると(?:嬉しい|うれしい)な?|くれたら(?:嬉しい|うれしい)な?|もらえますか|もらえる|くれる|ね|よ)?(?=$|[。！？!?、,\s~〜\p{Extended_Pictographic}])/u)
     ||text.match(/(?:^|[。！？!?、,\n])\s*(?:(?:私|僕|俺|自分)の)?(?:あだ名|呼び名|呼び方|名前)(?:は|を)\s*[「『]?([\p{L}\p{M}ー・]{2,20})[」』]?(?:がいい|にして(?:ほしい|ください|ね)?|に変えて(?:ほしい|ください|ね)?|に変更して)(?=$|[。！？!?、,\s~〜\p{Extended_Pictographic}])/u)
     ||text.match(/(?:^|[.!?\n])\s*(?:(?:from now on|actually),?\s+)?(?:please\s+)?call me\s+["“]?([\p{L}\p{M}]{2,20})["”]?(?:,?\s+please)?(?=$|[.!?\n\p{Extended_Pictographic}])/iu);
@@ -47,6 +47,9 @@ export function mergeFanProfile(previous={},rows=[],{nicknameOnly=false}={}){
   const factsText=text.replace(/[^。！？!?\n]*[?？]/g,'');
   if(/(?:じゃない|ではない|だったら|かもしれ|例えば|友達|妻|夫|彼女|彼氏)/.test(factsText))continue;
   const checks={
+   hobbies:/(?:^|[。！!\n])\s*(?:(?:私の|僕の|俺の)?(?:趣味|好きなアニメ|好きな映画|好きなゲーム)(?:は|が)|my (?:hobby|favou?rite (?:anime|movie|game)) is)\s*([^。！!\n.]{1,80})/i,
+   music:/(?:^|[。！!\n])\s*(?:(?:私の|僕の|俺の)?好きな(?:音楽|曲|歌手|楽器)(?:は|が)|my favou?rite (?:music|song|singer|instrument) is)\s*([^。！!\n.]{1,80})/i,
+   pets:/(?:私は|僕は|俺は|うちは|うちでは)\s*([^。！!\n]{0,50}?(?:犬|猫|インコ|うさぎ|ハムスター|ネコ|いぬ|ねこ))を飼って(?:います|る)/,
    recommended_shops:/(?:^|[。！!\n])\s*(?:(?:私の|僕の|俺の)?(?:おすすめ|お勧め|オススメ)(?:のお店|の店|のレストラン)(?:は|なら)|my recommended (?:restaurant|shop) is)\s*([^。！!\n.]{2,80})/i,
    foods:/(?:^|[。！!\n])\s*(?:(?:私は|僕は|俺は|自分は|私の|僕の|俺の)?好きな食べ物(?:は|が)|my favou?rite food is)\s*([^。！!\n.]{1,60})/i,
    vegetables:/(?:^|[。！!\n])\s*(?:(?:私は|僕は|俺は|自分は|私の|僕の|俺の)?好きな野菜(?:は|が)|my favou?rite vegetable is)\s*([^。！!\n.]{1,60})/i,
@@ -73,5 +76,5 @@ export function mergeFanProfile(previous={},rows=[],{nicknameOnly=false}={}){
 export function fanReplyContext(profile){
  if(!profile)return null;
  // Age and residence stay in the owner dashboard, not in AI personalization.
- return {nickname:profileNickname(profile,profile.username),preferences:Object.fromEntries(['foods','vegetables','recommended_shops','style'].filter(k=>profile.auto_profile?.[k]).map(k=>[k,{value:profile.auto_profile[k].value,kind:'本人の発言（要確認）'}])),owner_notes:profile.use_notes?profile.manual_notes||'':''};
+ return {nickname:profileNickname(profile,profile.username),preferences:Object.fromEntries(['foods','vegetables','recommended_shops','hobbies','music','pets','style'].filter(k=>profile.auto_profile?.[k]).map(k=>[k,{value:profile.auto_profile[k].value,kind:'本人の発言（要確認）'}])),owner_notes:profile.use_notes?profile.manual_notes||'':'',note_purchases:(profile.note_purchases||[]).filter(p=>['self_reported','confirmed'].includes(p.status)).slice(0,20).map(p=>({article_url:p.article_url,article_title:p.article_title,status:p.status}))};
 }

@@ -1,6 +1,15 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {mergeFanProfile,fanReplyContext,profileNickname,safeNickname} from '../fan-profile.mjs';
 const row=(comment_text,commented_at='2026-10-10T00:00:00Z')=>({comment_id:'c1',comment_text,commented_at,is_owner:false});
 
+test('名前を呼ばなくて良いという希望と、根拠付きの趣味・音楽を保持する',()=>{
+ const p=mergeFanProfile({nickname:{value:'たか',at:'2026-10-09T00:00:00Z'}},[row('名前呼ばなくて良いから 終わり')]);
+ assert.equal(profileNickname({auto_profile:p},'taka'),'');
+ const facts=mergeFanProfile({},[row('趣味は山歩き。好きな音楽はバロック。私は猫を飼ってる')]);
+ assert.equal(facts.hobbies.value,'山歩き');assert.equal(facts.music.value,'バロック');assert.equal(facts.pets.value,'猫');
+ assert.equal(fanReplyContext({auto_profile:facts}).preferences.music.value,'バロック');
+ assert.equal(fanReplyContext({note_purchases:[{article_url:'',article_title:'記事未特定',status:'self_reported'}]}).note_purchases[0].status,'self_reported');
+});
+
 test('短い呼びかけ希望はその表記で記録し、履歴オフでも今回の希望だけ反映する',()=>{
  const original={foods:{value:'寿司'},nickname:{value:'たかっち',at:'2026-10-09T00:00:00Z'}};
  for(const [text,expected] of [['タカって呼んで！','タカ'],['今後は「タカ兄」って呼んでもらえる？','タカ兄'],['ありがとう、タカって呼んで😊','タカ'],['Please call me Alex!','Alex']]){

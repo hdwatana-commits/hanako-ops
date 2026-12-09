@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 let handler; let dailyPlanReads=0; let directReplies=null; let countResult=0;let noteAllowed=true;let noteClaimed=true;
-let vault={}, vaultWrites=0, vaultReads=0, fetchMock;let openaiVault=null;
+let vault={}, vaultWrites=0, vaultReads=0, fetchMock;let openaiVault=null,fanProfileFixture=null;
 Object.defineProperty(globalThis,'fetch',{configurable:true,get:()=>fetchMock,set:fn=>{fetchMock=async(url,opts={})=>{
   if(String(url).includes('/rpc/hanako_reply_fan_stats')){
    const input=JSON.parse(opts.body);assert.equal(input.owner_id,'owner');assert.ok(input.fan_username);
@@ -14,7 +14,7 @@ Object.defineProperty(globalThis,'fetch',{configurable:true,get:()=>fetchMock,se
   if(String(url).includes('/rpc/hanako_note_available'))return response(noteAllowed);
   if(String(url).includes('/rpc/hanako_note_claim'))return response(noteClaimed);
   if(String(url).includes('/rpc/hanako_reply_analytics')){assert.equal(JSON.parse(opts.body).owner_id,'owner');return response({periods:[],daily:[],queue:{}});}
-  if(String(url).includes('/hanako_fan_profiles'))return response([]);
+  if(String(url).includes('/hanako_fan_profiles')){if(fanProfileFixture){if(opts.method==='PATCH')fanProfileFixture={...fanProfileFixture,...JSON.parse(opts.body)};return response([fanProfileFixture]);}return response([]);}
   if(String(url).includes('/rpc/hanako_fan_auto_save'))return new Response(null,{status:204});
   if(String(url).includes('username=ilike.')&&String(url).includes('select=comment_id,comment_text,commented_at,is_owner'))return response([]);
   if(String(url).includes('/rpc/hanako_reply_health')){const b=JSON.parse(opts.body);assert.equal(b.owner_id,'owner');assert.ok(Array.isArray(b.post_ids));return response({overdue:countResult,preparing:2,attention:1,attention_replies:[],overdue_replies:[]});}
@@ -38,6 +38,20 @@ globalThis.Deno={env:{get:name=>secrets[name]},serve:fn=>{handler=fn;}};
 await import('../supabase/functions/threads-replies/index.ts');
 const response=value=>new Response(JSON.stringify(value),{headers:{'Content-Type':'application/json'}});
 const invoke=(body,headers={})=>handler(new Request('https://function.test',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer owner',...headers},body:JSON.stringify(body)}));
+
+test('購入履歴は所有者だけ保存し、手動備考を保ち、削除した自己申告を再表示しない',async()=>{
+ const report={id:'comment:test',article_url:'https://note.com/hanako47258/n/n45ba7166f498',article_title:'テスト記事',status:'self_reported',source:'comment',reported_at:'2026-12-01T00:00:00Z',evidence_comment_id:'purchase-comment',evidence_text:'記事を買ったよ'};
+ fanProfileFixture={username:'guest',auto_profile:{note_purchases:[report]},manual_notes:'手書きの備考',note_purchases:[],note_purchase_ignored_ids:[]};
+ globalThis.fetch=async url=>{if(String(url).includes('auth/v1/user'))return response({id:'owner'});if(String(url).includes('hanako_reply_comments'))return response([]);throw Error('Unexpected '+url);};
+ try{
+  assert.equal((await invoke({action:'fan_purchases',username:'guest',purchases:[]},{'x-cron-secret':'cron'})).status,403);
+  assert.equal((await invoke({action:'fan_purchases',username:'guest',purchases:[{...report,source:'manual',status:'confirmed'}]})).status,200);
+  assert.equal(fanProfileFixture.note_purchases[0].status,'confirmed');assert.equal(fanProfileFixture.manual_notes,'手書きの備考');
+  assert.equal((await invoke({action:'fan_purchases',username:'guest',purchases:[]})).status,200);assert.ok(fanProfileFixture.note_purchase_ignored_ids.includes('comment:test'));
+  const loaded=await (await invoke({action:'fan_profile',username:'guest'})).json();assert.deepEqual(loaded.profile.note_purchases,[]);
+  assert.equal((await invoke({action:'fan_purchases',username:'guest',purchases:[{...report,article_url:'https://note.com/other/n/n45ba7166f498'}]})).status,400);
+ }finally{fanProfileFixture=null;}
+});
 
 test('AI提供元の一時障害は生成回数を消費せず段階的に待機し、別のAIや公開へ進まない',async()=>{
  for(const provider of ['gemini','openai']){

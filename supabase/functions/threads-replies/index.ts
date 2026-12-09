@@ -9,6 +9,7 @@ import {loadThreadContext,avoidAnsweredQuestions} from '../../../reply-context.m
 import {reduceAhiOpening,normalizeReplyLayout} from '../../../reply-rules.mjs';
 import { isDailyActivityRequest, activityReplyContext, wrongActivityReply, ACTIVITY_CONVERSATION_PROMPT, cosplayUpdate, outdatedCosplayReply } from '../../../daily-activity.mjs';
 import { mergeFanProfile, fanReplyContext, profileNickname, safeNickname } from '../../../fan-profile.mjs';
+import {inferNotePurchases,validateNotePurchases} from '../../../fan-note-purchases.mjs';
 import { inWindow, validateSettings, TONES, relationshipLevel, exclusionReason, replyClock, wrongGreeting, isEmojiOnly, emojiReply, replyLanguageHint, wrongReplyLanguage, tooSimilarReply, hasNotePromotion, wrongNoteReply, repeatedEnding, specialCodeReply, hasInstagramPromotion, wrongInstagramReply } from '../../../reply-rules.mjs';
 import { HANA_PROMPT, RELATIONSHIP_PROMPT, DESTINATION_PROMPT, NATURAL_REPLY_PROMPT, INSTAGRAM_PROMPT } from './prompt.ts';
 const env = (name: string) => { const value=Deno.env.get(name); if(!value) throw new Error(`サーバー設定 ${name} が必要です`); return value; };
@@ -183,14 +184,24 @@ function fanUsername(value:any){if(typeof value!=='string'||! /^[a-zA-Z0-9._]{1,
 async function refreshFanProfile(username:string,current?:any,includeHistory=true){
   username=fanUsername(username);
   const saved=await db(`hanako_fan_profiles?${filter()}&username=eq.${encodeURIComponent(username)}`);
-  const rows=includeHistory?await db(`hanako_reply_comments?${filter()}&username=ilike.${encodeURIComponent(username.replaceAll('_','\\_'))}&is_owner=eq.false&order=commented_at.desc&limit=200&select=comment_id,comment_text,commented_at,is_owner`):[];
+  const rows=includeHistory?await db(`hanako_reply_comments?${filter()}&username=ilike.${encodeURIComponent(username.replaceAll('_','\\_'))}&is_owner=eq.false&order=commented_at.desc&limit=200&select=comment_id,comment_text,commented_at,is_owner,parent_id,post_id,post_text,username`):[];
   if(current?.comment_id&&!rows.some((row:any)=>row.comment_id===current.comment_id))rows.push(current);
   const previous=saved[0]?.auto_profile||{};
   const auto_profile=mergeFanProfile(previous,rows,{nicknameOnly:!includeHistory});
+  if(includeHistory){
+    const ids=rows.map((r:any)=>r.comment_id).filter(Boolean),parents=rows.map((r:any)=>r.parent_id).filter(Boolean);
+    const ownerRows=ids.length?await db(`hanako_reply_comments?${filter()}&is_owner=eq.true&or=(parent_id.in.(${ids.map((id:string)=>encodeURIComponent(id)).join(',')}),comment_id.in.(${parents.map((id:string)=>encodeURIComponent(id)).join(',')||'null'}))&select=comment_id,parent_id,post_id,comment_text,commented_at,is_owner&limit=1000`):[];
+    auto_profile.note_purchases=inferNotePurchases(rows,ownerRows,previous.note_purchases||[]);
+  }
   if(includeHistory||auto_profile.nickname!==previous.nickname||auto_profile.nickname_stop!==previous.nickname_stop){
     await db('rpc/hanako_fan_auto_save','POST',{owner_id:owner(),fan_username:username,profile_data:auto_profile});
   }
-  return {...(saved[0]||{}),username,auto_profile};
+  // Re-read owner edits after automatic extraction so a concurrent manual save wins.
+  const fresh=includeHistory?(await db(`hanako_fan_profiles?${filter()}&username=eq.${encodeURIComponent(username)}`))[0]:saved[0];
+  const profile={...(fresh||saved[0]||{}),username,auto_profile:includeHistory?(fresh?.auto_profile||auto_profile):auto_profile};
+  const ignored=new Set(profile.note_purchase_ignored_ids||[]);
+  profile.note_purchases=inferNotePurchases([],[],[...(profile.note_purchases||[]),...(profile.auto_profile.note_purchases||[])]).filter((p:any)=>p.source!=='comment'||(!ignored.has(p.id)&&!ignored.has('evidence:'+p.evidence_comment_id)));
+  return profile;
 }
 async function updateComment(id: string,value: any) { if(['published','skipped','uncertain'].includes(value?.status)||(value?.status==='failed'&&value.next_attempt_at===null))value={...value,reply_retry_once:false};return db(`hanako_reply_comments?${filter()}&comment_id=eq.${encodeURIComponent(id)}`,'PATCH',value); }
 async function replyHealth(){const posts=await replyTargetPosts();return await db('rpc/hanako_reply_health','POST',{owner_id:owner(),post_ids:posts.map((p:any)=>p.id)})||{};}
@@ -289,6 +300,7 @@ ${INSTAGRAM_PROMPT}\nnickname_requested_nowがtrueなら、今のコメントで
   const fan_profile=s.use_history?fanReplyContext(profile):requestedNickname?{nickname:profileNickname(profile,c.username),preferences:{},owner_notes:''}:null;
   if(fan_profile?.nickname&&wrongReplyLanguage(c.comment_text,fan_profile.nickname))fan_profile.nickname='';
   const nicknameRequestedNow=Boolean(fan_profile?.nickname&&requestedNickname?.source_id===c.comment_id);
+  instructions+=' fan_profile.note_purchasesは記事別の購入記録。confirmedは所有者の手動確認、self_reportedは本人の購入報告で決済未照合。記録済みの同じ記事を再購入するよう勧めない。記事未特定の報告から全記事購入済みとは推測せず、別の記事を購入済みと断定しない。購入日・金額・特典・決済結果を創作しない。';
 
   const rejectionReason=(text:string)=>{
     const formatIssue=replyFormatIssue(text,s.max_chars,fan_profile?.nickname||'');
@@ -1007,6 +1019,15 @@ Deno.serve(async request=>{
     if(body.action==='key_status') return respond({connections:await connections()});
     if(body.action==='analytics')return respond({analytics:await db('rpc/hanako_reply_analytics','POST',{owner_id:owner()})});
     if(body.action==='fan_profile'){const profile=await refreshFanProfile(fanUsername(body.username));return respond({profile:{...profile,nickname:profileNickname(profile,profile.username)}});}
+    if(body.action==='fan_purchases'){
+      const username=fanUsername(body.username),purchases=validateNotePurchases(body.purchases);
+      const current=await refreshFanProfile(username);
+      const retained=new Set(purchases.flatMap((p:any)=>[p.id,...(p.evidence_comment_id?['evidence:'+p.evidence_comment_id]:[])]));
+      const removed=(current.auto_profile?.note_purchases||[]).filter((p:any)=>!retained.has(p.id)).flatMap((p:any)=>[p.id,...(p.evidence_comment_id?['evidence:'+p.evidence_comment_id]:[])]);
+      const ignored=[...new Set([...(current.note_purchase_ignored_ids||[]),...removed])].filter(id=>!retained.has(id)).slice(-500);
+      await db(`hanako_fan_profiles?${filter()}&username=eq.${encodeURIComponent(username)}`,'PATCH',{note_purchases:purchases,note_purchase_ignored_ids:ignored,updated_at:new Date().toISOString()});
+      return respond({saved:true});
+    }
     if(body.action==='fan_notes'){
       const username=fanUsername(body.username);
       if(typeof body.notes!=='string'||body.notes.length>4000||typeof body.use_notes!=='boolean')throw new Error('備考は4000文字以内で入力してください');

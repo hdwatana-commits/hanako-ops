@@ -1,6 +1,6 @@
 import {createGifReplyPanel,createGifPreview} from './gif-reply-ui.mjs?v=9';
 import { renderReplyAnalytics } from './reply-analytics.mjs?v=2';
-import { FAN_PROFILE_FIELDS } from './fan-profile.mjs?v=3';
+import { FAN_PROFILE_FIELDS } from './fan-profile.mjs?v=4';
 import { TONES, dailyReplyMode } from './reply-rules.mjs?v=22';
 const section=document.createElement('section');
 section.id='threads-replies'; section.className='view';
@@ -146,19 +146,64 @@ renderKeyState();
 $('#replyOpenaiForm').onsubmit=e=>{e.preventDefault();task(async()=>{const field=$('#replyOpenaiKey');try{await call('openai_key_save',{key:field.value});await load();status('OpenAIキーを保存しました。Lunaの接続テストを実行してください。');}finally{field.value='';}});};
 $('#replyOpenaiTest').onclick=()=>task(async()=>{status('個人情報なしの確認文でLunaの接続を確認しています。');const result=await call('openai_check');await load();status('Lunaの接続を確認しました。「返信を作るAI」で選んでクラウドに保存してください。');$('#replyOpenaiState').textContent='Luna：接続テストOK。生成例：'+result.sample;});
 
-const fanPanel=document.createElement('section');fanPanel.className='panel';fanPanel.hidden=true;
+const fanPanel=document.createElement('section');fanPanel.id='fanProfilePanel';fanPanel.className='panel';fanPanel.hidden=true;
 fanPanel.innerHTML='<h3 id="fanProfileTitle"></h3><p class="reply-help">直近200件の本人コメントから、明示的な発言だけを整理します。性格・性的嗜好・年齢・住まいの推測は行いません。年齢と地域は返信AIへ渡しません。プロフィールを開いたときとAI返信生成時に更新します。</p><div id="fanAutoProfile"></div><label>あだ名（空欄なら自動候補）<input id="fanNickname" maxlength="20" placeholder="2〜20文字"></label><p id="fanNicknameCandidate" class="reply-help"></p><label class="reply-check"><input type="checkbox" id="fanNicknameEnabled"> 返信であだ名を使う</label><label>手書き備考（4000文字まで）<textarea id="fanManualNotes" rows="5" maxlength="4000" placeholder="好きな話題、苦手な話題、会話で大切にしたいことなど"></textarea></label><label class="reply-check"><input type="checkbox" id="fanUseNotes"> この備考を返信AIで使用する（選択中のAIへ送信）</label><p class="reply-help">手書き備考は自動更新で上書きしません。機微な情報や住所は記入しないでください。</p><div class="button-row"><button id="fanSaveNotes">備考を保存</button><button id="fanRefreshProfile">履歴から更新</button><button id="fanCloseProfile">閉じる</button></div><p id="fanProfileState" role="status"></p>';
 section.append(fanPanel);let fanPerson='';
+const fanPurchasePanel=document.createElement('section');fanPurchasePanel.className='fan-purchases';
+fanPurchasePanel.append(textNode('h4','noteの記事別購入履歴'),textNode('p','Threadsからnoteの決済情報は取得できません。会話中の「買ったよ」は自己申告として記録します。実際の購入者データを照合したときだけ「購入確認済み（手動）」を選んでください。','reply-help'));
+const fanPurchaseList=document.createElement('div'),fanPurchaseCount=textNode('p','','reply-help'),fanPurchaseActions=document.createElement('div');fanPurchaseActions.className='button-row';
+const fanPurchaseAdd=textNode('button','購入履歴を追加'),fanPurchaseSave=textNode('button','購入履歴を保存');fanPurchaseAdd.type='button';fanPurchaseSave.type='button';
+fanPurchaseActions.append(fanPurchaseAdd,fanPurchaseSave);fanPurchasePanel.append(fanPurchaseList,fanPurchaseCount,fanPurchaseActions);
+fanPanel.insertBefore(fanPurchasePanel,fanPanel.querySelector('.button-row'));
+let fanPurchaseRows=[];
+const purchaseStatuses={self_reported:'自己申告（未照合）',confirmed:'購入確認済み（手動）',unconfirmed:'未確認',refunded:'返金・取消'};
+function updateFanPurchaseCount(){fanPurchaseCount.textContent=fanPurchaseRows.length?fanPurchaseRows.length+' / 50件。記事が分からない報告は「記事未特定」のまま保存できます。':'登録済みの購入履歴はありません。購入したことを確認できる場合だけ追加してください。';fanPurchaseAdd.disabled=fanPurchaseRows.length>=50;}
+function addFanPurchaseRow(entry={}){
+ if(fanPurchaseRows.length>=50)return;
+ entry={...entry};const row=document.createElement('article');row.className='reply-card';
+ const fields={};
+ function field(key,label,type,value,max){const box=document.createElement('label');box.append(textNode('span',label));const input=document.createElement(type==='textarea'?'textarea':'input');if(type!=='textarea')input.type=type;if(max)input.maxLength=max;if(type==='textarea')input.rows=2;input.value=value||'';box.append(input);row.append(box);fields[key]=input;return input;}
+ field('article_title','記事名','text',entry.article_title,100).placeholder='記事未特定';
+ field('article_url','購入記事のURL（分かる場合）','url',entry.article_url,500).placeholder='https://note.com/hanako47258/n/…';
+ const statusLabel=document.createElement('label');statusLabel.append(textNode('span','購入状況'));const status=document.createElement('select');
+ for(const [value,label] of Object.entries(purchaseStatuses)){const option=document.createElement('option');option.value=value;option.textContent=label;status.append(option);}
+ status.value=entry.status in purchaseStatuses?entry.status:'unconfirmed';statusLabel.append(status);row.append(statusLabel);fields.status=status;
+ field('purchased_at','購入日（分かる場合）','date',String(entry.purchased_at||'').slice(0,10));
+ field('notes','購入履歴の備考','textarea',entry.notes,500);
+ const source=({comment:'会話中の購入報告',manual:'手動登録・編集',import:'取込データ'})[entry.source]||'手動登録';
+ row.append(textNode('small','記録元：'+source));
+ if(entry.reported_at){const date=new Date(entry.reported_at);if(Number.isFinite(date.getTime()))row.append(textNode('small','報告日時：'+date.toLocaleString('ja-JP',{timeZone:'Asia/Tokyo'})));}
+ if(entry.evidence_text)row.append(textNode('p','本人の報告：'+entry.evidence_text,'reply-help'));
+ if(entry.evidence_comment_id)row.append(textNode('small','根拠のコメントID：'+entry.evidence_comment_id));
+ const remove=textNode('button','この履歴を削除');remove.type='button';const state={entry,row,fields};
+ remove.onclick=()=>{fanPurchaseRows=fanPurchaseRows.filter(item=>item!==state);row.remove();updateFanPurchaseCount();};row.append(remove);
+ fanPurchaseRows.push(state);fanPurchaseList.append(row);updateFanPurchaseCount();
+}
+function renderFanPurchases(entries){fanPurchaseRows=[];fanPurchaseList.replaceChildren();for(const entry of (Array.isArray(entries)?entries:[]).slice(0,50))addFanPurchaseRow(entry);updateFanPurchaseCount();}
+fanPurchaseAdd.onclick=()=>{addFanPurchaseRow({id:crypto.randomUUID(),article_title:'記事未特定',status:'unconfirmed',source:'manual'});fanPurchaseRows.at(-1)?.fields.article_title.focus();};
+fanPurchaseSave.onclick=()=>task(async()=>{
+ if(!fanPerson)return;
+ const purchases=[];
+ for(const {entry,fields} of fanPurchaseRows){
+  if(!fields.article_url.reportValidity())return;
+  const date=fields.purchased_at.value,purchased_at=date===String(entry.purchased_at||'').slice(0,10)?entry.purchased_at||null:date||null;
+  const edited={article_title:fields.article_title.value.trim()||'記事未特定',article_url:fields.article_url.value.trim(),status:fields.status.value,purchased_at,notes:fields.notes.value.trim()};
+  const changed=Object.entries(edited).some(([key,value])=>(entry[key]||null)!==(value||null));
+  purchases.push({...entry,...edited,source:changed?'manual':entry.source||'manual'});
+ }
+ const username=fanPerson;await call('fan_purchases',{username,purchases});const fresh=await call('fan_profile',{username});if(fanPerson===username){renderFanPurchases(fresh.profile.note_purchases);$('#fanProfileState').textContent='記事別の購入履歴を保存しました。';}
+});
 async function showFanProfile(username){
  const result=await call('fan_profile',{username});fanPerson=username;const profile=result.profile;
  $('#fanProfileTitle').textContent=username+' のプロフィール';$('#fanAutoProfile').replaceChildren();
+ const review=profile.auto_profile?.history_review;if(review?.comments)$('#fanAutoProfile').append(textNode('p','保存済み履歴 '+Number(review.comments).toLocaleString('ja-JP')+'件を確認済み（'+new Date(review.reviewed_at).toLocaleDateString('ja-JP',{timeZone:'Asia/Tokyo'})+'）。以降は直近200件から差分を更新します。','reply-help'));
  for(const [key,label] of Object.entries(FAN_PROFILE_FIELDS)){
   const entry=profile.auto_profile?.[key];const box=document.createElement('details');box.append(textNode('summary',label+'：'+(entry?.value||'未確認')));
   if(entry){box.append(textNode('p','根拠：'+entry.quote),textNode('small','コメントID '+entry.source_id+' · '+new Date(entry.at).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo'})));}
   $('#fanAutoProfile').append(box);
  }
  $('#fanNickname').value=profile.manual_nickname||'';$('#fanNicknameEnabled').checked=profile.nickname_enabled!==false;$('#fanNicknameCandidate').textContent='現在の呼び名：'+(profile.nickname||'使用しません');
- $('#fanManualNotes').value=profile.manual_notes||'';$('#fanUseNotes').checked=Boolean(profile.use_notes);$('#fanProfileState').textContent='本人の発言として記録しています。誤抽出・古い情報の可能性があるため根拠も確認してください。';fanPanel.hidden=false;openReplyMenu(fanPanel);fanPanel.scrollIntoView({behavior:'smooth'});
+ $('#fanManualNotes').value=profile.manual_notes||'';$('#fanUseNotes').checked=Boolean(profile.use_notes);renderFanPurchases(profile.note_purchases);$('#fanProfileState').textContent='本人の発言として記録しています。誤抽出・古い情報の可能性があるため根拠も確認してください。';fanPanel.hidden=false;openReplyMenu(fanPanel);fanPanel.scrollIntoView({behavior:'smooth'});
 }
 $('#fanSaveNotes').onclick=()=>task(async()=>{await call('fan_notes',{username:fanPerson,nickname:$('#fanNickname').value.trim(),nickname_enabled:$('#fanNicknameEnabled').checked,notes:$('#fanManualNotes').value,use_notes:$('#fanUseNotes').checked});$('#fanProfileState').textContent='備考を保存しました。';});
 $('#fanRefreshProfile').onclick=()=>task(()=>showFanProfile(fanPerson));
