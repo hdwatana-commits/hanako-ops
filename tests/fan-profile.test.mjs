@@ -1,5 +1,21 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {mergeFanProfile,fanReplyContext,profileNickname,safeNickname} from '../fan-profile.mjs';
 const row=(comment_text,commented_at='2026-10-10T00:00:00Z')=>({comment_id:'c1',comment_text,commented_at,is_owner:false});
+test('会話の好みをプロフィールへ自動追記し、希望の更新を返信用の制約へ反映する',()=>{
+ let auto=mergeFanProfile({},[row('音楽の話は好き。ゲームの話は苦手。返信は短めにして。noteの宣伝やめて')]);
+ let ctx=fanReplyContext({auto_profile:auto,manual_notes:'手書き備考',use_notes:true});assert.equal(ctx.owner_notes,'手書き備考');assert.equal(ctx.conversation_preferences.preferred_length,'short');assert.equal(ctx.conversation_preferences.avoid_note_promotion,true);assert.match(auto.enjoys.value,/音楽/);assert.match(auto.avoids.value,/ゲーム/);
+ auto=mergeFanProfile(auto,[row('ゲームの話は好き。noteの宣伝していいよ','2026-10-11T00:00:00Z')]);ctx=fanReplyContext({auto_profile:auto});assert.equal(ctx.conversation_preferences.avoid_note_promotion,false);assert.ok(ctx.conversation_preferences.liked_topics.includes('ゲームの話'));
+});
+test('呼び名を尋ねた本人返信への回答だけ、短い名前や「でいいよ」を希望として保存する',()=>{
+ for(const [text,name] of [['タカでいいよ😊','タカ'],['ケンでお願いします','ケン'],['Alex','Alex']])assert.equal(mergeFanProfile({},[{...row(text),nickname_reply_to_question:true}]).nickname.value,name);
+ assert.equal(mergeFanProfile({},[row('タカでいいよ😊')]).nickname,undefined);
+ for(const text of ['なんでもいいよ','呼ばないで','内緒だよ','ラーメンが好きです'])assert.equal(mergeFanProfile({},[{...row(text),nickname_reply_to_question:true}]).nickname,undefined);
+});
+test('誕生日は本人が話した有効な月日だけ保存し、他人・質問・否定・年齢を混ぜない',()=>{
+ assert.equal(mergeFanProfile({},[row('私の誕生日は2月29日です')]).birthday.value,'2月29日');
+ assert.equal(mergeFanProfile({},[row('My birthday is December 10, 1990.')]).birthday.value,'12月10日');
+ for(const text of ['誕生日は2月30日です','誕生日は13月1日です','ハナの誕生日は12月10日？','友達の誕生日は12月10日です','誕生日は12月10日ではありません','誕生日は12月10日ではなく11日です'])assert.equal(mergeFanProfile({},[row(text)]).birthday,undefined);
+ const b=mergeFanProfile({},[row('My birthday is December 10, 1990.')]).birthday;assert.equal(b.year,undefined);assert.doesNotMatch(b.quote,/1990/);
+});
 test('趣味や音楽の有無を話す表現を好みの名前として記録しない',()=>{
  const previous={music:{value:'竹内まりや',at:'2026-01-01T00:00:00Z'}};
  const result=mergeFanProfile(previous,[row('好きな音楽があって、\n好きな人もいて楽しい','2026-12-09T00:00:00Z'),row('趣味は色々あるよ','2026-12-09T00:01:00Z')]);

@@ -1,6 +1,6 @@
 import {createGifReplyPanel,createGifPreview} from './gif-reply-ui.mjs?v=9';
 import { renderReplyAnalytics } from './reply-analytics.mjs?v=2';
-import { FAN_PROFILE_FIELDS } from './fan-profile.mjs?v=5';
+import { FAN_PROFILE_FIELDS } from './fan-profile.mjs?v=6';
 import { TONES, dailyReplyMode } from './reply-rules.mjs?v=22';
 const section=document.createElement('section');
 section.id='threads-replies'; section.className='view';
@@ -200,6 +200,7 @@ async function showFanProfile(username){
  for(const [key,label] of Object.entries(FAN_PROFILE_FIELDS)){
   const entry=profile.auto_profile?.[key];const box=document.createElement('details');box.append(textNode('summary',label+'：'+(entry?.value||'未確認')));
   if(entry){box.append(textNode('p','根拠：'+entry.quote),textNode('small','コメントID '+entry.source_id+' · '+new Date(entry.at).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo'})));}
+  if(Array.isArray(entry?.evidence))for(const evidence of entry.evidence){const detail=document.createElement('details');detail.append(textNode('summary',evidence.label),textNode('p',evidence.quote),textNode('small','コメントID '+evidence.source_id));box.append(detail);}
   $('#fanAutoProfile').append(box);
  }
  $('#fanNickname').value=profile.manual_nickname||'';$('#fanNicknameEnabled').checked=profile.nickname_enabled!==false;$('#fanNicknameCandidate').textContent='現在の呼び名：'+(profile.nickname||'使用しません');

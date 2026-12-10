@@ -1,4 +1,5 @@
-export const FAN_PROFILE_FIELDS={foods:'好きな食べ物',vegetables:'好きな野菜',recommended_shops:'おすすめのお店',hobbies:'趣味・好きな話題',music:'好きな音楽・楽器',pets:'本人が話したペット',place:'本人が話した地域',age:'本人が話した年齢',character:'本人が話した性格',style:'本人が希望する会話・距離感',conversation_notes:'履歴からの会話メモ'};
+import {learnFanPreferences,fanPreferences,fanPreferenceSummaries} from './fan-learning.mjs?v=1';
+export const FAN_PROFILE_FIELDS={foods:'好きな食べ物',vegetables:'好きな野菜',recommended_shops:'おすすめのお店',hobbies:'趣味・好きな話題',music:'好きな音楽・楽器',pets:'本人が話したペット',birthday:'本人が話した誕生日（月日）',enjoys:'喜ぶ話題・接し方（明示された反応）',avoids:'避けたい話題・接し方（明示された反応）',place:'本人が話した地域',age:'本人が話した年齢',character:'本人が話した性格',style:'本人が希望する会話・距離感',conversation_notes:'履歴からの会話メモ'};
 export function safeNickname(value){return typeof value==='string'&&/^[\p{L}\p{M}ー・]{2,20}$/u.test(value)&&!/(?:エロ|変態|奴隷|おじ|おば|童貞|処女|豚|ブス|バカ|馬鹿|会い|電話|sex|fuck|slave)/i.test(value);}
 export function japaneseUsername(value){
  const stem=String(value||'').split(/[._]/)[0].replace(/\d+$/,'').toLowerCase();
@@ -37,7 +38,8 @@ export function mergeFanProfile(previous={},rows=[],{nicknameOnly=false}={}){
   const recentNickname=!result.nickname?.at||result.nickname.at<=nickAt;
   const recentStop=!result.nickname_stop?.at||result.nickname_stop.at<=nickAt;
   const wantsChange=/(?:あだ名|呼び名|呼び方|名前).{0,16}(?:やめて|呼ばない|違う|変えて|変更|別の)|呼ばないで|(?:あだ名|呼び名|名前).{0,4}(?:呼ばなくて|使わなくて)(?:も)?(?:良い|いい)|(?:あだ名|呼び名|名前)(?:は|を)?(?:不要|いらない)/.test(text);
-  const nickname=text.match(/(?:^|[。！？!?、,\n])\s*(?:(?:じゃあ|これからは|今度から|今後は|よかったら|できれば)[、,]?\s*)?(?:(?:私|僕|俺|自分)(?:のこと)?(?:を|は)\s*)?[「『"]?([\p{L}\p{M}ー・]{2,20})[」』"]?\s*[、,]?\s*(?:って|と)\s*呼んで(?:ください(?:ね)?|ほしい(?:な|です)?|くれると(?:嬉しい|うれしい)な?|くれたら(?:嬉しい|うれしい)な?|もらえますか|もらえる|くれる|ね|よ)?(?=$|[。！？!?、,\s~〜\p{Extended_Pictographic}])/u)
+  const nicknameAnswer=r.nickname_reply_to_question===true&&!/(?:なんでも|何でも|おまかせ|任せる|秘密|内緒|どっち|好きに|そのまま|普通|呼ば|やめ|いら|不要|嫌|なし|ありがとう|こんにちは|おはよう|こんばんは|よろしく|そうです)|(?:が|は|を).{0,8}(?:好き|食べ|見て|聴|欲し)/u.test(text)?text.trim().match(/^[「『"]?([\p{L}\p{M}ー・]{2,20}?)[」』"]?(?:でいい(?:よ|です)?|でお願い(?:します)?|です|だよ)?[。！!\s\p{Extended_Pictographic}\uFE0F]*$/u):null;
+  const nickname=nicknameAnswer||text.match(/(?:^|[。！？!?、,\n])\s*(?:(?:じゃあ|これからは|今度から|今後は|よかったら|できれば)[、,]?\s*)?(?:(?:私|僕|俺|自分)(?:のこと)?(?:を|は)\s*)?[「『"]?([\p{L}\p{M}ー・]{2,20})[」』"]?\s*[、,]?\s*(?:って|と)\s*呼んで(?:ください(?:ね)?|ほしい(?:な|です)?|くれると(?:嬉しい|うれしい)な?|くれたら(?:嬉しい|うれしい)な?|もらえますか|もらえる|くれる|ね|よ)?(?=$|[。！？!?、,\s~〜\p{Extended_Pictographic}])/u)
     ||text.match(/(?:^|[。！？!?、,\n])\s*(?:(?:私|僕|俺|自分)の)?(?:あだ名|呼び名|呼び方|名前)(?:は|を)\s*[「『]?([\p{L}\p{M}ー・]{2,20})[」』]?(?:がいい|にして(?:ほしい|ください|ね)?|に変えて(?:ほしい|ください|ね)?|に変更して)(?=$|[。！？!?、,\s~〜\p{Extended_Pictographic}])/u)
     ||text.match(/(?:^|[.!?\n])\s*(?:(?:from now on|actually),?\s+)?(?:please\s+)?call me\s+["“]?([\p{L}\p{M}]{2,20})["”]?(?:,?\s+please)?(?=$|[.!?\n\p{Extended_Pictographic}])/iu);
   if(wantsChange&&recentStop)result.nickname_stop={value:true,at:nickAt,source_id:r.comment_id};
@@ -46,6 +48,13 @@ export function mergeFanProfile(previous={},rows=[],{nicknameOnly=false}={}){
   // Only direct first-person declarations; questions and conjecture are not facts.
   const factsText=text.replace(/[^。！？!?\n]*[?？]/g,'');
   if(/(?:じゃない|ではない|だったら|かもしれ|例えば|友達|妻|夫|彼女|彼氏)/.test(factsText))continue;
+  const birthJa=factsText.match(/(?:^|[。！!\n])\s*(?:(?:私|僕|俺|自分)の)?誕生日(?:は|が)\s*(\d{1,2})月\s*(\d{1,2})日(?=$|[。！!\n\s]|です|だよ|なんだ)/u);
+  const birthEn=factsText.match(/(?:^|[.!\n])\s*my birthday is\s+(January|February|March|April|May|June|July|August|September|October|November|December)\s+(\d{1,2})(?:st|nd|rd|th)?(?=$|[,.!\n\s])/iu);
+  if((birthJa||birthEn)&&!/(?:誕生日|birthday).{0,40}(?:じゃなく|ではなく|ではありません|じゃありません|isn't|is not)/iu.test(factsText)){
+   const month=birthJa?Number(birthJa[1]):['january','february','march','april','may','june','july','august','september','october','november','december'].indexOf(birthEn[1].toLowerCase())+1;
+   const day=Number((birthJa||birthEn)[2]),date=new Date(Date.UTC(2000,month-1,day)),at=r.commented_at||'';
+   if(month>=1&&month<=12&&day>=1&&date.getUTCMonth()===month-1&&date.getUTCDate()===day&&(!result.birthday?.at||result.birthday.at<=at))result.birthday={value:month+'月'+day+'日',month,day,source_id:r.comment_id,quote:(birthJa||birthEn)[0].trim(),at,kind:'本人が任意に話した月日（年齢は推測しない）'};
+  }
   const checks={
    hobbies:/(?:^|[。！!\n])\s*(?:(?:私の|僕の|俺の)?(?:趣味|好きなアニメ|好きな映画|好きなゲーム)(?:は|が)|my (?:hobby|favou?rite (?:anime|movie|game)) is)\s*([^。！!\n.]{1,80})/i,
    music:/(?:^|[。！!\n])\s*(?:(?:私の|僕の|俺の)?好きな(?:音楽|曲|歌手|楽器)(?:は|が)|my favou?rite (?:music|song|singer|instrument) is)\s*([^。！!\n.]{1,80})/i,
@@ -72,10 +81,11 @@ export function mergeFanProfile(previous={},rows=[],{nicknameOnly=false}={}){
    result[key]={value:m[1],source_id:r.comment_id,quote:text.slice(0,160),at,kind:'本人の発言（要確認）'};
   }
  }
+ if(!nicknameOnly){const learned=learnFanPreferences(previous.conversation_preferences||{},rows);if(learned.items.length||previous.conversation_preferences)result.conversation_preferences=learned;const summaries=fanPreferenceSummaries(learned);for(const key of ['enjoys','avoids']){if(summaries[key])result[key]=summaries[key];else delete result[key];}}
  return result;
 }
 export function fanReplyContext(profile){
  if(!profile)return null;
  // Age and residence stay in the owner dashboard, not in AI personalization.
- return {nickname:profileNickname(profile,profile.username),preferences:Object.fromEntries(['foods','vegetables','recommended_shops','hobbies','music','pets','style'].filter(k=>profile.auto_profile?.[k]).map(k=>[k,{value:profile.auto_profile[k].value,kind:'本人の発言（要確認）'}])),owner_notes:profile.use_notes?profile.manual_notes||'':'',note_purchases:(profile.note_purchases||[]).filter(p=>['self_reported','confirmed'].includes(p.status)).slice(0,20).map(p=>({article_url:p.article_url,article_title:p.article_title,status:p.status}))};
+ return {nickname:profileNickname(profile,profile.username),preferences:Object.fromEntries(['foods','vegetables','recommended_shops','hobbies','music','pets','style'].filter(k=>profile.auto_profile?.[k]?.value).map(k=>[k,{value:profile.auto_profile[k].value,kind:'本人の発言（要確認）'}])),conversation_preferences:fanPreferences(profile),owner_notes:profile.use_notes?profile.manual_notes||'':'',note_purchases:(profile.note_purchases||[]).filter(p=>['self_reported','confirmed'].includes(p.status)).slice(0,20).map(p=>({article_url:p.article_url,article_title:p.article_title,status:p.status}))};
 }
