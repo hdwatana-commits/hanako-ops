@@ -1,4 +1,4 @@
-import {learnFanPreferences,fanPreferences,fanPreferenceSummaries} from './fan-learning.mjs?v=1';
+import {learnFanPreferences,fanPreferences,fanPreferenceSummaries} from './fan-learning.mjs?v=2';
 export const FAN_PROFILE_FIELDS={foods:'好きな食べ物',vegetables:'好きな野菜',recommended_shops:'おすすめのお店',hobbies:'趣味・好きな話題',music:'好きな音楽・楽器',pets:'本人が話したペット',birthday:'本人が話した誕生日（月日）',enjoys:'喜ぶ話題・接し方（明示された反応）',avoids:'避けたい話題・接し方（明示された反応）',place:'本人が話した地域',age:'本人が話した年齢',character:'本人が話した性格',style:'本人が希望する会話・距離感',conversation_notes:'履歴からの会話メモ'};
 export function safeNickname(value){return typeof value==='string'&&/^[\p{L}\p{M}ー・]{2,20}$/u.test(value)&&!/(?:エロ|変態|奴隷|おじ|おば|童貞|処女|豚|ブス|バカ|馬鹿|会い|電話|sex|fuck|slave)/i.test(value);}
 export function japaneseUsername(value){
@@ -81,7 +81,7 @@ export function mergeFanProfile(previous={},rows=[],{nicknameOnly=false}={}){
    result[key]={value:m[1],source_id:r.comment_id,quote:text.slice(0,160),at,kind:'本人の発言（要確認）'};
   }
  }
- if(!nicknameOnly){const learned=learnFanPreferences(previous.conversation_preferences||{},rows);if(learned.items.length||previous.conversation_preferences)result.conversation_preferences=learned;const summaries=fanPreferenceSummaries(learned);for(const key of ['enjoys','avoids']){if(summaries[key])result[key]=summaries[key];else delete result[key];}}
+ if(!nicknameOnly){const retained=['foods','vegetables','recommended_shops','hobbies','music','style'].map(k=>previous[k]).filter(x=>x?.value&&x.source_id&&x.quote).map(x=>({comment_id:x.source_id,comment_text:x.quote,commented_at:x.at,is_owner:false}));const learned=learnFanPreferences(previous.conversation_preferences||{},[...retained,...rows]);if(learned.items.length||previous.conversation_preferences)result.conversation_preferences=learned;const summaries=fanPreferenceSummaries(learned);for(const key of ['enjoys','avoids']){if(summaries[key])result[key]=summaries[key];else delete result[key];}}
  return result;
 }
 export function fanReplyContext(profile){

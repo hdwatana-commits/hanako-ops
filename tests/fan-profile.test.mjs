@@ -1,5 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {mergeFanProfile,fanReplyContext,profileNickname,safeNickname} from '../fan-profile.mjs';
 const row=(comment_text,commented_at='2026-10-10T00:00:00Z')=>({comment_id:'c1',comment_text,commented_at,is_owner:false});
+test('根拠付きで保存済みの会話の希望も、直近200件から消えていても引き継ぐ',()=>{const auto=mergeFanProfile({style:{value:'同じ質問を繰り返されるのが苦手',quote:'同じこと何回も聞かれるの好きじゃないんだよなぁ',source_id:'older',at:'2026-09-01T00:00:00Z'}},[row('おはよう')]);assert.equal(fanReplyContext({auto_profile:auto}).conversation_preferences.avoid_repeated_questions,true);});
 test('会話の好みをプロフィールへ自動追記し、希望の更新を返信用の制約へ反映する',()=>{
  let auto=mergeFanProfile({},[row('音楽の話は好き。ゲームの話は苦手。返信は短めにして。noteの宣伝やめて')]);
  let ctx=fanReplyContext({auto_profile:auto,manual_notes:'手書き備考',use_notes:true});assert.equal(ctx.owner_notes,'手書き備考');assert.equal(ctx.conversation_preferences.preferred_length,'short');assert.equal(ctx.conversation_preferences.avoid_note_promotion,true);assert.match(auto.enjoys.value,/音楽/);assert.match(auto.avoids.value,/ゲーム/);

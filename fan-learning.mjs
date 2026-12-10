@@ -15,7 +15,7 @@ export function learnFanPreferences(previous={},rows=[]){
   if(/(?:返信|返事|文章).{0,10}(?:短く|短め|簡潔|長すぎ)|短く(?:して|お願い|答えて)/u.test(text))put(row,'length','short');else if(/もっと詳しく|(?:返信|返事|説明).{0,10}(?:詳しく|詳しめ|具体的に)|詳しく(?:教えて|お願い)/u.test(text))put(row,'length','detailed');
   if(/(?:keep|make).{0,15}(?:replies|responses|answers).{0,8}short|shorter (?:replies|responses|answers)/iu.test(text))put(row,'length','short');
   if(/stop asking questions|don't ask (?:so many|more) questions/iu.test(text))put(row,'questions','avoid');
-  if(/質問.{0,12}(?:ばかり|やめて|しないで|苦手|嫌)|(?:もう|あまり).{0,8}聞かないで/u.test(text))put(row,'questions','avoid');else if(/質問.{0,8}(?:してほしい|していい|してね|歓迎)/u.test(text))put(row,'questions','allow');
+  if(/質問.{0,12}(?:やめて|しないで|苦手|嫌)|(?:もう|あまり).{0,8}聞かないで/u.test(text))put(row,'questions','avoid');else if(/質問.{0,8}(?:してほしい|していい|してね|歓迎)/u.test(text))put(row,'questions','allow');
   if(/同じ.{0,12}(?:こと|質問).{0,15}(?:何回|何度|聞かないで|繰り返さないで)/u.test(text))put(row,'repetition','avoid');
   if(/(?:住所|住んでる場所|個人情報|勤務先|連絡先).{0,10}(?:聞かないで|尋ねないで|内緒|教えたくない)/u.test(text))put(row,'personal','avoid');
   const noSales=/(?:宣伝|営業|売り込み|購入案内).{0,12}(?:やめて|しないで|いらない|不要|苦手|嫌)|(?:宣伝|営業)ばかり|(?:note|ノート|記事|インスタ|instagram).{0,10}(?:案内|紹介).{0,8}(?:やめて|しないで|不要|いらない)|stop (?:promoting|advertising|selling)|don't (?:promote|advertise)/iu.test(text);
@@ -24,7 +24,7 @@ export function learnFanPreferences(previous={},rows=[]){
   if(noSales||salesOkay)put(row,note&&!instagram?'note':instagram&&!note?'instagram':'promotion',noSales?'avoid':'allow');
   for(const [key,,pattern,en] of learningTopics){
    if(/だったけど|でしたが|以前は|昔は|前は|らしい|だそう/u.test(text))continue;
-   const gap='(?:の話(?:題)?|について話すの|聴くの|観るの|見るの)?(?:は|が|も)?\\s*(?:とても|すごく|めっちゃ|大)?';
+   const gap='(?:の話(?:題)?(?:してると|していると|をしてると|をしていると)?|について話すの|聴くの|観るの|見るの)?(?:は|が|も)?\\s*(?:とても|すごく|めっちゃ|大)?';
    const avoid=new RegExp('(?:'+pattern+')'+gap+'(?:苦手|嫌い|やめて|しないで|聞かないで|好きじゃない|好きではない|楽しくない)','u');
    const like=new RegExp('(?:'+pattern+')'+gap+'(?:好き|楽しい|嬉しい|うれしい)','u');
    if(/嫌いじゃない|嫌いではない|苦手じゃない|苦手ではない/u.test(text))continue;

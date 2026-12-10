@@ -11,6 +11,7 @@ test('明示された話題の好き・苦手を根拠付きで学び、新し�
 test('質問・仮定・他人の好み・owner発言・曖昧な反応を学習しない',()=>{
  for(const r of [row('音楽の話は好き？'),row('ゲームの話は苦手？'),row('音楽の話は嫌いじゃない'),row('友達は音楽の話が好き'),row('もしも音楽の話が好きだったら'),row('音楽の話は好き',undefined,{is_owner:true}),row('その話は苦手')])assert.equal(learnFanPreferences({},[r]).items.length,0);
 });
+test('自分の質問への謝罪を、質問を嫌がる希望にしない',()=>{assert.equal(learnFanPreferences({},[row('女性に対して失礼な質問ばかりしてごめんなさい。謝ります')]).items.length,0);assert.equal(learnFanPreferences({},[row('はなと音楽の話してると楽しい')]).items[0].key,'topic:music');});
 test('英語の明示的な好み・返信の長さ・質問と案内の拒否も学べる',()=>{
  const learned=learnFanPreferences({},[row('I love music. I dislike games. Please keep replies short. Stop asking questions. Stop promoting note.')]);
  const prefs=fanPreferences({auto_profile:{conversation_preferences:learned}});assert.deepEqual(prefs.liked_topics,['音楽の話']);assert.deepEqual(prefs.avoided_topics,['ゲームの話']);assert.equal(prefs.preferred_length,'short');assert.equal(prefs.avoid_questions,true);assert.equal(prefs.avoid_note_promotion,true);
