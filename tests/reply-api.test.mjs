@@ -873,6 +873,47 @@ test('GeminiとOpenAIは英語コメントへの日本語候補を破棄し英�
  }
 });
 
+test('両AIの最終候補でもフランス語指定を保ち、日本語だけの候補を公開しない',async()=>{
+ for(const provider of ['gemini','openai'])for(const scenario of ['thanks','profile_question','all_japanese']){
+  const question=scenario==='profile_question',rejectAll=scenario==='all_japanese';
+  const comment=question?'Merci ! Quelle boisson aimes-tu quand il fait froid ?':'merci beaucoup à toi aussi hanako 🌹🥰🌹';
+  const french=question?'J’aime le chocolat chaud quand il fait froid ☕️':'Merci à toi, ça me fait sourire 🌹🥰';
+  const s={enabled:true,mode:rejectAll?'auto':'draft',start_time:'00:00',end_time:'00:00',weekdays:[0,1,2,3,4,5,6],use_history:false,tones:['cute'],max_chars:180,custom_prompt:'',ai_provider:provider,openai_ready:true};
+  let c={post_id:'test-post',comment_id:'french-final-'+scenario,username:'guest',comment_text:comment,post_text:'寒い日の飲み物のお話だよ',status:'generating',generation_attempts:3};let generations=0,publicationRequests=0;
+  secrets.GEMINI_API_KEY='test-french-final';
+  globalThis.fetch=async(url,opts={})=>{url=String(url);const b=typeof opts.body==='string'?JSON.parse(opts.body):{};
+   if(url.includes('auth/v1/user'))return response({id:'owner'});
+   if(url.includes('rpc/hanako_reply_lock'))return response(true);
+   if(url.includes('rpc/hanako_reply_claim'))return response(c);
+   if(url.includes('hanako_reply_settings'))return response([s]);
+   if(url.includes('hanako_reply_comments')){if(opts.method==='PATCH')c={...c,...b};return response([c]);}
+   if(url.includes('/me?'))return response({id:'threads-owner',username:'hana'});
+   if(url.includes('/me/threads?'))return response({data:[{id:'test-post'}]});
+   if(url.endsWith('/me/threads')||url.endsWith('/me/threads_publish')){publicationRequests++;throw Error('Rejected language must never reach publication');}
+   if(url.includes('generativelanguage.googleapis.com')||url.includes('api.openai.com')){
+    generations++;const instructions=provider==='gemini'?b.systemInstruction.parts[0].text:b.instructions;
+    const input=JSON.parse(provider==='gemini'?b.contents[0].parts[0].text:b.input);
+    assert.match(instructions,/OUTPUT LANGUAGE[^\n]*highest priority/);
+    assert.match(instructions,/Write the entire reply in French\./);
+    assert.equal(input.current_comment,comment);
+    if(generations===3){
+     assert.doesNotMatch(instructions,/「ありがとうございます」は「ありがとう」|「お疲れ様です」は「おつかれさま」/);
+     assert.match(instructions,/Do not add a Japanese translation/);
+     if(question)assert.match(input.public_profile,/ココア/);
+    }
+    const text=generations<3||rejectAll?'ありがとう♡\nココアの温かさに包まれる冬もいいね☺️':french;
+    return provider==='gemini'?response({candidates:[{finishReason:'STOP',content:{parts:[{text}]}}]}):response({status:'completed',output:[{type:'message',content:[{type:'output_text',text}]}]});
+   }
+   throw Error('Unexpected request '+url);
+  };
+  try{
+   const result=await invoke({action:'run'});assert.equal(result.status,rejectAll?400:200);assert.equal(generations,3);assert.equal(publicationRequests,0);
+   if(rejectAll){assert.equal(c.status,'failed');assert.equal(c.reply_runtime.validation_issue,'言語');assert.equal(c.next_attempt_at,null);assert.match((await result.json()).error,/言語/);}
+   else{assert.equal(c.status,'draft');assert.equal(c.reply_text,french);}
+  }finally{delete secrets.GEMINI_API_KEY;}
+ }
+});
+
 test('英語コメントに保存済みの日本語下書きは投稿しない',async()=>{
  globalThis.fetch=async url=>{url=String(url);if(url.includes('auth/v1/user'))return response({id:'owner'});if(url.includes('hanako_reply_settings'))return response([{}]);if(url.includes('rpc/hanako_reply_lock'))return response(true);if(url.includes('hanako_reply_comments'))return response([{comment_id:'old-draft',post_id:'test-post',comment_text:'Hello',reply_text:'ありがとう♡',status:'draft'}]);if(url.includes('/me?'))return response({id:'threads-owner',username:'hana'});if(url.includes('/me/threads?'))return response({data:[{id:'test-post'}]});throw new Error('Unexpected publish '+url);};
  const result=await invoke({action:'publish',commentId:'old-draft'});assert.equal(result.status,400);assert.match((await result.json()).error,/言語/);
