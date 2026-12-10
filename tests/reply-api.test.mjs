@@ -98,6 +98,19 @@ test('両AIへ学習した長さ・口調・質問・案内の希望を渡し、
  }
 });
 
+test('夢に来たという報告で対面表現が続いても、禁止を緩めず安全な返答へ戻す',async()=>{
+ for(const provider of ['openai','gemini']){
+  let c={post_id:'test-post',comment_id:'dream-report',username:'guest',comment_text:'おはようございます😊\nまた、夢に愛にきてくれました、うれしいな！',commented_at:new Date().toISOString(),status:'generating'};
+  const s={enabled:true,mode:'draft',start_time:'00:00',end_time:'00:00',weekdays:[0,1,2,3,4,5,6],use_history:false,tones:['cute'],max_chars:180,custom_prompt:'',ai_provider:provider,openai_ready:true};let calls=0;secrets.GEMINI_API_KEY='dream-test';
+  globalThis.fetch=async(url,opts={})=>{url=String(url);const b=typeof opts.body==='string'?JSON.parse(opts.body):{};
+   if(url.includes('auth/v1/user'))return response({id:'owner'});if(url.includes('rpc/hanako_reply_lock'))return response(true);if(url.includes('rpc/hanako_reply_claim'))return response(c);if(url.includes('hanako_reply_settings'))return response([s]);
+   if(url.includes('hanako_reply_comments')){if(opts.method==='PATCH')c={...c,...b};return response([]);}if(url.includes('/me?'))return response({id:'threads-owner',username:'hana'});if(url.includes('/me/threads?'))return response({data:[{id:'test-post'}]});
+   if(url.includes('generativelanguage.googleapis.com')||url.includes('api.openai.com')){calls++;const text='夢に会いに来てくれたんだね、うれしいな♡';return provider==='gemini'?response({candidates:[{finishReason:'STOP',content:{parts:[{text}]}}]}):response({status:'completed',output:[{type:'message',content:[{type:'output_text',text}]}]});}throw Error('Unexpected request '+url);
+  };
+  try{const r=await invoke({action:'run'});assert.equal(r.status,200,JSON.stringify(await r.json()));assert.equal(c.status,'draft');assert.equal(calls,3);assert.match(c.reply_text,/夢/);assert.doesNotMatch(c.reply_text,/会い|会え|電話|DM|note/);}finally{delete secrets.GEMINI_API_KEY;}
+ }
+});
+
 test('AI提供元の一時障害は生成回数を消費せず段階的に待機し、別のAIや公開へ進まない',async()=>{
  for(const provider of ['gemini','openai']){
   let s={enabled:true,mode:'draft',start_time:'00:00',end_time:'00:00',weekdays:[0,1,2,3,4,5,6],tones:['cute'],max_chars:180,custom_prompt:'',use_history:false,ai_provider:provider,openai_ready:true};
@@ -420,7 +433,9 @@ test('投稿の通信結果が不明ならuncertainとなり、再送しない',
       }
     }
     if(url.includes('graph.threads.net')){
-      if(opts.method==='POST'){writes++;assert.equal(c.status,'publishing');throw new Error('connection lost');}
+      if(url.endsWith('/me/threads'))return response({id:'unknown-publish-container'});
+      if(url.includes('/unknown-publish-container?'))return response({status:'FINISHED'});
+      if(url.endsWith('/me/threads_publish')){writes++;assert.equal(c.status,'publishing');throw new Error('connection lost');}
       if(url.includes('/me?'))return response({id:'threads-owner',username:'hana'});
       if(url.includes('/me/threads?'))return response({data:[{id:'test-post',text:'今日の服'}]});
     }
@@ -430,6 +445,42 @@ test('投稿の通信結果が不明ならuncertainとなり、再送しない',
   assert.equal((await invoke({action:'run'})).status,400);
   assert.equal(c.status,'uncertain');assert.equal(writes,1);
   assert.equal((await invoke({action:'run'})).status,200);assert.equal(writes,1);
+});
+
+test('公開操作前の失敗だけ再試行へ戻し、入れ子の公開通信失敗は不確定のまま保つ',async()=>{
+ for(const scenario of ['creation_network','preparation_error','nested_publish_network']){
+  const nested=scenario==='nested_publish_network';
+  let s={enabled:true,openai_ready:true,mode:'auto',start_time:'00:00',end_time:'00:00',weekdays:[0,1,2,3,4,5,6],tones:['cute'],max_chars:180,custom_prompt:'',use_history:false,...(nested?{gif_reply:{enabled:true,rate:100,emoji_enabled:true,video_mode:false,items:[{gif_id:'Alpha123',scene:'affection',label:'a',enabled:true}]}}:{})};
+  let c={post_id:'test-post',comment_id:'publication-phase',username:'guest',comment_text:nested?'💕':'かわいい',status:'generating',generation_attempts:1};let created=0,published=0;
+  globalThis.fetch=async(url,opts={})=>{url=String(url);const b=typeof opts.body==='string'?JSON.parse(opts.body):{};
+   if(url.includes('rpc/hanako_reply_gif_usage')||(url.includes('status=eq.published')&&url.includes('select=reply_gif')))return response([]);
+   if(url.includes('auth/v1/user'))return response({id:'owner'});if(url.includes('rpc/hanako_reply_lock'))return response(true);if(url.includes('rpc/hanako_reply_claim'))return response(c);if(url.includes('hanako_reply_settings')){if(opts.method==='PATCH')s={...s,...b};return response([s]);}
+   if(url.includes('hanako_reply_comments')){if(opts.method==='PATCH')c={...c,...b};return response([c]);}if(url.includes('/me?'))return response({id:'threads-owner',username:'hana'});if(url.includes('/me/threads?'))return response({data:[{id:'test-post'}]});
+   if(url.endsWith('/me/threads')){created++;if(scenario==='creation_network')throw Error('connection lost');return response({id:created===1?'first-container':'text-container'});}
+   if(url.includes('/first-container?'))return response({status:'ERROR'});
+   if(url.includes('/text-container?'))return response({status:'FINISHED'});
+   if(url.endsWith('/me/threads_publish')){published++;throw Error('publish response lost');}
+   if(url.includes('api.openai.com'))return response({status:'completed',output:[{type:'message',content:[{type:'output_text',text:'見てくれてうれしいな☺️'}]}]});throw Error('Unexpected request '+url);
+  };
+  const result=await invoke({action:'run'});assert.equal(result.status,400);
+  if(nested){assert.equal(created,2,JSON.stringify(c));assert.equal(published,1);assert.equal(c.status,'uncertain');assert.equal(c.container_id,'text-container');assert.equal(c.reply_runtime.publication_attempted,true);assert.equal(c.next_attempt_at,null);}
+  else{assert.equal(published,0);assert.equal(c.status,'failed');assert.equal(c.container_id,null);assert.equal(c.reply_runtime.publication_attempted,false);assert.ok(Date.parse(c.next_attempt_at)>Date.now());}
+ }
+});
+
+test('準備の再開経路でも3回で止め、公開済みか不明なマーカーを未確認で消さない',async()=>{
+ let c={post_id:'test-post',comment_id:'resume-prepare',username:'guest',comment_text:'💕',reply_text:'ありがとう💕',reply_automatic:true,status:'draft',generation_attempts:1,next_attempt_at:new Date(Date.now()-1000).toISOString(),reply_runtime:{started_at:new Date().toISOString(),media_expected:true,media_attempts:1}};let creates=0,publishes=0;
+ let s={enabled:true,openai_ready:true,mode:'auto',start_time:'00:00',end_time:'00:00',weekdays:[0,1,2,3,4,5,6],use_history:false,tones:['cute'],max_chars:180,custom_prompt:''};
+ globalThis.fetch=async(url,opts={})=>{url=String(url);const b=typeof opts.body==='string'?JSON.parse(opts.body):{};
+  if(url.includes('auth/v1/user'))return response({id:'owner'});if(url.includes('rpc/hanako_reply_lock'))return response(true);if(url.includes('rpc/hanako_reply_claim'))return response(null);if(url.includes('hanako_reply_settings')){if(opts.method==='PATCH')s={...s,...b};return response([s]);}
+  if(url.includes('hanako_reply_comments')){if(opts.method==='PATCH')c={...c,...b};return response([c]);}if(url.includes('/me?'))return response({id:'threads-owner',username:'hana'});if(url.includes('/me/threads?'))return response({data:[{id:'test-post'}]});
+  if(url.endsWith('/me/threads')){creates++;return response({id:'bad-prepare'});}if(url.includes('/bad-prepare?'))throw Error('temporary prepare read failure');
+  if(url.includes('/previous-container?'))return response({status:'PUBLISHED'});
+  if(url.endsWith('/me/threads_publish')){publishes++;return response({id:'unexpected'});}throw Error('Unexpected request '+url);
+ };
+ for(let i=1;i<=3;i++){c.next_attempt_at=new Date(Date.now()-1000).toISOString();assert.equal((await invoke({action:'run'})).status,200);assert.equal(c.reply_runtime.preparation_retries,i);assert.equal(c.status,i<3?'draft':'failed');}
+ assert.equal(creates,3);assert.equal(publishes,0);assert.equal(c.next_attempt_at,null);
+ c={...c,status:'draft',container_id:'previous-container',reply_runtime:{publication_attempted:true}};assert.equal((await invoke({action:'publish',commentId:c.comment_id})).status,200);assert.equal(c.status,'uncertain');assert.equal(c.reply_runtime.publication_attempted,true);assert.equal(creates,3);assert.equal(publishes,0);
 });
 
 

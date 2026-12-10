@@ -315,6 +315,7 @@ ${INSTAGRAM_PROMPT}\nnickname_requested_nowがtrueなら、今のコメントで
   if(fanEngagement.ask_nickname||fanEngagement.support_without_purchase){noteSales.suggest=false;instagramSales.suggest=false;}
   if(fanEngagement.support_without_purchase)noteSales.reason='support_first';
   instructions+='\n'+FAN_ENGAGEMENT_PROMPT;
+  instructions+='\n【夢の報告】相手が夢にハナが出てきた・来てくれたと話したら、夢の話として短く喜ぶ。現実に訪問した、会った、また会いに行く等とは返さず、対面の表現も引用しない。怖い夢や悩みなら明るく茶化さず、相手の気持ちを先に受け止める。';
   instructions+=' fan_profile.note_purchasesは記事別の購入記録。confirmedは所有者の手動確認、self_reportedは本人の購入報告で決済未照合。記録済みの同じ記事を再購入するよう勧めない。記事未特定の報告から全記事購入済みとは推測せず、別の記事を購入済みと断定しない。購入日・金額・特典・決済結果を創作しない。';
 
   const rejectionReason=(text:string)=>{
@@ -340,11 +341,12 @@ ${INSTAGRAM_PROMPT}\nnickname_requested_nowがtrueなら、今のコメントで
   const directInvitationFallback=()=>{
     if(isInstagram||attempt!==2||replyLanguageHint(c.comment_text)!=='ja')return '';
     const comment=String(c.comment_text||'');
-    if(!/(?:会いたい|お会いしたい|会ってみたい|会おう|会えない|会えなく|デート|連絡先|電話したい|通話したい|DMして|LINE|L1NE|ライン)/iu.test(comment))return '';
-    if(/つらい|辛い|苦しい|入院|不安|死にたい|落ち込|寂し|嫌われ/u.test(comment))return '';
+    const dreamReport=/夢.{0,25}(?:出て(?:き|くれ)|見た|見ました|来て(?:くれ|た)|愛に(?:き|来))/u.test(comment);
+    if(!dreamReport&&!/(?:会いたい|お会いしたい|会ってみたい|会おう|会えない|会えなく|デート|連絡先|電話したい|通話したい|DMして|LINE|L1NE|ライン)/iu.test(comment))return '';
+    if(/つらい|辛い|苦しい|入院|不安|死にたい|落ち込|寂し|嫌われ|悪夢|怖|悲し|泣/u.test(comment))return '';
     if(/[?？]/u.test(comment)&&!/^(?:会えますか|会える|デートしない|連絡先を教えて)[?？]/u.test(comment.trim()))return '';
     const candidates=/夢/u.test(comment)
-      ? ['夢の話まで聞かせてくれて、なんだか照れる🤭','夢に出てきたって聞いて、思わずにやけたよ☺️']
+      ? ['夢の話まで聞かせてくれて、なんだか照れる🤭','夢に出てきたって聞いて、思わずにやけたよ☺️','そんな夢を見たんだね🤭 聞かせてくれてうれしいな。']
       : ['気持ちを伝えてくれてありがとう。ここでお話できるのがうれしいな☺️','そんなふうに思ってくれたんだね。コメントで気持ちを聞かせてくれてうれしいよ🤭'];
     return candidates.find(text=>!rejectionReason(text))||'';
   };
@@ -692,6 +694,7 @@ async function recoverStalledReplies(s:any) {
   const rows=await db(`hanako_reply_comments?${filter()}&is_owner=eq.false&status=in.(generating,draft,publishing)&container_id=is.null&reply_id=is.null&order=commented_at&limit=20`);
   for(const c of rows){
     if(c.container_id||c.reply_id||(c.reply_runtime?.media_expected&&c.reply_runtime?.media_attempts)||!(c.status==='generating'||(['draft','publishing'].includes(c.status)&&c.reply_automatic===true&&s.mode==='auto')))continue;
+    if(c.status==='draft'&&c.reply_runtime?.preparation_retries&&c.next_attempt_at)continue;
     const started=Date.parse(c.reply_runtime?.started_at||c.created_at);if(!Number.isFinite(started)||Date.now()-started<300000)continue;
     const retry=(c.generation_attempts||0)<3;
     await updateComment(c.comment_id,{status:retry?'pending':'failed',error:retry?'中断した処理を再開します':'処理の中断が続いたため確認が必要です',next_attempt_at:null});
@@ -729,7 +732,7 @@ async function resumeMediaRetries(deadline:number) {
   const rows=await db(`hanako_reply_comments?${filter()}&status=eq.draft&reply_automatic=eq.true&container_id=is.null&reply_id=is.null&next_attempt_at=lte.${encodeURIComponent(new Date().toISOString())}&order=next_attempt_at&limit=3`),ids=[];
   for(const c of rows){
     if(Date.now()>deadline)break;
-    if(c.status!=='draft'||!c.reply_runtime?.media_expected||!c.next_attempt_at||Date.parse(c.next_attempt_at)>Date.now())continue;
+    if(c.status!=='draft'||!(c.reply_runtime?.media_expected||c.reply_runtime?.preparation_retries)||!c.next_attempt_at||Date.parse(c.next_attempt_at)>Date.now())continue;
     ids.push(c.comment_id);try{await publish(c,true);}catch(e){await updateSettings({last_error:e instanceof Error?e.message:'動画再試行失敗'});}
   }
   return ids;
@@ -741,6 +744,12 @@ async function publish(c: any,automatic=false,resumeContainer=false) {
   if(await skipOutsideLatest(c))return;
   if(await skipExcluded(c,await settings())) return;
   if(await skipIfReplied(c)) return;
+  if(c.reply_runtime?.publication_attempted===true){
+    let verified=false;
+    if(c.container_id)try{verified=['FINISHED','ERROR','EXPIRED'].includes((await meta(c.container_id,{fields:'id,status,error_message'})).status);}catch{}
+    if(!verified){await updateComment(c.comment_id,{status:'uncertain',next_attempt_at:null,error:'前回の公開結果を未確認のため再送しません。Threadsの公開状態を照合してください'});return;}
+    c={...c,reply_runtime:{...c.reply_runtime,verified_unpublished_at:new Date().toISOString()}};
+  }
   if(outdatedCosplayReply(c.reply_text,new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Tokyo'})))throw new Error('アスカ予告の日付が過ぎています。再生成してください');
   const activityPlan=isDailyActivityRequest(c.comment_text)?await db('rpc/hanako_daily_activity_get','POST',{owner_id:owner()}):null;
   if(wrongActivityReply(c.reply_text,activityReplyContext(c.comment_text,c.post_text,activityPlan))){
@@ -793,7 +802,8 @@ async function publish(c: any,automatic=false,resumeContainer=false) {
     c={...c,reply_gif:null,reply_runtime:{...c.reply_runtime,media_expected:false,quota_text_fallback:true,media_reason:'動画投稿枠の上限中のため文章・絵文字だけで返信します'}};resumeContainer=false;
   }
   if(c.reply_gif?.delivery==='video'&&!resumeContainer)c={...c,reply_gif:{...c.reply_gif,preparing_started_at:new Date().toISOString()}};
-  await updateComment(c.comment_id,{status:'publishing',error:'',reply_automatic:automatic,reply_text:c.reply_text,reply_gif:c.reply_gif});
+  c={...c,reply_runtime:{...c.reply_runtime,publication_attempted:false}};
+  await updateComment(c.comment_id,{status:'publishing',error:'',reply_automatic:automatic,reply_text:c.reply_text,reply_gif:c.reply_gif,reply_runtime:c.reply_runtime});
   let publicationAttempted=false;
   try {
     let container:any,gifFallback=c.gif_fallback_note||'';
@@ -818,7 +828,7 @@ async function publish(c: any,automatic=false,resumeContainer=false) {
         if(expired){
           const runtime={...c.reply_runtime,media_expected:false,media_reason:'未公開の動画準備が5分を超えたため文章だけで返信します'};
           await updateComment(c.comment_id,{status:'draft',container_id:null,reply_gif:null,reply_runtime:runtime});
-          return await publish({...c,status:'draft',container_id:null,reply_gif:null,reply_runtime:runtime,gif_fallback_note:runtime.media_reason},automatic);
+          return publish({...c,status:'draft',container_id:null,reply_gif:null,reply_runtime:runtime,gif_fallback_note:runtime.media_reason},automatic);
         }
         await updateComment(c.comment_id,{status:'publishing',error:GIF_VIDEO_PREPARING});
         return;
@@ -826,7 +836,7 @@ async function publish(c: any,automatic=false,resumeContainer=false) {
       if(c.reply_gif&&['ERROR','EXPIRED'].includes(state.status)){
         if(c.reply_gif.delivery==='video'){await retryVideo(c,'動画の準備失敗：'+(state.error_message||state.status));return;}
         await updateComment(c.comment_id,{status:'draft',container_id:null,reply_gif:null});
-        return await publish({...c,container_id:null,reply_gif:null,gif_fallback_note:'GIFを添付できなかったため、文章・絵文字のみで返信しました'},automatic);
+        return publish({...c,container_id:null,reply_gif:null,gif_fallback_note:'GIFを添付できなかったため、文章・絵文字のみで返信しました'},automatic);
       }
       if(state.status!=='IN_PROGRESS') throw new Error('Threadsの返信準備が完了しませんでした。投稿状態を確認してください');
       if(attempt<5) await new Promise(resolve=>setTimeout(resolve,2000));
@@ -839,7 +849,7 @@ async function publish(c: any,automatic=false,resumeContainer=false) {
     if(await skipExcluded(c,latestSettings)) return;
     if(c.reply_gif&&(!allowedReplyGif(latestSettings.gif_reply,c,c.reply_text,c.reply_gif)||!await replyGifInScope(latestSettings,c)||(c.reply_gif.delivery==='video')!==(latestSettings.gif_reply?.video_mode===true))){
       await updateComment(c.comment_id,{status:'draft',container_id:null,reply_gif:null,reply_runtime:{...c.reply_runtime,media_expected:false,media_reason:'送信前に動画の設定または対象ポストが変わりました'}});
-      return await publish({...c,container_id:null,reply_gif:null},automatic);
+      return publish({...c,container_id:null,reply_gif:null},automatic);
     }
     if(await skipOutsideLatest(c))return;
     if(wrongReplyLanguage(c.comment_text,c.reply_text))throw new Error('コメントと返信の言語が合いません。再生成してください');
@@ -852,6 +862,8 @@ async function publish(c: any,automatic=false,resumeContainer=false) {
       if(!await db('rpc/hanako_instagram_claim','POST',{owner_id:owner(),fan_username:c.username,target_comment_id:c.comment_id}))throw new Error('日付変更後のInstagram案内上限です');
     }
     const beforePublish=await threadsPublishingState();if(threadsBlocked(beforePublish,c.reply_gif?.delivery==='video')){await deferForThreadsLimit(c,new ThreadsRateLimitError(429,'Threadsの上限回復を待機しています'));return;}
+    c={...c,reply_runtime:{...c.reply_runtime,publication_attempted:true,publication_started_at:new Date().toISOString()}};
+    await updateComment(c.comment_id,{reply_runtime:c.reply_runtime});
     publicationAttempted=true;
     const result=await meta('me/threads_publish',{creation_id:container.id},'POST');
     if(!result.id) throw new Error('Threads投稿結果IDがありません');
@@ -861,7 +873,13 @@ async function publish(c: any,automatic=false,resumeContainer=false) {
     if(!publicationAttempted&&e instanceof ThreadsReadError&&[400,403,404].includes(e.status)&&/code (?:10|100) \/.*\[POST me\/threads\]/.test(e.message)){
       await updateComment(c.comment_id,{status:'skipped',next_attempt_at:null,error:'Meta側の権限・公開範囲の制限により、このコメントには返信できません · '+e.message});return;
     }
-    await updateComment(c.comment_id,{status:'uncertain',error:'投稿結果が不明です。Threads側を確認してください。自動再送はしません'+(c.reply_gif&&e instanceof ThreadsReadError?' · '+e.message:'')}).catch(()=>{});
+    if(!publicationAttempted){
+      const detail=e instanceof ThreadsReadError?e.message:e instanceof Error&&/^(?:Threads|返信|コメント|日付|Note|Instagram)/.test(e.message)?e.message:'返信の準備に失敗しました';
+      const retries=(c.reply_runtime?.preparation_retries||0)+1,retry=retries<3;
+      await updateComment(c.comment_id,{status:retry?'draft':'failed',container_id:null,next_attempt_at:retry&&automatic?new Date(Date.now()+300000).toISOString():null,error:(retry?'公開操作前に停止しました · ':'返信の準備に3回失敗しました。接続・設定の確認が必要です · ')+detail.slice(0,500),reply_runtime:{...c.reply_runtime,publication_attempted:false,preparation_retries:retries,preparation_error:detail.slice(0,500)}}).catch(()=>{});
+      throw e;
+    }
+    await updateComment(c.comment_id,{status:'uncertain',error:'投稿結果が不明です。Threads側を確認してください。自動再送はしません'+(e instanceof ThreadsReadError?' · '+e.message:''),reply_runtime:{...c.reply_runtime,publication_attempted:true}}).catch(()=>{});
     throw e;
   }
 }
@@ -928,7 +946,7 @@ async function run(action: string,body: any) {
     if(action==='retry') {
       const rows=await db(`hanako_reply_comments?${filter()}&comment_id=eq.${encodeURIComponent(String(body.commentId))}`);
       if(!rows[0]||!['failed','generating','draft'].includes(rows[0].status)||rows[0].container_id||rows[0].reply_id) throw new Error('再生成できる返信がありません');
-      await updateComment(rows[0].comment_id,{status:'pending',error:'',generation_attempts:0,next_attempt_at:null,reply_gif:null}); return {status:'pending'};
+      await updateComment(rows[0].comment_id,{status:'pending',error:'',generation_attempts:0,next_attempt_at:null,reply_gif:null,reply_runtime:{...rows[0].reply_runtime,preparation_retries:0}}); return {status:'pending'};
     }
     if(!s.enabled) return {status:'off'};
     const threadsState=await threadsPublishingState();if(threadsBlocked(threadsState))return {status:'threads_rate_wait',retry_at:threadsState.retry_at,threads:threadsState};
@@ -939,7 +957,7 @@ async function run(action: string,body: any) {
     if(s.mode==='auto')await recoverStalledReplies(s);
     const deadline=Date.now()+25000;
     const quotaResumed=s.mode==='auto'?await resumeQuotaReplies(deadline):[];
-    const resumed=[...quotaResumed,...(s.mode==='auto'&&s.gif_reply?[...await resumePreparingGifs(deadline),...await resumeMediaRetries(deadline)]:[])];
+    const resumed=[...quotaResumed,...(s.mode==='auto'?[...(s.gif_reply?await resumePreparingGifs(deadline):[]),...await resumeMediaRetries(deadline)]:[])];
     const seen=new Set(resumed),errors:any[]=[];let c:any=null,processed=0,quota:any=null,lastStatus='idle';
     for(let turn=0;turn<3;turn++){
       if(turn&&Date.now()>deadline)break;

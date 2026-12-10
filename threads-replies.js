@@ -39,6 +39,9 @@ const form=$('#replySettings');let loaded=null, keyConnections=null, person='', 
 const labels={pending:'待機中',generating:'生成中',draft:'下書き',publishing:'公開結果を確認中',published:'返信済み',failed:'生成失敗',uncertain:'結果確認が必要',skipped:'対象外・スキップ',history:'過去のコメント'};
 function textNode(tag,value,className='') {const element=document.createElement(tag);element.textContent=value;element.className=className;return element;}
 function status(value){$('#replyStatus').textContent=value;}
+const heldAuditButton=textNode('button','要確認・保留を点検');heldAuditButton.id='replyHeldAudit';heldAuditButton.type='button';heldAuditButton.disabled=true;$('#replyThreadsQuota').after(heldAuditButton);
+const heldAuditResult=document.createElement('div');heldAuditResult.id='replyHeldAuditResult';heldAuditResult.className='reply-help';heldAuditResult.setAttribute('role','status');heldAuditResult.setAttribute('aria-live','polite');heldAuditResult.hidden=true;$('#replyCheckResult').after(heldAuditResult);
+heldAuditResult.before(textNode('p','保留の公開状態を点検し、本人の返信済み等を確認できたものは対象外へ整理します。この点検だけで返信を投稿・再送することはありません。','reply-help'));
 const gifPanel=createGifReplyPanel({call,notify:status});form.after(gifPanel.element);
 async function call(action,body={}) {
   if(!cloudSync.signedIn) throw new Error('画面上部の同期設定から、所有者アカウントでログインしてください。');
@@ -73,7 +76,7 @@ async function load(){
     const fields=[...form.querySelectorAll(`[name="${name}"]`)];
     fields.forEach(field=>{if(field.type==='checkbox')field.checked=Array.isArray(value)?value.map(String).includes(field.value):Boolean(value);else field.value=Array.isArray(value)?value.join('\n'):name.endsWith('_time')?String(value).slice(0,5):value;});
   }
-  $('#replyFields').disabled=false;form.querySelector('[type="submit"]').disabled=false;$('#replyRun').disabled=!data.connected;$('#replyCheck').disabled=false;
+  $('#replyFields').disabled=false;form.querySelector('[type="submit"]').disabled=false;$('#replyRun').disabled=!data.connected;$('#replyCheck').disabled=false;heldAuditButton.disabled=false;
   if(!data.settings.ai_connection)connectionSelect.value='default';
   form.elements.namedItem('delay_mode').value=data.settings.delay_mode||'normal';
   form.elements.namedItem('daily_mode').checked=data.settings.daily_mode===true;updateDailyModeState();
@@ -100,6 +103,29 @@ function renderQueue(){const queue=$('#replyQueue');queue.replaceChildren();cons
 function renderFans(){const list=$('#replyFans');list.replaceChildren();const values=(loaded?.fans||[]).filter(p=>p.username.toLowerCase().includes($('#replySearch').value.toLowerCase()));if(!values.length)list.append(textNode('p','収集済みの交流はありません。'));values.forEach(p=>{const row=document.createElement('article');row.className='reply-card';row.append(textNode('strong',`${p.position}位 · ${p.username}`),textNode('p',`${p.fan_rank} · ${p.score}点`),textNode('small',`コメント ${p.comments}件 / 交流 ${p.active_days}日 / 返答したコメント ${p.replies}件（手動含む）`));const open=textNode('button','履歴を見る');open.onclick=()=>task(()=>showHistory(p.username));const profile=textNode('button','プロフィール・備考');profile.onclick=()=>task(()=>showFanProfile(p.username));row.append(open,profile);list.append(row);});}
 async function showHistory(username,more=false){const result=await call('history',{username,offset:more?offset:0});if(!more){person=username;offset=0;$('#replyHistory').replaceChildren();}result.history.forEach(c=>$('#replyHistory').append(card(c)));offset+=result.history.length;$('#replyMore').hidden=result.history.length<50;$('#replyHistoryTitle').textContent=`${username} の会話履歴`;$('#replyHistoryPanel').hidden=false;openReplyMenu($('#replyHistoryPanel'));$('#replyHistoryPanel').scrollIntoView({behavior:'smooth',block:'start'});}
 $('#replyLoad').onclick=()=>task(load);
+async function auditHeldAndFailedReplies(){
+  heldAuditButton.disabled=true;heldAuditResult.hidden=false;heldAuditResult.replaceChildren(textNode('p','Meta側の公開状態と、返信済み・生成失敗を点検しています。'));
+  try{
+    const held=[];let after='',pages=0;
+    do{
+      status(`要確認・保留を点検しています（${pages+1}/3ページ）。`);
+      const page=await call('check',{audit_held:true,...(after?{after}:{})});
+      held.push(...(Array.isArray(page.results)?page.results:[]));after=typeof page.next==='string'?page.next:'';pages++;
+    }while(after&&pages<3);
+    const failed=await call('check',{audit_failed:true});
+    const count=key=>Array.isArray(failed[key])?failed[key].length:0;
+    const unpublished=held.filter(c=>c.status==='unpublished').length,unresolved=held.filter(c=>c.status==='unresolved').length,skipped=held.filter(c=>c.status==='skipped').length;
+    await load();$('#replyFilter').value='attention';renderQueue();openReplyMenu($('#replyQueue').closest('.panel'));
+    heldAuditResult.replaceChildren(
+      textNode('p',`未公開確認：${unpublished}件 · 未確定：${unresolved}件 · 返信済み等のスキップ判定：${skipped+count('already_replied')}件 · 再生成可能：${count('retryable')}件`),
+      textNode('p','未確定の返信は重複を防ぐため再送しません。未公開確認もこの操作では再送しません。再生成可能な生成失敗は、下の「返信の状況」にある「再生成の待機に戻す」から操作できます。'),
+      textNode('p',`保留は最大30件、生成失敗は最大100件の点検結果です。処理開始直後の公開中は点検を待ちます。${after?'保留には未点検の続きがあり、全件の合計ではありません。':''}${count('excluded')||count('unavailable')?` 生成失敗のNG対象等：${count('excluded')}件 · 元コメントを確認できないもの：${count('unavailable')}件。`:''}`)
+    );
+    status('要確認・保留の点検が完了しました。結果と返信の状況を確認してください。');
+  }catch(e){heldAuditResult.replaceChildren(textNode('p','点検を完了できませんでした。接続状況を確認して、再度点検してください。'));throw e;}
+  finally{heldAuditButton.disabled=!loaded||!cloudSync.signedIn;}
+}
+heldAuditButton.onclick=()=>task(auditHeldAndFailedReplies);
 $('#replyThreadsQuota').onclick=()=>task(async()=>{status('Threadsの上限の回復を確認しています。');const result=await call('check',{threads_quota:true});await load();status(result.status==='limited'?(result.scope==='video'?'動画枠の上限が続いています。回復まで文章・絵文字だけで返信します。':'Metaの返信上限が続いています。返信を保留して回復を確認します。'):result.status==='available'?'Threadsの返信枠を確認できました。待機中の返信を順次再開します。':'Threadsの上限状態を取得できませんでした。');});
 $('#replyCheck').onclick=()=>task(async()=>{status('ThreadsとAIの接続を確認しています。');const result=await call('check');$('#replyCheckResult').textContent=[`AI（${result.openai.provider||'openai'} / ${result.openai.model}）: ${result.openai.ok?'返信生成OK':result.openai.error||'キー未設定'}`,`Threads: ${result.threads.ok?'接続OK（'+result.threads.username+'）':result.threads.error||'認証未設定'}`,result.openai.sample?'生成例: '+result.openai.sample:''].filter(Boolean).join('\n');status(result.ready?'ThreadsとAIの接続を確認しました。': '接続結果を確認してください。');});
 $('#replyRun').onclick=()=>task(async()=>{const result=await call('run');await load();status(({ai_service_wait:'AI提供元の一時障害です。返信を保留し、時間を空けて自動で再試行します。',quota_wait:'AIの利用上限です。待機中のコメントは後で再試行します。',openai_not_ready:'OpenAIの接続テストを完了してください。返信は待機中です。',busy:'処理中です。少し待って再度読み込んでください。',off:'自動処理は停止中です。',outside_window:'コメントを確認しました。返信は次の稼働時間まで待機します。',skipped:'本人の返信を確認したためスキップしました。',processed:'返信を1件処理しました。',idle:'コメントを確認しました。ページを順番に収集中です。'})[result.status]||result.status);});
