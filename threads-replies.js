@@ -99,7 +99,15 @@ function card(c){const article=document.createElement('article');article.classNa
   if(['failed','generating','draft'].includes(c.status)&&!c.container_id&&!c.reply_id){const retry=textNode('button','再生成の待機に戻す');retry.onclick=()=>task(async()=>{const result=await call('retry',{commentId:c.comment_id});await load();if(result.status==='busy')status('処理中です。数分後に再実行してください。');});article.append(retry);}
   const history=textNode('button','この人の履歴');history.onclick=()=>task(()=>showHistory(c.username));article.append(history);return article;
 }
-function renderQueue(){const queue=$('#replyQueue');queue.replaceChildren();const values=(loaded?.replies||[]).filter(c=>$('#replyFilter').value==='all'||($('#replyFilter').value==='attention'?['failed','uncertain','draft','generating'].includes(c.status):c.status===$('#replyFilter').value));if(!values.length)queue.append(textNode('p','対象の返信はありません。'));values.forEach(c=>queue.append(card(c)));}
+function renderQueue(){
+  const queue=$('#replyQueue'),filter=$('#replyFilter').value;
+  const attention=Array.isArray(loaded?.health?.attention_replies)?new Set(loaded.health.attention_replies.map(c=>String(c.comment_id))):null;
+  const values=(loaded?.replies||[]).filter(c=>filter==='all'||(filter==='attention'?(attention?attention.has(String(c.comment_id)):['failed','uncertain','draft','generating'].includes(c.status)):c.status===filter));
+  const help=queue.previousElementSibling;if(help?.tagName==='P')help.textContent=filter==='attention'?'要確認・保留の返信を表示します。正常な処理中・再試行待ちは「すべて」で確認できます。':'最新100件。本文はコピーできます。';
+  queue.replaceChildren();
+  if(!values.length)queue.append(textNode('p',filter==='attention'?'要確認・保留の返信はありません。正常な処理中・再試行待ちは「すべて」で確認できます。':'対象の返信はありません。'));
+  values.forEach(c=>queue.append(card(c)));
+}
 function renderFans(){const list=$('#replyFans');list.replaceChildren();const values=(loaded?.fans||[]).filter(p=>p.username.toLowerCase().includes($('#replySearch').value.toLowerCase()));if(!values.length)list.append(textNode('p','収集済みの交流はありません。'));values.forEach(p=>{const row=document.createElement('article');row.className='reply-card';row.append(textNode('strong',`${p.position}位 · ${p.username}`),textNode('p',`${p.fan_rank} · ${p.score}点`),textNode('small',`コメント ${p.comments}件 / 交流 ${p.active_days}日 / 返答したコメント ${p.replies}件（手動含む）`));const open=textNode('button','履歴を見る');open.onclick=()=>task(()=>showHistory(p.username));const profile=textNode('button','プロフィール・備考');profile.onclick=()=>task(()=>showFanProfile(p.username));row.append(open,profile);list.append(row);});}
 async function showHistory(username,more=false){const result=await call('history',{username,offset:more?offset:0});if(!more){person=username;offset=0;$('#replyHistory').replaceChildren();}result.history.forEach(c=>$('#replyHistory').append(card(c)));offset+=result.history.length;$('#replyMore').hidden=result.history.length<50;$('#replyHistoryTitle').textContent=`${username} の会話履歴`;$('#replyHistoryPanel').hidden=false;openReplyMenu($('#replyHistoryPanel'));$('#replyHistoryPanel').scrollIntoView({behavior:'smooth',block:'start'});}
 $('#replyLoad').onclick=()=>task(load);
