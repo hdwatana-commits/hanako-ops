@@ -111,6 +111,20 @@ test('夢に来たという報告で対面表現が続いても、禁止を緩�
  }
 });
 
+test('予定の質問でデート表現を繰り返しても、共通予定への回答を残し対面は約束しない',async()=>{
+ for(const provider of ['openai','gemini']){
+  let c={post_id:'test-post',comment_id:'daily-date-echo',username:'guest',comment_text:'はな、おはよう💕\n今日はこれからどこ行く？\n毎日のデートが楽しくて幸せだよ～💕',commented_at:new Date().toISOString(),status:'generating'};
+  const s={enabled:true,mode:'draft',start_time:'00:00',end_time:'00:00',weekdays:[0,1,2,3,4,5,6],use_history:false,tones:['cute'],max_chars:180,custom_prompt:'',ai_provider:provider,openai_ready:true};
+  secrets.GEMINI_API_KEY='daily-plan-test';let generated=0;
+  globalThis.fetch=async(url,opts={})=>{url=String(url);const b=typeof opts.body==='string'?JSON.parse(opts.body):{};
+   if(url.includes('auth/v1/user'))return response({id:'owner'});if(url.includes('rpc/hanako_reply_lock'))return response(true);if(url.includes('rpc/hanako_reply_claim'))return response(c);if(url.includes('hanako_reply_settings'))return response([s]);
+   if(url.includes('hanako_reply_comments')){if(opts.method==='PATCH')c={...c,...b};return response([]);}if(url.includes('/me?'))return response({id:'threads-owner',username:'hana'});if(url.includes('/me/threads?'))return response({data:[{id:'test-post'}]});
+   if(url.includes('generativelanguage.googleapis.com')||url.includes('api.openai.com')){generated++;const text='今日はお買い物を楽しむ日だよ☺️\n毎日デートしてるみたいって言ってくれるの、嬉しいな♡';return provider==='gemini'?response({candidates:[{finishReason:'STOP',content:{parts:[{text}]}}]}):response({status:'completed',output:[{type:'message',content:[{type:'output_text',text}]}]});}throw Error('Unexpected request '+url);
+  };
+  try{const r=await invoke({action:'run'});assert.equal(r.status,200,JSON.stringify(await r.json()));assert.equal(generated,3);assert.equal(c.status,'draft');assert.match(c.reply_text,/お買い物/);assert.doesNotMatch(c.reply_text,/デート|会お|会え|電話|DM/);}finally{delete secrets.GEMINI_API_KEY;}
+ }
+});
+
 test('AI提供元の一時障害は生成回数を消費せず段階的に待機し、別のAIや公開へ進まない',async()=>{
  for(const provider of ['gemini','openai']){
   let s={enabled:true,mode:'draft',start_time:'00:00',end_time:'00:00',weekdays:[0,1,2,3,4,5,6],tones:['cute'],max_chars:180,custom_prompt:'',use_history:false,ai_provider:provider,openai_ready:true};
