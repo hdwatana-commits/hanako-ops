@@ -13,6 +13,7 @@ export function tooSimilarReply(reply,previous=[]) {
 }
 export function replyLanguageHint(value) {
   const text=String(value||'').normalize('NFKC').replace(/https?:\/\/\S+|@[\w.]+/g,'');
+  if(isEmojiOnly(text))return 'unknown';
   if(/[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(text))return 'ja';
   for(const [name,pattern] of [['ko',/\p{Script=Hangul}/u],['cyrillic',/\p{Script=Cyrillic}/u],['arabic',/\p{Script=Arabic}/u],['thai',/\p{Script=Thai}/u],['devanagari',/\p{Script=Devanagari}/u]])if(pattern.test(text))return name;
   if(/你好|您好|谢谢|謝謝|漂亮|好看|喜欢|喜歡|爱你|愛你|早上好|晚上好|你的|你是|我想/u.test(text))return 'zh';
@@ -33,12 +34,18 @@ export function wrongReplyLanguage(comment,reply) {
 export function isEmojiOnly(value) {
   const text=String(value||'').replace(/[\u200B\uFEFF]/g,'').trim();
   if(!text)return false;
+  // Recognize a small set of eye-mouth-eye faces, never arbitrary Latin letters.
+  const withoutFaces=text.replace(/T[_﹏︿.\-]T|Q[_﹏︿.\-]Q|\^[_oO\-]\^|-_-|>[_\-]<|;[_\-];/gu,'');
+  if(withoutFaces!==text){
+    const rest=withoutFaces.replace(/[\s()（）\[\]{}\\\/＼／|~〜…･・^*+\-=.,:;!?！？'"`´＾ー￣＿─━┌┐└┘┏┓┗┛▓▒░█]/gu,'');
+    return !rest||isEmojiOnly(rest);
+  }
   const parts=[...new Intl.Segmenter(undefined,{granularity:'grapheme'}).segment(text)].map(p=>p.segment).filter(p=>!/^\s+$/u.test(p));
   return parts.length>0&&parts.every(p=>/^[0-9#*]\uFE0F?\u20E3$/u.test(p)||/^\p{Regional_Indicator}{2}$/u.test(p)||(/\p{Extended_Pictographic}/u.test(p)&&!/^[©®™]\uFE0E?$/u.test(p)&&/^[\p{Extended_Pictographic}\p{Emoji_Modifier}\uFE0E\uFE0F\u200D\u{E0020}-\u{E007F}]+$/u.test(p)));
 }
 export function emojiReply(value,random=Math.random) {
   if(!isEmojiOnly(value))return null;
-  const sad=/[😢😭😔😞😟🥺💔]/u.test(value);
+  const sad=/[😢😭😔😞😟🥺💔]|T[_﹏︿.\-]T|Q[_﹏︿.\-]Q|;[_\-];/u.test(value);
   const angry=/[😡🤬😠🖕]/u.test(value);
   const hearts=/[❤💕💖💗💓💞💘😍🥰🫶]/u.test(value);
   const choices=angry?['🤍🌿','🌷🤍','🤍']:sad?['🫶🤍','🤍🌷','🥺🫶','🫂🤍']:hearts?['🥰🫶','🤭💕','🫶💗','😊💖','💕✨','🥰🤍']:['😊✨','🤭🌸','🥰🫶','🫶✨','☺️🌷','🤍✨','😊💕','🌸🫶'];

@@ -38,7 +38,9 @@ export function mergeFanProfile(previous={},rows=[],{nicknameOnly=false}={}){
   const recentNickname=!result.nickname?.at||result.nickname.at<=nickAt;
   const recentStop=!result.nickname_stop?.at||result.nickname_stop.at<=nickAt;
   const wantsChange=/(?:あだ名|呼び名|呼び方|名前).{0,16}(?:やめて|呼ばない|違う|変えて|変更|別の)|呼ばないで|(?:あだ名|呼び名|名前).{0,4}(?:呼ばなくて|使わなくて)(?:も)?(?:良い|いい)|(?:あだ名|呼び名|名前)(?:は|を)?(?:不要|いらない)/.test(text);
-  const nicknameAnswer=r.nickname_reply_to_question===true&&!/(?:なんでも|何でも|おまかせ|任せる|秘密|内緒|どっち|好きに|そのまま|普通|呼ば|やめ|いら|不要|嫌|なし|ありがとう|こんにちは|おはよう|こんばんは|よろしく|そうです)|(?:が|は|を).{0,8}(?:好き|食べ|見て|聴|欲し)/u.test(text)?text.trim().match(/^[「『"]?([\p{L}\p{M}ー・]{2,20}?)[」』"]?(?:でいい(?:よ|です)?|でお願い(?:します)?|です|だよ)?[。！!\s\p{Extended_Pictographic}\uFE0F]*$/u):null;
+  // A direct answer may be followed by a separate greeting; it is not part of the name.
+  const nicknameAnswerText=text.split(/[。！？!?\r\n]/u).map(part=>part.trim()).find(Boolean)||'';
+  const nicknameAnswer=r.nickname_reply_to_question===true&&!wantsChange&&!/(?:なんでも|何でも|おまかせ|任せる|秘密|内緒|どっち|好きに|そのまま|普通|呼ば|やめ|いら|不要|嫌|なし|ありがとう|こんにちは|おはよう|こんばんは|よろしく|仲良く|してください|そうです)|(?:が|は|を).{0,8}(?:好き|食べ|見て|聴|欲し)/u.test(nicknameAnswerText)?nicknameAnswerText.match(/^[「『"]?([\p{L}\p{M}ー・]{2,20}?)[」』"]?(?:で(?:いい|良い)(?:よ|です)?|でお願い(?:します)?|です|だよ)?[\s\p{Extended_Pictographic}\uFE0F]*$/u):null;
   const nickname=nicknameAnswer||text.match(/(?:^|[。！？!?、,\n])\s*(?:(?:じゃあ|これからは|今度から|今後は|よかったら|できれば)[、,]?\s*)?(?:(?:私|僕|俺|自分)(?:のこと)?(?:を|は)\s*)?[「『"]?([\p{L}\p{M}ー・]{2,20})[」』"]?\s*[、,]?\s*(?:って|と)\s*呼んで(?:ください(?:ね)?|ほしい(?:な|です)?|くれると(?:嬉しい|うれしい)な?|くれたら(?:嬉しい|うれしい)な?|もらえますか|もらえる|くれる|ね|よ)?(?=$|[。！？!?、,\s~〜\p{Extended_Pictographic}])/u)
     ||text.match(/(?:^|[。！？!?、,\n])\s*(?:(?:私|僕|俺|自分)の)?(?:あだ名|呼び名|呼び方|名前)(?:は|を)\s*[「『]?([\p{L}\p{M}ー・]{2,20})[」』]?(?:がいい|にして(?:ほしい|ください|ね)?|に変えて(?:ほしい|ください|ね)?|に変更して)(?=$|[。！？!?、,\s~〜\p{Extended_Pictographic}])/u)
     ||text.match(/(?:^|[.!?\n])\s*(?:(?:from now on|actually),?\s+)?(?:please\s+)?call me\s+["“]?([\p{L}\p{M}]{2,20})["”]?(?:,?\s+please)?(?=$|[.!?\n\p{Extended_Pictographic}])/iu);

@@ -70,17 +70,17 @@ test('購入履歴は所有者だけ保存し、手動備考を保ち、削除�
 });
 
 test('呼び名の質問への短い回答を保存し、生成時には本人の希望として使う',async()=>{
- let c={post_id:'test-post',parent_id:'hana-question',comment_id:'name-answer',username:'guest',comment_text:'タカでいいよ😊',commented_at:new Date().toISOString(),status:'generating'};
+ let c={post_id:'test-post',parent_id:'hana-question',comment_id:'name-answer',username:'guest',comment_text:'しーちゃんで良いです☺\n仲良くしてくださいね😁',commented_at:new Date().toISOString(),status:'generating'};
  const s={enabled:true,mode:'draft',start_time:'00:00',end_time:'00:00',weekdays:[0,1,2,3,4,5,6],use_history:true,tones:['cute'],max_chars:180,custom_prompt:'',ai_provider:'openai',openai_ready:true};
  fanProfileFixture={username:'guest',auto_profile:{},note_purchases:[]};
  globalThis.fetch=async(url,opts={})=>{url=String(url);const b=typeof opts.body==='string'?JSON.parse(opts.body):{};
   if(url.includes('auth/v1/user'))return response({id:'owner'});if(url.includes('rpc/hanako_reply_lock'))return response(true);if(url.includes('rpc/hanako_reply_claim'))return response(c);if(url.includes('hanako_reply_settings'))return response([s]);if(url.includes('rpc/hanako_reply_fans'))return response([{username:'guest',comments:2,active_days:1}]);
   if(url.includes('comment_id=eq.hana-question'))return response([{is_owner:true,comment_text:'なんて呼んだらうれしい？'}]);
   if(url.includes('hanako_reply_comments')){if(opts.method==='PATCH')c={...c,...b};return response([]);}if(url.includes('/me?'))return response({id:'threads-owner',username:'hana'});if(url.includes('/me/threads?'))return response({data:[{id:'test-post'}]});
-  if(url.includes('api.openai.com')){const input=JSON.parse(b.input);assert.equal(input.nickname_requested_now,true);assert.equal(input.fan_profile.nickname,'タカ');assert.equal(input.fan_engagement.ask_nickname,false);return response({status:'completed',output:[{type:'message',content:[{type:'output_text',text:'タカって呼ぶね☺️\n教えてくれてありがとう'}]}]});}
+  if(url.includes('api.openai.com')){const input=JSON.parse(b.input);assert.equal(input.nickname_requested_now,true);assert.equal(input.fan_profile.nickname,'しーちゃん');assert.equal(input.fan_engagement.ask_nickname,false);return response({status:'completed',output:[{type:'message',content:[{type:'output_text',text:'しーちゃんね、覚えたよ☺️\nこれからよろしくね！'}]}]});}
   throw Error('Unexpected request '+url);
  };
- try{const r=await invoke({action:'run'});assert.equal(r.status,200,JSON.stringify(await r.json()));assert.equal(fanProfileFixture.auto_profile.nickname.value,'タカ');assert.equal(c.status,'draft');}finally{fanProfileFixture=null;}
+ try{const r=await invoke({action:'run'});assert.equal(r.status,200,JSON.stringify(await r.json()));assert.equal(fanProfileFixture.auto_profile.nickname.value,'しーちゃん');assert.equal(c.status,'draft');}finally{fanProfileFixture=null;}
 });
 
 test('両AIへ学習した長さ・口調・質問・案内の希望を渡し、プロフィールに自動保存する',async()=>{
@@ -831,9 +831,9 @@ test('入金後の匿名接続テストが成功すると残高警告とOpenAI�
 
 
 test('絵文字のみは通常時もAI残高不足・上限待機中もAIを一度も呼ばずに投稿する',async()=>{
- for(const wait of ['normal','openai','quota']) {
+ for(const wait of ['normal','openai','quota']) for(const commentText of ['🥰❤️','( T_T)＼(^-^ )▓']) {
   let s={enabled:true,mode:'auto',start_time:'00:00',end_time:'00:00',weekdays:[0,1,2,3,4,5,6],use_history:true,tones:['cute'],max_chars:180,ai_provider:wait==='openai'?'openai':'gemini',openai_ready:false,ai_retry_at:wait==='quota'?new Date(Date.now()+3600000).toISOString():null};
-  let c={post_id:'test-post',comment_id:'emoji-comment',username:'guest',comment_text:'🥰❤️',status:'pending',generation_attempts:1};let published=0;
+  let c={post_id:'test-post',comment_id:'emoji-comment',username:'guest',comment_text:commentText,status:'pending',generation_attempts:1};let published=0;
   globalThis.fetch=async(url,opts={})=>{url=String(url);const b=typeof opts.body==='string'?JSON.parse(opts.body):{};
    if(url.includes('auth/v1/user'))return response({id:'owner'});
    if(url.includes('rpc/hanako_reply_lock'))return response(true);

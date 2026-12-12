@@ -11,6 +11,22 @@ test('呼び名を尋ねた本人返信への回答だけ、短い名前や「�
  assert.equal(mergeFanProfile({},[row('タカでいいよ😊')]).nickname,undefined);
  for(const text of ['なんでもいいよ','呼ばないで','内緒だよ','ラーメンが好きです'])assert.equal(mergeFanProfile({},[{...row(text),nickname_reply_to_question:true}]).nickname,undefined);
 });
+test('呼び名への回答は最初の文や行を読み、良い表記と後続挨拶を扱う',()=>{
+ const actual='しーちゃんで良いです☺\n仲良くしてくださいね😁';
+ for(const text of [actual,'\n\n「しーちゃん」でいいです☺\nよろしくね！','しーちゃんで良いです。これからよろしくね！','しーちゃん\nよろしくね！']){
+  for(const nicknameOnly of [false,true]){
+   const answer={...row(text),nickname_reply_to_question:true};
+   const auto_profile=mergeFanProfile({nickname:{value:'しーっち',at:'2026-10-09T00:00:00Z'},foods:{value:'寿司'}},[answer],{nicknameOnly});
+   assert.equal(auto_profile.nickname.value,'しーちゃん');assert.equal(auto_profile.nickname.source_id,'c1');assert.equal(auto_profile.nickname.quote,text.normalize('NFKC').slice(0,160));
+   assert.equal(fanReplyContext({username:'zhongyijutian',auto_profile}).nickname,'しーちゃん');assert.equal(auto_profile.foods.value,'寿司');
+  }
+ }
+ assert.equal(mergeFanProfile({},[row(actual)]).nickname,undefined);
+ for(const text of ['なんでも良いです☺\nよろしくね','内緒です\n仲良くしてね','ラーメンが好きです\nよろしく','仲良くしてくださいね\nしーちゃんで良いです'])assert.equal(mergeFanProfile({},[{...row(text),nickname_reply_to_question:true}]).nickname,undefined);
+ const stopped=mergeFanProfile({},[{...row(actual+'\nやっぱり呼ばないで'),nickname_reply_to_question:true}]);
+ assert.equal(stopped.nickname,undefined);assert.equal(stopped.nickname_stop.value,true);
+ const explicit=mergeFanProfile({},[row('しーちゃんって呼んでね☺\n仲良くしてくださいね😁')]);assert.equal(explicit.nickname.value,'しーちゃん');
+});
 test('誕生日は本人が話した有効な月日だけ保存し、他人・質問・否定・年齢を混ぜない',()=>{
  assert.equal(mergeFanProfile({},[row('私の誕生日は2月29日です')]).birthday.value,'2月29日');
  assert.equal(mergeFanProfile({},[row('My birthday is December 10, 1990.')]).birthday.value,'12月10日');

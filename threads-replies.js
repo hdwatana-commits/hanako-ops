@@ -1,7 +1,7 @@
 import {createGifReplyPanel,createGifPreview} from './gif-reply-ui.mjs?v=10';
 import { renderReplyAnalytics } from './reply-analytics.mjs?v=2';
-import { FAN_PROFILE_FIELDS } from './fan-profile.mjs?v=7';
-import { TONES, dailyReplyMode } from './reply-rules.mjs?v=24';
+import { FAN_PROFILE_FIELDS } from './fan-profile.mjs?v=8';
+import { TONES, dailyReplyMode } from './reply-rules.mjs?v=25';
 const section=document.createElement('section');
 section.id='threads-replies'; section.className='view';
 section.innerHTML=`
