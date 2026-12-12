@@ -69,7 +69,7 @@ export const NOTE_ARTICLE_URL='https://note.com/hanako47258/n/n8ab669f7d903';
 export function dailyReplyMode(now=new Date()){
  const parts=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Tokyo',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(now).map(p=>[p.type,p.value]));
  const time=parts.hour+':'+parts.minute;
- return time>='06:15'&&time<'08:00'?'instant':time>='13:00'&&time<'18:00'?'relaxed':'normal';
+ return time>='06:15'&&time<'06:40'?'ultra_instant':time>='06:40'&&time<'08:00'?'instant':time>='13:00'&&time<'18:00'?'relaxed':'normal';
 }
 export function specialCodeReply(value){
  const text=String(value||'').normalize('NFKC');
