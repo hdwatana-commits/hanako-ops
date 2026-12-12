@@ -1,4 +1,4 @@
-import {GIF_SCENES,GIFS_PER_SCENE,DEFAULT_GIF_SETTINGS,parseGiphyId,gifPreviewUrl,validateGifSettings,readGifSettings} from './gif-replies.mjs?v=9';
+import {GIF_SCENES,GIFS_PER_SCENE,DEFAULT_GIF_SETTINGS,parseGiphyId,gifPreviewUrl,validateGifSettings,readGifSettings} from './gif-replies.mjs?v=10';
 function gifNode(tag,text,className=''){const node=document.createElement(tag);node.textContent=text;node.className=className;return node;}
 export function createGifPreview(selection){
  const url=gifPreviewUrl(selection?.gif_id);if(!url)return null;

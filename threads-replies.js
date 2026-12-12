@@ -1,4 +1,4 @@
-import {createGifReplyPanel,createGifPreview} from './gif-reply-ui.mjs?v=9';
+import {createGifReplyPanel,createGifPreview} from './gif-reply-ui.mjs?v=10';
 import { renderReplyAnalytics } from './reply-analytics.mjs?v=2';
 import { FAN_PROFILE_FIELDS } from './fan-profile.mjs?v=7';
 import { TONES, dailyReplyMode } from './reply-rules.mjs?v=22';

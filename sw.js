@@ -1,7 +1,7 @@
-const CACHE_NAME = "hanako-room-ops-v438";
+const CACHE_NAME = "hanako-room-ops-v439";
 const PERSISTENT_CACHES = new Set([CACHE_NAME, "hanako-private-photo-previews-v1"]);
 const APP_SHELL = [
-  "./gif-replies.mjs?v=9", "./gif-reply-ui.mjs?v=9",
+  "./gif-replies.mjs?v=10", "./gif-reply-ui.mjs?v=10",
   "./muse-reference-library.mjs?v=1", "./muse-reference-picker.mjs?v=1",
   "./muse-song-vibe.mjs?v=4", "./muse-song-vibe-engine.mjs?v=4",
   "./muse-identity-lock.mjs?v=1",
@@ -17,7 +17,7 @@ const APP_SHELL = [
   "./reel-captions.mjs?v=2", "./reel-caption-editor.mjs?v=4",
   "./reel-music.mjs?v=4",
   "./reel-maker.mjs?v=29", "./reel-engine.mjs", "./reel-maker.css?v=8",
-  "./threads-replies.js?v=64",
+  "./threads-replies.js?v=65",
   "./reply-analytics.mjs?v=2",
   "./fan-profile.mjs?v=7",
   "./fan-learning.mjs?v=2",
@@ -27,7 +27,7 @@ const APP_SHELL = [
   "./index.html",
   "./styles.css?v=418",
   "./hanako-four-shot-plans.js?v=1",
-    "./app.js?v=438",
+    "./app.js?v=439",
     "./room-morning-ui.js?v=1",
   "./cloud-sync.js?v=307",
   "./ops-engine.js?v=222",
@@ -435,7 +435,7 @@ const CORE_SHELL = [
   "./index.html",
     "./styles.css?v=418",
     "./hanako-four-shot-plans.js?v=1",
-    "./app.js?v=438",
+    "./app.js?v=439",
     "./room-morning-ui.js?v=1",
     "./cloud-sync.js?v=307",
     "./ops-engine.js?v=222",

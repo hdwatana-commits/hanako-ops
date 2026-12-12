@@ -1,5 +1,5 @@
 export const GIF_SCENES=Object.freeze({thanks:'ありがとう',happy:'うれしい・笑顔',shy:'照れ',affection:'好意・ハート',goodnight:'おやすみ',hello:'ごあいさつ',cheer:'応援・拍手',surprise:'びっくり',reaction:'その他のリアクション'});
-export const GIFS_PER_SCENE=50;
+export const GIFS_PER_SCENE=100;
 const MAX_REGISTERED_GIFS=Object.keys(GIF_SCENES).length*GIFS_PER_SCENE;
 export const DEFAULT_GIF_SETTINGS=Object.freeze({enabled:false,rate:20,emoji_enabled:true,latest_post_only:false,video_mode:false,items:[]});
 export function parseGiphyId(value){

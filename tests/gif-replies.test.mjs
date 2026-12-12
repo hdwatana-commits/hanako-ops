@@ -10,14 +10,29 @@ test('GIPHYページ・埋め込み・画像URLをIDへ統一し、他サイト�
 });
 test('同じ場面へ複数登録でき、重複・件数超過・不正な設定を保存しない',()=>{
  assert.equal(validateGifSettings(config).items.length,3);
- assert.equal(validateGifSettings({...config,items:Array.from({length:50},(_,i)=>item('Gif'+i))}).items.length,50);
+ assert.equal(validateGifSettings({...config,items:Array.from({length:100},(_,i)=>item('Gif'+i))}).items.length,100);
  const scenes=['thanks','happy','shy','affection','goodnight','hello','cheer','surprise','reaction'];
- assert.equal(validateGifSettings({...config,items:scenes.flatMap(scene=>Array.from({length:50},(_,i)=>item('Gif'+i,scene)))}).items.length,450);
+ assert.equal(validateGifSettings({...config,items:scenes.flatMap(scene=>Array.from({length:100},(_,i)=>item('Gif'+i,scene)))}).items.length,900);
  assert.throws(()=>validateGifSettings({...config,items:[item(),item()]}),/重複/);
- assert.throws(()=>validateGifSettings({...config,items:Array.from({length:51},(_,i)=>item('Gif'+i))}),/50件/);
+ assert.throws(()=>validateGifSettings({...config,items:Array.from({length:101},(_,i)=>item('Gif'+i))}),/100件/);
  assert.throws(()=>validateGifSettings({...config,items:[]}),/1件以上/);
  for(const rate of [-1,101,0.5,'20'])assert.throws(()=>validateGifSettings({...config,rate}));
  assert.equal(readGifSettings({enabled:true,items:'bad'}).enabled,false);
+});
+
+test('既存317件に新作54件を追加してもGIF設定全体を失わず読み込める',()=>{
+ const existingCounts={shy:31,cheer:39,happy:36,hello:38,thanks:31,reaction:42,surprise:31,affection:38,goodnight:31};
+ const additions={shy:12,reaction:18,affection:18,surprise:6};
+ const build=(counts,prefix)=>Object.entries(counts).flatMap(([scene,count])=>Array.from({length:count},(_,i)=>item(`${prefix}${scene}${i}`,scene)));
+ const existing=build(existingCounts,'Old'),fresh=build(additions,'New');
+ assert.equal(existing.length,317);assert.equal(fresh.length,54);
+ const saved={enabled:true,rate:18,emoji_enabled:true,video_mode:true,latest_post_only:false,items:[...existing,...fresh]};
+ const loaded=readGifSettings(saved);
+ assert.deepEqual(loaded,saved);
+ assert.equal(loaded.items.length,371);
+ assert.equal(loaded.items.filter(x=>x.scene==='reaction').length,60);
+ assert.equal(loaded.items.filter(x=>x.scene==='affection').length,56);
+ assert.equal(loaded.items.filter(x=>x.gif_id.startsWith('New')&&x.enabled).length,54);
 });
 test('24時間や30件で忘れず、全履歴の未使用・少使用・最終送信日の順で選ぶ',()=>{
  const summary={last_gif_id:'Alpha123',usage:[{gif_id:'Alpha123',uses:100,last_used_at:'2026-10-01T00:00:00Z'},{gif_id:'Beta234',uses:1,last_used_at:'2026-01-01T00:00:00Z'}]};
