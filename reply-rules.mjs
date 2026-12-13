@@ -84,7 +84,16 @@ export function specialCodeReply(value){
  if(!/(?:バナナ|ばなな|🍌)/u.test(text)||!/(?:漬け?物|つけもの|お新香)/.test(text)||!/(?:お?釣り|お?つり).{0,8}(?:いらない|要らない|不要)/.test(text))return '';
  return 'その暗号、受け取ったよ♡ あとで連絡するね☺️';
 }
-export function hasNotePromotion(text){return /note\.com|\bnote\b|ノート|記事.{0,24}(?:買|購入)|(?:買|購入).{0,24}記事/iu.test(String(text||''));}
+export function hasNotePromotion(text){
+ const value=String(text||'').normalize('NFKC');
+ // A link is always an invitation, even when the surrounding text is thanks.
+ if(/note\.com/iu.test(value))return true;
+ if(!/\b(?:note|articles?)\b|ノート|記事/iu.test(value))return false;
+ // Mentioning note or acknowledging a completed purchase is not a new CTA.
+ if(/(?:買って(?:読んで)?|(?:ご)?購入して(?:読んで)?|読んで|見て|覗いて|のぞいて|チェックして|お迎えして)(?:みて(?!くれ(?:て|た)|もらえ|いただい)|ね|よ(?=$|[♡♥💕☺️😊🥰。！!])|ほしい|欲しい|ください|下さい|くれたら|くれると|くれるなら|くれる[?？]|くれない|もらえたら|もらえると|もらえるなら|もらえる[?？]|もらえない|もらいたい|いただけたら|いただけると|いただけない|いただきたい|$|[♡♥💕☺️😊🥰。！!])/u.test(value))return true;
+ if(/(?:ご)?購入(?:を)?(?:お願い|よろしく|検討して)|(?:読み|見|覗き|のぞき|遊び)に(?:来て|きて)(?:ね|ほしい|欲しい|くれたら|もらえたら|$|[♡♥💕☺️😊🥰。！!])|(?:詳しく|続き)は.{0,24}(?:\bnote\b|ノート)|(?:\bnote\b|ノート)(?:の(?:記事|プロフィール))?へどうぞ/iu.test(value))return true;
+ return /\b(?:buy|purchase|read|visit|check(?:\s+out)?|take\s+a\s+look\s+at)\s+(?:(?:my|the|this|new|latest|full|paid)\s+){0,3}(?:note|articles?|post|it|them)\b|\bcheck\s+(?:it|them)\s+out\b/iu.test(value);
+}
 export function wrongNoteReply(text,allowed){const value=String(text||'');return (!allowed&&hasNotePromotion(value))||/https?:\/\/note\.com\/(?!hanako47258\/n\/n8ab669f7d903(?:[\s♡♥💕☺️😊🥰。！!]|$))\S*/iu.test(value);}
 export function repeatedEnding(text,recent=[]){
  const ending=value=>String(value||'').replace(/https?:\/\/\S+/g,'').replace(/[\p{P}\p{S}\p{M}\s]+$/gu,'').match(/(?:嬉しいな|うれしいな|嬉しいよ|ドキドキしちゃう|しちゃう|だよね|だよ|だね|だな|だもん|ちゃう|かな|かもね|かも|ですね|ですよ|です|ます|なの|ね)$/u)?.[0];

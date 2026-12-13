@@ -27,6 +27,36 @@ test('呼び名への回答は最初の文や行を読み、良い表記と後�
  assert.equal(stopped.nickname,undefined);assert.equal(stopped.nickname_stop.value,true);
  const explicit=mergeFanProfile({},[row('しーちゃんって呼んでね☺\n仲良くしてくださいね😁')]);assert.equal(explicit.nickname.value,'しーちゃん');
 });
+test('呼び名への返信でも質問・感想・依頼文を名前に変換しない',()=>{
+ const actual='本当に女の子なの?😊 ちょっと気になっちゃって。よかったら、あなたのことをもっと知りたいな❤️';
+ const rejected=[actual,'本当に女の子なの','タカ？\n教えてください','お元気ですか','とても可愛いです☺\n仲良くしてね','素敵です','嬉しいな','今日もかわいいね','いい感じですね','もっと知りたい','写真を見せて','写真を送って','教えてください','お話ししたいです','連絡してね','はじめまして','はい','いいです','これは日本語です','Beautiful!'];
+ for(const text of rejected)for(const nicknameOnly of [false,true])assert.equal(mergeFanProfile({},[{...row(text),nickname_reply_to_question:true}],{nicknameOnly}).nickname,undefined,text);
+ // A later question does not change a valid first naming answer into a question.
+ for(const [text,name] of [['タカです。ハナは元気？','タカ'],['しーちゃんで良いです☺\n仲良くしてくださいね😁','しーちゃん'],['ケンでお願いします！','ケン'],['かな\nよろしくね！','かな'],['Alex!','Alex']])assert.equal(mergeFanProfile({},[{...row(text),nickname_reply_to_question:true}]).nickname.value,name,text);
+ // Unusual but explicit requested names still have priority over the implicit-answer filter.
+ assert.equal(mergeFanProfile({},[row('最高って呼んでね')]).nickname.value,'最高');
+});
+test('元コメントを再取得した誤った自動呼び名だけを修復し他の情報を保持する',()=>{
+ const text='本当に女の子なの?😊 ちょっと気になっちゃって。よかったら、あなたのことをもっと知りたいな❤️';
+ const wrong={value:'本当に女の子なの',at:'2026-12-13T10:00:00Z',source_id:'wrong',quote:text};
+ const previous={nickname:wrong,nickname_stop:{value:false,at:wrong.at,source_id:'wrong'},foods:{value:'寿司'},conversation_notes:{value:'手動レビュー済みのメモ'}};
+ const source={...row(text,wrong.at),comment_id:'wrong',nickname_reply_to_question:true};
+ for(const nicknameOnly of [false,true]){
+  const repaired=mergeFanProfile(previous,[source],{nicknameOnly});
+  assert.equal(repaired.nickname,undefined);assert.equal(repaired.nickname_stop,undefined);
+  assert.equal(repaired.foods,previous.foods);assert.equal(repaired.conversation_notes,previous.conversation_notes);
+  assert.equal(previous.nickname,wrong);assert.equal(previous.nickname_stop.value,false);
+  const restored=mergeFanProfile(previous,[source,{...row('ケンって呼んでね','2026-12-12T10:00:00Z'),comment_id:'valid'}],{nicknameOnly});
+  assert.equal(restored.nickname.value,'ケン');assert.equal(restored.nickname.source_id,'valid');
+ }
+ // Missing original context is not evidence to remove a previously saved name.
+ assert.equal(mergeFanProfile(previous,[]).nickname,wrong);
+ assert.equal(mergeFanProfile(previous,[{...source,nickname_reply_to_question:false}]).nickname,wrong);
+ const newer={...previous,nickname:{value:'たっくん',at:'2026-12-14T10:00:00Z',source_id:'newer'}};
+ assert.equal(mergeFanProfile(newer,[source]).nickname.value,'たっくん');
+ const stopped=mergeFanProfile(previous,[source,{...row('あだ名は呼ばないで','2026-12-14T10:00:00Z'),comment_id:'stop'}]);
+ assert.equal(stopped.nickname,undefined);assert.equal(stopped.nickname_stop.value,true);
+});
 test('誕生日は本人が話した有効な月日だけ保存し、他人・質問・否定・年齢を混ぜない',()=>{
  assert.equal(mergeFanProfile({},[row('私の誕生日は2月29日です')]).birthday.value,'2月29日');
  assert.equal(mergeFanProfile({},[row('My birthday is December 10, 1990.')]).birthday.value,'12月10日');

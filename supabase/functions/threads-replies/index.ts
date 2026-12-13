@@ -11,6 +11,7 @@ import { isDailyActivityRequest, activityReplyContext, wrongActivityReply, ACTIV
 import { mergeFanProfile, fanReplyContext, profileNickname, safeNickname } from '../../../fan-profile.mjs';
 import {inferNotePurchases,validateNotePurchases} from '../../../fan-note-purchases.mjs';
 import {fanEngagementContext,FAN_ENGAGEMENT_PROMPT,isNicknameQuestion} from '../../../fan-engagement.mjs';
+import {replyFormatIssue} from '../../../reply-validation.mjs';
 import { inWindow, validateSettings, TONES, relationshipLevel, exclusionReason, replyClock, wrongGreeting, isEmojiOnly, emojiReply, replyLanguageHint, wrongReplyLanguage, tooSimilarReply, hasNotePromotion, wrongNoteReply, repeatedEnding, specialCodeReply, hasInstagramPromotion, wrongInstagramReply } from '../../../reply-rules.mjs';
 import { HANA_PROMPT, RELATIONSHIP_PROMPT, DESTINATION_PROMPT, NATURAL_REPLY_PROMPT, INSTAGRAM_PROMPT } from './prompt.ts';
 const env = (name: string) => { const value=Deno.env.get(name); if(!value) throw new Error(`サーバー設定 ${name} が必要です`); return value; };
@@ -37,17 +38,7 @@ async function geminiKey(s: any) {
   return stored || env(name).trim();
 }
 async function aiConfigured(s?: any) {if(aiProvider(s)==='gemini') return (await connections()).find(x=>x.id===(s?.ai_connection||'default'))?.configured||false;return openaiConfigured();}
-function replyFormatIssue(text: string,max: number,nickname='') {
-  if(!text)return '本文なし';
-  if([...text].length>max)return '文字数超過';
-  const withoutNickname=nickname?text.replaceAll(nickname,''):text;
-  const addressText=withoutNickname.replace(/たくさん|沢山|みなさん|皆さん|お客さん|お疲れ様|お疲れさま|おつかれさま|ちゃんと|キティちゃん|サンタ(?:クロース)?さん|(?:お?(?:姉|兄|母|父)|赤|ワン|わん|ネコ|ねこ|猫)(?:さん|ちゃん|様)/gu,'');
-  if(/```|@|(?:〇|○|◯|×|X){2,}/u.test(withoutNickname)||/\S+(?:さん|くん|君|ちゃん|様)/u.test(addressText))return '形式・呼びかけ';
-  const contactText=text.replace(/忘年会|新年会|飲み会|発表会|演奏会|音楽会|運動会/gu,'');
-  if(/会[うえいお]|逢|デート|電話|通話|連絡先|待ち合わせ|(?<![a-z])(?:DM|LINE)(?![a-z])|\b(?:meet|meeting|date|call|phone|whatsapp|telegram)\b|见面|見面|전화|만나/i.test(contactText))return '対面・連絡に関する禁止表現';
-  return '';
-}
-const invalidReply = (text: string,max: number,nickname='') => Boolean(replyFormatIssue(text,max,nickname));
+const invalidReply = (text: string,max: number,nickname='',comment='') => Boolean(replyFormatIssue(text,max,nickname,comment));
 function unwrapReplyText(text: string) {
   const trimmed=text.trim();
   return trimmed.match(/^\x60{3}(?:text|plaintext)?[ \t]*\r?\n([\s\S]*?)\r?\n\x60{3}$/i)?.[1].trim()||trimmed;
@@ -319,7 +310,7 @@ ${INSTAGRAM_PROMPT}\nnickname_requested_nowがtrueなら、今のコメントで
   instructions+=' fan_profile.note_purchasesは記事別の購入記録。confirmedは所有者の手動確認、self_reportedは本人の購入報告で決済未照合。記録済みの同じ記事を再購入するよう勧めない。記事未特定の報告から全記事購入済みとは推測せず、別の記事を購入済みと断定しない。購入日・金額・特典・決済結果を創作しない。';
 
   const rejectionReason=(text:string)=>{
-    const formatIssue=replyFormatIssue(text,s.max_chars,fan_profile?.nickname||'');
+    const formatIssue=replyFormatIssue(text,s.max_chars,fan_profile?.nickname||'',c.comment_text);
     if(formatIssue)return formatIssue;
     if(wrongReplyRegister(text,toneContext))return '敬語';
     if(wrongGreeting(text))return '挨拶の時間帯';
@@ -342,7 +333,7 @@ ${INSTAGRAM_PROMPT}\nnickname_requested_nowがtrueなら、今のコメントで
     if(isInstagram||attempt!==2||replyLanguageHint(c.comment_text)!=='ja')return '';
     const comment=String(c.comment_text||'');
     const dreamReport=/夢.{0,25}(?:出て(?:き|くれ)|見た|見ました|来て(?:くれ|た)|愛に(?:き|来))/u.test(comment);
-    if(!dreamReport&&!/(?:会いたい|お会いしたい|会ってみたい|会おう|会えない|会えなく|デート|連絡先|電話したい|通話したい|DMして|LINE|L1NE|ライン)/iu.test(comment))return '';
+    if(!dreamReport&&!/(?:会いたい|お会いしたい|会ってみたい|会おう|会えない|会えなく|デート|連絡先|電話したい|通話したい|DMして|LINE|L1NE|ライン|迎えに(?:行|い|来|き)|エスコート|お姫様抱っこ)/iu.test(comment))return '';
     if(/つらい|辛い|苦しい|入院|不安|死にたい|落ち込|寂し|嫌われ|悪夢|怖|悲し|泣/u.test(comment))return '';
     if(/[?？]/u.test(comment)&&!/^(?:会えますか|会える|デートしない|連絡先を教えて)[?？]/u.test(comment.trim()))return '';
     const candidates=/夢/u.test(comment)
@@ -366,6 +357,7 @@ ${INSTAGRAM_PROMPT}\nnickname_requested_nowがtrueなら、今のコメントで
   if(attempt===2&&!isInstagram)instructions+=' 最初に宛名や@メンションを書かない。対面や連絡への誘いは、相手の言葉や禁止された表現を引用せず、コメントをくれた気持ちに直接返す。記事やSNSへの誘導も書かない。public_profileは質問に答えるために必要な情報だけ使う。';
   if(attempt===2&&isInstagram)instructions+=' 明るい褒め言葉には、相手が拾った具体的なポイントに、照れや軽い冗談で少しドキッとする一言を返す。まじめな話や質問は内容に合わせる。';
   // Apply after the final-attempt prompt replacement so language never loses priority.
+  instructions+='\n【迎えや同行の話】迎えに行く・GPSで見つける・エスコート等を持ちかけられても、実際に来てもらう、店の前で待つ、居場所を知らせる等の約束にしない。相手の優しい気持ちとして受け止め、迎えの表現は引用しない。同時に記事への感想や心配・質問があれば、そちらへ先に答える。noteを読んだお礼や内容の質問への回答は、新しい購入依頼と区別し、上限時でも短く自然に感謝を返してよい。未確認の記事内容や公開・再投稿の結果を保証しない。';
   const outputLanguage=replyLanguageHint(c.comment_text)==='ja'?'Japanese':replyLanguageHint(c.comment_text)==='latin'&&/\bmerci\b/iu.test(c.comment_text)?'French':null;
   instructions+='\nOUTPUT LANGUAGE — highest priority on every attempt: '+(outputLanguage?'Write the entire reply in '+outputLanguage+'. ':'Identify the exact language of current_comment and write the entire reply in that same language. Latin script does not mean English. ')
     +'The Japanese profile, source post, history, retry feedback and examples are context only and must not determine the output language. Do not add a Japanese translation to a foreign-language reply. Answer the actual current comment; output only the reply text.';
@@ -781,7 +773,7 @@ async function publish(c: any,automatic=false,resumeContainer=false) {
     c={...c,reply_text:await generate(await settings(),c)};await updateComment(c.comment_id,{reply_text:c.reply_text});
     if((learned?.avoid_note_promotion&&hasNotePromotion(c.reply_text))||(learned?.avoid_instagram_promotion&&hasInstagramPromotion(c.reply_text)))throw new Error('本人の希望に合わせて案内を除いて再生成してください');
   }
-  if(invalidReply(c.reply_text,500,nickname)) throw new Error('返信文が会う・電話・連絡先交換の禁止または形式のルールに反しています。再生成してください');
+  if(invalidReply(c.reply_text,500,nickname,c.comment_text)) throw new Error('返信文が会う・電話・連絡先交換の禁止または形式のルールに反しています。再生成してください');
   let noteDay='';
   if(hasNotePromotion(c.reply_text)){
     if(wrongNoteReply(c.reply_text,true))throw new Error('Noteの案内先を指定の記事URLへ変更して再生成してください');

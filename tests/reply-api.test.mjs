@@ -211,6 +211,24 @@ test('お疲れ様・ちゃんと・キティちゃんを宛名と誤判定せ�
  }
 });
 
+test('元コメントの作品名とnoteへの感謝を呼びかけや再案内と誤判定しない',async()=>{
+ for(const provider of ['openai','gemini'])for(const [comment,text] of [
+  ['サザエさんカレンダーだよ。','サザエさんカレンダーなんだ！毎日見るたびほっこりしそう☺️'],
+  ['noteの無料部分だけど読んで♡つけてるよ。内容も心配。','noteの無料部分も読んでくれてありがとう☺️\n気にかけてくれるの嬉しいな。'],
+  ['日本の神様や仏教について聞いてみたいな','神様についてのお話、興味あるよ☺️']
+ ]){
+  let c={post_id:'test-post',comment_id:'topic-reference',username:'guest',comment_text:comment,status:'generating'},calls=0;
+  const s={enabled:true,mode:'draft',start_time:'00:00',end_time:'00:00',weekdays:[0,1,2,3,4,5,6],use_history:false,tones:['cute'],max_chars:180,custom_prompt:'',ai_provider:provider,openai_ready:true};
+  secrets.GEMINI_API_KEY='topic-reference-test';noteAllowed=false;
+  globalThis.fetch=async(url,opts={})=>{url=String(url);const b=typeof opts.body==='string'?JSON.parse(opts.body):{};
+   if(url.includes('auth/v1/user'))return response({id:'owner'});if(url.includes('rpc/hanako_reply_lock'))return response(true);if(url.includes('rpc/hanako_reply_claim'))return response(c);if(url.includes('hanako_reply_settings'))return response([s]);
+   if(url.includes('hanako_reply_comments')){if(opts.method==='PATCH')c={...c,...b};return response([]);}if(url.includes('/me?'))return response({id:'threads-owner',username:'hana'});if(url.includes('/me/threads?'))return response({data:[{id:'test-post'}]});
+   if(url.includes('generativelanguage.googleapis.com')||url.includes('api.openai.com')){calls++;return provider==='gemini'?response({candidates:[{finishReason:'STOP',content:{parts:[{text}]}}]}):response({status:'completed',output:[{type:'message',content:[{type:'output_text',text}]}]});}throw Error('Unexpected request '+url);
+  };
+  try{const r=await invoke({action:'run'});assert.equal(r.status,200,JSON.stringify(await r.json()));assert.equal(calls,1);assert.equal(c.status,'draft');assert.equal(c.reply_text.replace(/\s+/gu,''),text.replace(/\s+/gu,''));}finally{noteAllowed=true;delete secrets.GEMINI_API_KEY;}
+ }
+});
+
 test('未公開動画の準備が5分を超えたときだけ文章で継続し、手動返信済みと公開結果不明は再送しない',async()=>{
  for(const scenario of ['timeout','manual','unknown']){
   let posts=0;let c={comment_id:'slow-video',post_id:'test-post',username:'guest',comment_text:'💕',reply_text:'ありがとう💕',status:'uncertain',reply_retry_once:true,container_id:'slow-container',error:scenario==='unknown'?'投稿結果が不明です。Threads側を確認してください。自動再送はしません':'GIF動画の準備を5分待ちました。公開せず停止しました。状態を確認してください',reply_gif:{provider:'GIPHY',gif_id:'Alpha123',scene:'affection',delivery:'video',preparing_started_at:new Date(Date.now()-360000).toISOString()}};

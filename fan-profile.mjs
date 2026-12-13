@@ -27,8 +27,32 @@ export function profileNickname(profile,username){
  const reading=japaneseUsername(username);
  return reading&&safeNickname(reading+'っち')?reading+'っち':'';
 }
+function directNicknameAnswer(text){
+ // Keep the first sentence's terminator: dropping '?' turns a question into a name.
+ const first=text.trimStart().match(/^([^。！？!?\r\n]*)([。！？!?\r\n]|$)/u);
+ const answer=first?.[1].trim()||'';
+ if(!answer||/[?？]/u.test(first?.[2]||'')||/(?:なんでも|何でも|おまかせ|任せる|秘密|内緒|どっち|好きに|そのまま|普通|呼ば|やめ|いら|不要|嫌|なし|ありがとう|こんにちは|おはよう|こんばんは|はじめまして|初めまして|おやすみ|おめでとう|よろしく|仲良く|してください|そうです)|(?:が|は|を).{0,8}(?:好き|食べ|見て|聴|欲し)/u.test(answer))return null;
+ const match=answer.match(/^[「『"]?([\p{L}\p{M}ー・]{2,20}?)[」』"]?(?:で(?:いい|良い)(?:よ|です)?|でお願い(?:します)?|です|だよ)?[\s\p{Extended_Pictographic}\uFE0F]*$/u);
+ if(!match)return null;
+ // A reply to a naming question can still be an impression, another question or a request.
+ // Apply this only to implicit answers; an explicit "Xって呼んで" remains authoritative.
+ const name=match[1];
+ if(/(?:本当|ほんと|女の子|男の子|あなた|貴方|可愛い|かわいい|カワイイ|可愛すぎ|かわいすぎ|綺麗|きれい|キレイ|美しい|美人|素敵|ステキ|セクシー|嬉し|うれし|楽し|たのし|悲し|寂し|さみし|お疲れ|おつかれ|最高|上手|素晴らし|大好き|好きです|好きだ|いいね|良いね|いい感じ|良い感じ|似合|教えて|おしえて|知りたい|聞きたい|見たい|見せて|送って|答えて|聞かせて|話して|話したい|お話し|連絡|お願い|気にな|どういう|どうして|なんで|なぜ|どなた|何者)|^(?:とても|すごく|めっちゃ|なんか|ちょっと|やっぱり|もっと)|(?:これ|それ|あれ|どれ)(?:は|が|を)|(?:私|僕|俺|自分)(?:は|が|を|の)|(?:ですか|ますか|なの|なんだ|だね|だな|よね|でしょう|だっけ|かしら|しました|してます|しています|している|してる|してください|してね|してよ|ほしい|欲しい)$/u.test(name)||/^(?:はい|いいえ|うん|いい|良い|了解|なるほど|どうも|beautiful|gorgeous|cute|nice|good|cool|hello|thanks|thankyou|please|yes|no|okay|sure|lovely|wonderful)$/iu.test(name))return null;
+ return match;
+}
 export function mergeFanProfile(previous={},rows=[],{nicknameOnly=false}={}){
  const result={...previous};
+ // Recheck an old automatic extraction only when its original naming-answer context is available.
+ // Clear it before replaying the rows so an older, valid requested name can be restored.
+ const oldName=previous.nickname;
+ const source=oldName?.source_id&&rows.find(r=>!r.is_owner&&r.comment_id===oldName.source_id&&r.nickname_reply_to_question===true);
+ if(source){
+  const rechecked=mergeFanProfile({},[source],{nicknameOnly:true});
+  if(rechecked.nickname?.value!==oldName.value){
+   delete result.nickname;
+   if(result.nickname_stop?.source_id===source.comment_id&&result.nickname_stop.value===false)delete result.nickname_stop;
+  }
+ }
  for(const r of [...rows].sort((a,b)=>String(a.commented_at).localeCompare(String(b.commented_at)))){
   if(r.is_owner||!r.comment_id)continue;
   const text=String(r.comment_text||'').normalize('NFKC').replace(/\\n/g,'\n');
@@ -39,8 +63,7 @@ export function mergeFanProfile(previous={},rows=[],{nicknameOnly=false}={}){
   const recentStop=!result.nickname_stop?.at||result.nickname_stop.at<=nickAt;
   const wantsChange=/(?:あだ名|呼び名|呼び方|名前).{0,16}(?:やめて|呼ばない|違う|変えて|変更|別の)|呼ばないで|(?:あだ名|呼び名|名前).{0,4}(?:呼ばなくて|使わなくて)(?:も)?(?:良い|いい)|(?:あだ名|呼び名|名前)(?:は|を)?(?:不要|いらない)/.test(text);
   // A direct answer may be followed by a separate greeting; it is not part of the name.
-  const nicknameAnswerText=text.split(/[。！？!?\r\n]/u).map(part=>part.trim()).find(Boolean)||'';
-  const nicknameAnswer=r.nickname_reply_to_question===true&&!wantsChange&&!/(?:なんでも|何でも|おまかせ|任せる|秘密|内緒|どっち|好きに|そのまま|普通|呼ば|やめ|いら|不要|嫌|なし|ありがとう|こんにちは|おはよう|こんばんは|よろしく|仲良く|してください|そうです)|(?:が|は|を).{0,8}(?:好き|食べ|見て|聴|欲し)/u.test(nicknameAnswerText)?nicknameAnswerText.match(/^[「『"]?([\p{L}\p{M}ー・]{2,20}?)[」』"]?(?:で(?:いい|良い)(?:よ|です)?|でお願い(?:します)?|です|だよ)?[\s\p{Extended_Pictographic}\uFE0F]*$/u):null;
+  const nicknameAnswer=r.nickname_reply_to_question===true&&!wantsChange?directNicknameAnswer(text):null;
   const nickname=nicknameAnswer||text.match(/(?:^|[。！？!?、,\n])\s*(?:(?:じゃあ|これからは|今度から|今後は|よかったら|できれば)[、,]?\s*)?(?:(?:私|僕|俺|自分)(?:のこと)?(?:を|は)\s*)?[「『"]?([\p{L}\p{M}ー・]{2,20})[」』"]?\s*[、,]?\s*(?:って|と)\s*呼んで(?:ください(?:ね)?|ほしい(?:な|です)?|くれると(?:嬉しい|うれしい)な?|くれたら(?:嬉しい|うれしい)な?|もらえますか|もらえる|くれる|ね|よ)?(?=$|[。！？!?、,\s~〜\p{Extended_Pictographic}])/u)
     ||text.match(/(?:^|[。！？!?、,\n])\s*(?:(?:私|僕|俺|自分)の)?(?:あだ名|呼び名|呼び方|名前)(?:は|を)\s*[「『]?([\p{L}\p{M}ー・]{2,20})[」』]?(?:がいい|にして(?:ほしい|ください|ね)?|に変えて(?:ほしい|ください|ね)?|に変更して)(?=$|[。！？!?、,\s~〜\p{Extended_Pictographic}])/u)
     ||text.match(/(?:^|[.!?\n])\s*(?:(?:from now on|actually),?\s+)?(?:please\s+)?call me\s+["“]?([\p{L}\p{M}]{2,20})["”]?(?:,?\s+please)?(?=$|[.!?\n\p{Extended_Pictographic}])/iu);
