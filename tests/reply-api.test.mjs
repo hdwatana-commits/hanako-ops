@@ -919,6 +919,56 @@ test('GeminiとOpenAIは英語コメントへの日本語候補を破棄し英�
  }
 });
 
+test('両AIが3回日本語を生成しても独立した英語の初対面挨拶だけは検証済み英語へ戻す',async()=>{
+ for(const provider of ['gemini','openai'])for(const comment of ['Nice to meet you 💕▓▓','It’s nice to meet you too 😊']){
+  const s={enabled:true,mode:'draft',start_time:'00:00',end_time:'00:00',weekdays:[0,1,2,3,4,5,6],use_history:false,tones:['cute'],max_chars:180,custom_prompt:'',ai_provider:provider,openai_ready:true};
+  let c={post_id:'test-post',comment_id:'english-greeting-final',username:'guest',comment_text:comment,post_text:'トナカイの衣装のお話だよ',status:'generating'};let generations=0,publicationRequests=0;
+  secrets.GEMINI_API_KEY='test-english-greeting';
+  globalThis.fetch=async(url,opts={})=>{url=String(url);const b=typeof opts.body==='string'?JSON.parse(opts.body):{};
+   if(url.includes('auth/v1/user'))return response({id:'owner'});if(url.includes('rpc/hanako_reply_lock'))return response(true);if(url.includes('rpc/hanako_reply_claim'))return response(c);if(url.includes('hanako_reply_settings'))return response([s]);
+   if(url.includes('hanako_reply_comments')){if(opts.method==='PATCH')c={...c,...b};return response([c]);}if(url.includes('/me?'))return response({id:'threads-owner',username:'hana'});if(url.includes('/me/threads?'))return response({data:[{id:'test-post'}]});
+   if(url.endsWith('/me/threads')||url.endsWith('/me/threads_publish')){publicationRequests++;throw Error('Draft greeting must not be posted');}
+   if(url.includes('generativelanguage.googleapis.com')||url.includes('api.openai.com')){
+    generations++;const instructions=provider==='gemini'?b.systemInstruction.parts[0].text:b.instructions,input=JSON.parse(provider==='gemini'?b.contents[0].parts[0].text:b.input);
+    assert.equal(input.current_comment,comment);if(generations===3)assert.match(instructions,/OUTPUT LANGUAGE[^\n]*Write the entire reply in English\./);else assert.doesNotMatch(instructions,/Write the entire reply in English\./);
+    const text='トナカイの格好をして待ってるね♡\nここでたくさんお話ししようね。';
+    return provider==='gemini'?response({candidates:[{finishReason:'STOP',content:{parts:[{text}]}}]}):response({status:'completed',output:[{type:'message',content:[{type:'output_text',text}]}]});
+   }
+   throw Error('Unexpected request '+url);
+  };
+  try{const result=await invoke({action:'run'});assert.equal(result.status,200,JSON.stringify(await result.json()));assert.equal(generations,3);assert.equal(publicationRequests,0);assert.equal(c.status,'draft');assert.equal(c.reply_text,'Nice to meet you too 💕\nI’m glad you said hello!');}finally{delete secrets.GEMINI_API_KEY;}
+ }
+});
+
+test('英語挨拶の最終補完は質問・別話題・対面希望・他言語・Instagramや既存チェックを迂回しない',async()=>{
+ for(const provider of ['gemini','openai'])for(const scenario of [
+  {comment:'Nice to meet you! What music do you like?'},
+  {comment:'Nice to meet you. I like cosplay.'},
+  {comment:'Nice to meet you tomorrow at Shibuya station.'},
+  {comment:'Nice to meet you ❓'},
+  {comment:'Merci beaucoup, enchantée 💕'},
+  {comment:'Nice to meet you 💕▓▓',platform:'instagram'},
+  {comment:'Nice to meet you 💕▓▓',max_chars:20,englishTarget:true},
+  {comment:'Nice to meet you 💕▓▓',model_reply:"Let’s meet tomorrow!",englishTarget:true}
+ ]){
+  const s={enabled:true,mode:'auto',start_time:'00:00',end_time:'00:00',weekdays:[0,1,2,3,4,5,6],use_history:false,tones:['cute'],max_chars:scenario.max_chars||180,custom_prompt:'',ai_provider:provider,openai_ready:true};
+  let c={post_id:'test-post',comment_id:'not-isolated-greeting',username:'guest',comment_text:scenario.comment,post_text:'日本語の投稿です',platform:scenario.platform,status:'generating',generation_attempts:3};let generations=0,publicationRequests=0;
+  secrets.GEMINI_API_KEY='test-not-isolated-greeting';
+  globalThis.fetch=async(url,opts={})=>{url=String(url);const b=typeof opts.body==='string'?JSON.parse(opts.body):{};
+   if(url.includes('auth/v1/user'))return response({id:'owner'});if(url.includes('rpc/hanako_reply_lock'))return response(true);if(url.includes('rpc/hanako_reply_claim'))return response(c);if(url.includes('hanako_reply_settings'))return response([s]);
+   if(url.includes('hanako_reply_comments')){if(opts.method==='PATCH')c={...c,...b};return response([c]);}if(url.includes('/me?'))return response({id:'threads-owner',username:'hana'});if(url.includes('/me/threads?'))return response({data:[{id:'test-post'}]});
+   if(url.endsWith('/me/threads')||url.endsWith('/me/threads_publish')){publicationRequests++;throw Error('Rejected reply must not be posted');}
+   if(url.includes('generativelanguage.googleapis.com')||url.includes('api.openai.com')){
+    generations++;const instructions=provider==='gemini'?b.systemInstruction.parts[0].text:b.instructions;if(generations===3&&scenario.englishTarget)assert.match(instructions,/Write the entire reply in English\./);else assert.doesNotMatch(instructions,/Write the entire reply in English\./);
+    const text=scenario.model_reply||'ありがとう♡';
+    return provider==='gemini'?response({candidates:[{finishReason:'STOP',content:{parts:[{text}]}}]}):response({status:'completed',output:[{type:'message',content:[{type:'output_text',text}]}]});
+   }
+   throw Error('Unexpected request '+url);
+  };
+  try{const result=await invoke({action:'run'});assert.equal(result.status,400,scenario.comment);assert.equal(generations,3);assert.equal(publicationRequests,0);assert.equal(c.status,'failed');assert.ok(c.reply_runtime.validation_issue);assert.equal(c.next_attempt_at,null);}finally{delete secrets.GEMINI_API_KEY;}
+ }
+});
+
 test('両AIの最終候補でもフランス語指定を保ち、日本語だけの候補を公開しない',async()=>{
  for(const provider of ['gemini','openai'])for(const scenario of ['thanks','profile_question','all_japanese']){
   const question=scenario==='profile_question',rejectAll=scenario==='all_japanese';
