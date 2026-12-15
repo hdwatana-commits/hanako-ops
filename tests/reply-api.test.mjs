@@ -920,7 +920,7 @@ test('GeminiとOpenAIは英語コメントへの日本語候補を破棄し英�
 });
 
 test('両AIが3回日本語を生成しても独立した英語の初対面挨拶だけは検証済み英語へ戻す',async()=>{
- for(const provider of ['gemini','openai'])for(const comment of ['Nice to meet you 💕▓▓','It’s nice to meet you too 😊']){
+ for(const provider of ['gemini','openai'])for(const comment of ['Nice to meet you 💕▓▓','It’s nice to meet you too 😊'])for(const modelText of ['トナカイの格好をして待ってるね♡\nここでたくさんお話ししようね。','出会えて嬉しいな♡\nその優しい気持ち、しっかり受け取るね☺️']){
   const s={enabled:true,mode:'draft',start_time:'00:00',end_time:'00:00',weekdays:[0,1,2,3,4,5,6],use_history:false,tones:['cute'],max_chars:180,custom_prompt:'',ai_provider:provider,openai_ready:true};
   let c={post_id:'test-post',comment_id:'english-greeting-final',username:'guest',comment_text:comment,post_text:'トナカイの衣装のお話だよ',status:'generating'};let generations=0,publicationRequests=0;
   secrets.GEMINI_API_KEY='test-english-greeting';
@@ -931,7 +931,7 @@ test('両AIが3回日本語を生成しても独立した英語の初対面挨�
    if(url.includes('generativelanguage.googleapis.com')||url.includes('api.openai.com')){
     generations++;const instructions=provider==='gemini'?b.systemInstruction.parts[0].text:b.instructions,input=JSON.parse(provider==='gemini'?b.contents[0].parts[0].text:b.input);
     assert.equal(input.current_comment,comment);if(generations===3)assert.match(instructions,/OUTPUT LANGUAGE[^\n]*Write the entire reply in English\./);else assert.doesNotMatch(instructions,/Write the entire reply in English\./);
-    const text='トナカイの格好をして待ってるね♡\nここでたくさんお話ししようね。';
+    const text=modelText;
     return provider==='gemini'?response({candidates:[{finishReason:'STOP',content:{parts:[{text}]}}]}):response({status:'completed',output:[{type:'message',content:[{type:'output_text',text}]}]});
    }
    throw Error('Unexpected request '+url);
