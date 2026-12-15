@@ -22,3 +22,32 @@ test('店の名詞句を許可しても待ち合わせ・迎えの合意は通�
  for(const text of ['八百屋さんの前で待っててね','迎えに来てもらえるの心強いな','迎えに来てくれるなら安心だね','駅の前で待ってるよ'])assert.equal(replyFormatIssue(text,500),'対面・連絡に関する禁止表現',text);
  assert.equal(replyFormatIssue('新年を迎えるのも楽しみ☺️',500),'');
 });
+test('英語のNice to meet youは独立した定型挨拶としてだけ許可する',()=>{
+ for(const text of [
+  'Nice to meet you 💕',
+  'Nice to meet you too💕 I’m happy you stopped by!',
+  'Nice to meet you too! I am happy to chat here 😊',
+  'Nice to meet you, too! 💕',
+  "It's nice to meet you too 😊",
+  'It’s nice to meet you too 😊',
+  'Hello! NICE TO MEET YOU TOO💕 I’m Hana.',
+  'Nice to meet you too💕\nI’m glad you said hello.'
+ ])assert.equal(replyFormatIssue(text,500),'',text);
+});
+test('挨拶に似た未来の対面・場所指定や別文の誘いは拒否し続ける',()=>{
+ for(const text of [
+  'Nice to meet you tomorrow 💕',
+  'Nice to meet you too at Shibuya station.',
+  'Nice to meet you in Tokyo!',
+  'Nice to meet you, tomorrow at the cafe.',
+  'Nice to meet you too💕 Tomorrow at the station!',
+  'It would be nice to meet you.',
+  'It will be nice to meet you.',
+  'I hope it is nice to meet you.',
+  "Nice to meet you too💕 I’m excited. Let’s meet tomorrow!",
+  'Nice to meet you too! I am happy to chat. We can meet at the cafe.',
+  'Nice to meet you too💕 I’m looking forward to meeting you.',
+  'Nice to meet you too! I am happy to talk on the phone.',
+  '会えてうれしいな☺️'
+ ])assert.equal(replyFormatIssue(text,500),'対面・連絡に関する禁止表現',text);
+});

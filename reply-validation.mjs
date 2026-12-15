@@ -1,3 +1,17 @@
+function withoutEnglishMeetingGreeting(text){
+  // Only a standalone present-tense greeting, never "meet you tomorrow/at ..."
+  // or a future/conditional sentence such as "It would be nice to meet you".
+  return text.replace(/(^|[.!?\r\n]\s*)(?:it['’]s[ \t]+)?nice[ \t]+to[ \t]+meet[ \t]+you(?:[ \t]*,[ \t]*too|[ \t]+too)?\b/giu,(greeting,boundary,offset)=>{
+    const rest=text.slice(offset+greeting.length);
+    if(/^[\s\p{P}\p{S}\p{M}]*$/u.test(rest))return boundary;
+    const separator=rest.match(/^[ \t]*(?:[.!?,;:\r\n]|[\p{Extended_Pictographic}\uFE0F])[\s\p{P}\p{S}\p{M}]*/u);
+    // A separate first-person clause is allowed after punctuation/emoji, as in
+    // "Nice to meet you too💕 I'm happy you stopped by". Other continuations
+    // stay intact so time/place qualifiers cannot lose the guarded "meet".
+    if(separator&&/^I(?:['’]m|[ \t]+am)\b/iu.test(rest.slice(separator[0].length)))return boundary;
+    return greeting;
+  });
+}
 export function replyFormatIssue(text,max,nickname='',comment=''){
   if(!text)return '本文なし';
   if([...text].length>max)return '文字数超過';
@@ -11,7 +25,7 @@ export function replyFormatIssue(text,max,nickname='',comment=''){
   const products=/[\p{L}\p{M}ー・]{1,30}(?:さん|くん|君|ちゃん|様)(?:カレンダー|グッズ|人形|ぬいぐるみ|フィギュア|キーホルダー|の(?:アニメ|漫画|マンガ|映画|番組))/gu;
   for(const [reference] of addressText.matchAll(products))if(String(comment||'').includes(reference))addressText=addressText.replaceAll(reference,'');
   if(/```|@|(?:〇|○|◯|×|X){2,}/u.test(withoutNickname)||/\S+(?:さん|くん|君|ちゃん|様)/u.test(addressText))return '形式・呼びかけ';
-  const contactText=text.replace(/忘年会|新年会|飲み会|発表会|演奏会|音楽会|運動会/gu,'');
+  const contactText=withoutEnglishMeetingGreeting(text).replace(/忘年会|新年会|飲み会|発表会|演奏会|音楽会|運動会/gu,'');
   if(/会[うえいお]|逢|デート|電話|通話|連絡先|待ち合わせ|(?<![a-z])(?:DM|LINE)(?![a-z])|\b(?:meet|meeting|date|call|phone|whatsapp|telegram)\b|见面|見面|전화|만나|迎えに(?:来て|きて|来てもら|きてもら|行こ|いこ)|(?:八百屋|店|駅|改札|公園|家).{0,10}(?:待って(?:る|て)|待つ)/iu.test(contactText))return '対面・連絡に関する禁止表現';
   return '';
 }

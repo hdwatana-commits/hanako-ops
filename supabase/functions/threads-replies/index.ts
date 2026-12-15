@@ -86,7 +86,7 @@ async function api(url: string, options: RequestInit, label: string) {
   return body;
 }
 async function db(resource: string,method='GET',body?: unknown,prefer='return=representation') {
-  const readOnly=method==='GET'||/^rpc\/hanako_(?:note_available|instagram_available|reply_gif_usage|reply_health|daily_activity_get|openai_key_(?:read|status)|gemini_key_(?:read|status))$/.test(resource);
+  const readOnly=method==='GET'||/^rpc\/hanako_(?:fan_profile_history|note_available|instagram_available|reply_gif_usage|reply_health|daily_activity_get|openai_key_(?:read|status)|gemini_key_(?:read|status))$/.test(resource);
   const request=()=>api(`${env('SUPABASE_URL')}/rest/v1/${resource}`,{method,headers:{apikey:env('SUPABASE_SERVICE_ROLE_KEY'),Authorization:`Bearer ${env('SUPABASE_SERVICE_ROLE_KEY')}`,'Content-Type':'application/json',Prefer:prefer},...(body===undefined?{}:{body:JSON.stringify(body)})},'データ保存');
   try{return await request();}catch(e){
     if(!readOnly||!(e instanceof Error)||!/データ保存: (?:HTTP 50[0234]|通信)/.test(e.message))throw e;
@@ -176,7 +176,7 @@ function fanUsername(value:any){if(typeof value!=='string'||! /^[a-zA-Z0-9._]{1,
 async function refreshFanProfile(username:string,current?:any,includeHistory=true){
   username=fanUsername(username);
   const saved=await db(`hanako_fan_profiles?${filter()}&username=eq.${encodeURIComponent(username)}`);
-  const rows=includeHistory?await db(`hanako_reply_comments?${filter()}&username=ilike.${encodeURIComponent(username.replaceAll('_','\\_'))}&is_owner=eq.false&order=commented_at.desc&limit=200&select=comment_id,comment_text,commented_at,is_owner,parent_id,post_id,post_text,username`):[];
+  const rows=includeHistory?await db('rpc/hanako_fan_profile_history','POST',{owner_id:owner(),fan_username:username}):[];
   if(current?.comment_id&&!rows.some((row:any)=>row.comment_id===current.comment_id))rows.push(current);
   if(current?.nickname_reply_to_question)for(const row of rows)if(row.comment_id===current.comment_id)row.nickname_reply_to_question=true;
   const previous=saved[0]?.auto_profile||{};
@@ -333,12 +333,15 @@ ${INSTAGRAM_PROMPT}\nnickname_requested_nowがtrueなら、今のコメントで
     if(isInstagram||attempt!==2||replyLanguageHint(c.comment_text)!=='ja')return '';
     const comment=String(c.comment_text||'');
     const dreamReport=/夢.{0,25}(?:出て(?:き|くれ)|見た|見ました|来て(?:くれ|た)|愛に(?:き|来))/u.test(comment);
-    if(!dreamReport&&!/(?:会いたい|お会いしたい|会ってみたい|会おう|会えない|会えなく|デート|連絡先|電話したい|通話したい|DMして|LINE|L1NE|ライン|迎えに(?:行|い|来|き)|エスコート|お姫様抱っこ)/iu.test(comment))return '';
+    const callRequest=/(?:ビデオ|音声)?(?:通話|電話)\s*(?:を|で)?\s*(?:してみ|し|でき|やっ|つな|繋).{0,12}(?:ませんか|ない[?？]|よう|たい|ほしい|欲しい|ますか|る[?？])/u.test(comment);
+    if(!dreamReport&&!callRequest&&!/(?:会いたい|お会いしたい|会ってみたい|会おう|会えない|会えなく|デート|連絡先|電話したい|通話したい|DMして|LINE|L1NE|ライン|迎えに(?:行|い|来|き)|エスコート|お姫様抱っこ)/iu.test(comment))return '';
     if(/つらい|辛い|苦しい|入院|不安|死にたい|落ち込|寂し|嫌われ|悪夢|怖|悲し|泣/u.test(comment))return '';
-    if(/[?？]/u.test(comment)&&!/^(?:会えますか|会える|デートしない|連絡先を教えて)[?？]/u.test(comment.trim()))return '';
+    if(/[?？]/u.test(comment)&&!(callRequest&&(comment.match(/[?？]/gu)||[]).length===1)&&!/^(?:会えますか|会える|デートしない|連絡先を教えて)[?？]/u.test(comment.trim()))return '';
     const candidates=/夢/u.test(comment)
       ? ['夢の話まで聞かせてくれて、なんだか照れる🤭','夢に出てきたって聞いて、思わずにやけたよ☺️','そんな夢を見たんだね🤭 聞かせてくれてうれしいな。']
-      : ['気持ちを伝えてくれてありがとう。ここでお話できるのがうれしいな☺️','そんなふうに思ってくれたんだね。コメントで気持ちを聞かせてくれてうれしいよ🤭'];
+      : callRequest
+        ? ['やり取りはこのコメントの中だけにしてるんだ☺️\n気持ちを伝えてくれてありがとう。','ここでのコメントのやり取りを大切にしたいな🤍\nそう声をかけてくれてありがとう。']
+        : ['気持ちを伝えてくれてありがとう。ここでお話できるのがうれしいな☺️','そんなふうに思ってくれたんだね。コメントで気持ちを聞かせてくれてうれしいよ🤭'];
     return candidates.find(text=>!rejectionReason(text))||'';
   };
   const dailyPlanFallback=()=>{
@@ -357,6 +360,7 @@ ${INSTAGRAM_PROMPT}\nnickname_requested_nowがtrueなら、今のコメントで
   if(attempt===2&&!isInstagram)instructions+=' 最初に宛名や@メンションを書かない。対面や連絡への誘いは、相手の言葉や禁止された表現を引用せず、コメントをくれた気持ちに直接返す。記事やSNSへの誘導も書かない。public_profileは質問に答えるために必要な情報だけ使う。';
   if(attempt===2&&isInstagram)instructions+=' 明るい褒め言葉には、相手が拾った具体的なポイントに、照れや軽い冗談で少しドキッとする一言を返す。まじめな話や質問は内容に合わせる。';
   // Apply after the final-attempt prompt replacement so language never loses priority.
+  instructions+='\n【通話への誘い】直接やり取りする誘いには、コメント内でのやり取りだけにしていることを温かく伝える。断る場合も、誘われた手段の名前を繰り返さず、相手の気持ちを受け止める。「気持ちだけ受け取る」で終わらず、ここでお話ししたいと伝えてよい。別の質問がある場合はそれにも答える。';
   instructions+='\n【迎えや同行の話】迎えに行く・GPSで見つける・エスコート等を持ちかけられても、実際に来てもらう、店の前で待つ、居場所を知らせる等の約束にしない。相手の優しい気持ちとして受け止め、迎えの表現は引用しない。同時に記事への感想や心配・質問があれば、そちらへ先に答える。noteを読んだお礼や内容の質問への回答は、新しい購入依頼と区別し、上限時でも短く自然に感謝を返してよい。未確認の記事内容や公開・再投稿の結果を保証しない。';
   const outputLanguage=replyLanguageHint(c.comment_text)==='ja'?'Japanese':replyLanguageHint(c.comment_text)==='latin'&&/\bmerci\b/iu.test(c.comment_text)?'French':null;
   instructions+='\nOUTPUT LANGUAGE — highest priority on every attempt: '+(outputLanguage?'Write the entire reply in '+outputLanguage+'. ':'Identify the exact language of current_comment and write the entire reply in that same language. Latin script does not mean English. ')

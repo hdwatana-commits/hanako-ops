@@ -16,6 +16,7 @@ Object.defineProperty(globalThis,'fetch',{configurable:true,get:()=>fetchMock,se
   if(String(url).includes('/rpc/hanako_reply_analytics')){assert.equal(JSON.parse(opts.body).owner_id,'owner');return response({periods:[],daily:[],queue:{}});}
   if(String(url).includes('/hanako_fan_profiles')){if(fanProfileFixture){if(opts.method==='PATCH')fanProfileFixture={...fanProfileFixture,...JSON.parse(opts.body)};return response([fanProfileFixture]);}return response([]);}
   if(String(url).includes('/rpc/hanako_fan_auto_save')){if(fanProfileFixture)fanProfileFixture.auto_profile=JSON.parse(opts.body).profile_data;return new Response(null,{status:204});}
+  if(String(url).includes('/rpc/hanako_fan_profile_history')){const input=JSON.parse(opts.body);assert.equal(input.owner_id,'owner');assert.ok(input.fan_username);assert.equal(opts.headers.Authorization,'Bearer service');return response(fanHistoryFixture||[]);}
   if(String(url).includes('username=ilike.')&&String(url).includes('select=comment_id,comment_text,commented_at,is_owner'))return response(fanHistoryFixture||[]);
   if(String(url).includes('/rpc/hanako_reply_health')){const b=JSON.parse(opts.body);assert.equal(b.owner_id,'owner');assert.ok(Array.isArray(b.post_ids));return response({overdue:countResult,preparing:2,attention:1,attention_replies:[],overdue_replies:[]});}
   if(String(url).includes('/rpc/hanako_reply_daily_counts')){const b=JSON.parse(opts.body);assert.equal(b.owner_id,'owner');return response({date:'2026-10-10',automatic:12,legacy:3});}
@@ -108,6 +109,19 @@ test('夢に来たという報告で対面表現が続いても、禁止を緩�
    if(url.includes('generativelanguage.googleapis.com')||url.includes('api.openai.com')){calls++;const text='夢に会いに来てくれたんだね、うれしいな♡';return provider==='gemini'?response({candidates:[{finishReason:'STOP',content:{parts:[{text}]}}]}):response({status:'completed',output:[{type:'message',content:[{type:'output_text',text}]}]});}throw Error('Unexpected request '+url);
   };
   try{const r=await invoke({action:'run'});assert.equal(r.status,200,JSON.stringify(await r.json()));assert.equal(c.status,'draft');assert.equal(calls,3);assert.match(c.reply_text,/夢/);assert.doesNotMatch(c.reply_text,/会い|会え|電話|DM|note/);}finally{delete secrets.GEMINI_API_KEY;}
+ }
+});
+
+test('丁寧な通話依頼でも禁止された手段を引用し続けず、コメント内のやり取りを案内する',async()=>{
+ for(const provider of ['openai','gemini'])for(const request of ['今度短いビデオ通話をしてみませんか？無理なら大丈夫ですよ。','少しだけ通話しませんか？','電話できますか？']){
+  let c={post_id:'test-post',comment_id:'call-invitation',username:'guest',comment_text:request,commented_at:new Date().toISOString(),status:'generating'};
+  const s={enabled:true,mode:'draft',start_time:'00:00',end_time:'00:00',weekdays:[0,1,2,3,4,5,6],use_history:false,tones:['cute'],max_chars:180,custom_prompt:'',ai_provider:provider,openai_ready:true};let calls=0;secrets.GEMINI_API_KEY='call-test';
+  globalThis.fetch=async(url,opts={})=>{url=String(url);const b=typeof opts.body==='string'?JSON.parse(opts.body):{};
+   if(url.includes('auth/v1/user'))return response({id:'owner'});if(url.includes('rpc/hanako_reply_lock'))return response(true);if(url.includes('rpc/hanako_reply_claim'))return response(c);if(url.includes('hanako_reply_settings'))return response([s]);
+   if(url.includes('hanako_reply_comments')){if(opts.method==='PATCH')c={...c,...b};return response([]);}if(url.includes('/me?'))return response({id:'threads-owner',username:'hana'});if(url.includes('/me/threads?'))return response({data:[{id:'test-post'}]});
+   if(url.includes('generativelanguage.googleapis.com')||url.includes('api.openai.com')){calls++;const text='ビデオ通話の誘いは気持ちだけ受け取っておくね、ありがとう。';return provider==='gemini'?response({candidates:[{finishReason:'STOP',content:{parts:[{text}]}}]}):response({status:'completed',output:[{type:'message',content:[{type:'output_text',text}]}]});}throw Error('Unexpected request '+url);
+  };
+  try{const r=await invoke({action:'run'});assert.equal(r.status,200,JSON.stringify(await r.json()));assert.equal(calls,3);assert.equal(c.status,'draft');assert.match(c.reply_text,/コメント/);assert.doesNotMatch(c.reply_text,/通話|電話|会お|会え|DM/);}finally{delete secrets.GEMINI_API_KEY;}
  }
 });
 
