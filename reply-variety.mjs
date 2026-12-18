@@ -9,6 +9,80 @@ const reactionPatterns=[
 const openingPatterns=[/^(?:ふふ|えへへ|あひっ)/u,/^そう言って(?:もら|くれ)/u,/^そんな(?:ふうに|こと)?言われ/u];
 const words=value=>String(value||'').normalize('NFKC').toLowerCase().replace(/https?:\/\/\S+/gu,'').replace(/[^\p{Letter}\p{Number}]/gu,'');
 const texts=values=>values.filter(x=>typeof x==='string'&&x.trim());
+// Threads only. Compare distinctive clauses, not just the last particle or the
+// entire response. A changed opening, nickname or emoji must not hide a refrain.
+const threadReactionFamilies=[
+ ['相手をずるいと評する締め',/(?:ずる|ズル|狡)っ?(?:い|イ)?(?:お?人|ひと|ヒト|やつ|ヤツ|子|お?方|男)(?:です|だ|なん|じゃ|なんだ)?[よねなぁあーもっ]*$|(?:ずるい|ズルい|ズルイ|狡い)(?:です|んだ|じゃん|って|でしょ)?[よねなぁあーもっ]*$/u],
+ ['名前に「ったら」「ってば」を付けてからかう段落',/(?:ったら|ってば).{0,30}(?:ばっ?かり|いじわる|意地悪|そんな|言って)/u],
+ ['頭が真っ白・何も考えられない反応',/(?:頭|あたま)(?:の[中なか]+)?(?:が|は|も)?(?:まっ?白|真っ?白|まっしろ|いっぱい)|何も考えられなく/u],
+ ['胸がいっぱいになる反応',/(?:胸|むね)(?:の中)?(?:が|は|も)?いっぱい/u],
+ ['どうしていいか分からない反応',/どう(?:して|したら)(?:いい|良い)(?:の)?か(?:わ|分)か?ん?な/u],
+ ['「そんなことを言われたら」から照れる展開',/そんな.{0,28}(?:言われ|言ってくれ|言ってもら|いわれ).{0,28}(?:ちゃう|はずかし|恥ずかし|照れ|ドキドキ)/u]
+];
+function threadPhraseKey(value){
+ return words(value).replace(/(?:笑|w+|[ぁあぃぅぇぉー]+)$/u,'');
+}
+function threadAnswerParts(value){
+ return String(value||'').replace(/https?:\/\/\S+/gu,'').split(/\n+|(?<=[。！？!?])\s*/u)
+  .map(t=>t.trim()).filter(t=>words(t));
+}
+export function threadReplyGuard(replies=[],comment=''){
+ const recent=texts(replies).slice(-8);
+ const samples=recent.map(threadAnswerParts);
+ const matches=(parts,pattern)=>parts.some(part=>pattern.test(threadPhraseKey(part)));
+ const active=threadReactionFamilies.filter(([,pattern],i)=>{
+  // One use is enough for a distinctive catchphrase. More ordinary reactions
+  // count only when they recur in a short window.
+  const limit=i===0?8:4;
+  return samples.slice(-limit).filter(parts=>matches(parts,pattern)).length>=(i===0?1:2);
+ });
+ const answering=/[?？]|教えて|どこ|どれ|何|いつ|どうして|なぜ/u.test(comment);
+ const endingKey=(parts,compact=false)=>{
+  const last=threadPhraseKey(parts.at(-1));
+  if(!last||/^(?:どうも|今日も|いつも|こちらこそ|ほんとに|本当に)?(?:ありがとう|おはよう|おやすみ|おつかれ|お疲れ|thanks|thankyou)/u.test(last))return '';
+  const japanese=/[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u.test(last);
+  if(compact)return parts.length>1&&[...last].length>=(japanese?6:15)?last:'';
+  const size=japanese?12:26;
+  return [...last].length>=size?[...last].slice(-size).join(''):'';
+ };
+ const endings=samples.map(parts=>endingKey(parts)).filter(Boolean);
+ const closers=samples.slice(-4).map(parts=>endingKey(parts,true)).filter(Boolean);
+ const duplicates=values=>values.filter((key,i)=>values.indexOf(key)!==i);
+ const repeatedEndings=new Set([...duplicates(endings),...duplicates(closers)]);
+ const issue=value=>{
+  const parts=threadAnswerParts(value);
+  const family=active.find(([,pattern])=>matches(parts,pattern));
+  if(family)return family[0];
+  // Don't penalize direct answers with the same fact or a required link.
+  if((!answering||parts.length>1)&&endings.includes(endingKey(parts)))return '同じ長い締めフレーズ';
+  if(repeatedEndings.has(endingKey(parts,true)))return '同じ締めの一言';
+  return '';
+ };
+ const clean=value=>{
+  if(typeof value!=='string')return value;
+  // Reduce the repeated examples shown to the model. Preserve the fan's words,
+  // answers, questions, and product links. Never mutate the saved conversation.
+  return value.split(/\n+|(?<=[。！？!?])\s*/u).filter(line=>{
+   if(/[?？]|https?:\/\//iu.test(line))return true;
+   const parts=threadAnswerParts(line);
+   return !repeatedEndings.has(threadPhraseKey(line))&&!repeatedEndings.has(endingKey(parts))
+    &&!active.some(([,pattern])=>matches(parts,pattern));
+  }).join('\n').trim();
+ };
+ const salvage=value=>{
+  if(answering||!issue(value)||/https?:\/\/|[?？]/iu.test(value))return '';
+  const parts=String(value).trim().split(/\n+|(?<=[。！？!])\s*/u).filter(x=>words(x));
+  const last=parts.pop();
+  if(!parts.length||!last||!active.some(([,pattern])=>matches([last],pattern)))return '';
+  const first=parts.join('\n').trim();
+  if(issue(first)||[...words(first)].length<5||/(?:[、,：:…]|けど|から|なので|たら|とか|って)$/u.test(first))return '';
+  return first;
+ };
+ return {
+  avoid:[...active.map(([name])=>name),...(repeatedEndings.size?['過去に繰り返した長い締めフレーズ']:[])],
+  issue,clean,salvage
+ };
+}
 export function replyVarietyContext(comment,samePerson=[],accountRecent=[],platform='threads'){
  const personal=texts(samePerson).slice(-6),account=texts(accountRecent).slice(-12);
  const frequent=pattern=>personal.slice(-3).filter(x=>pattern.test(x)).length>=2||account.filter(x=>pattern.test(x)).length>=3;

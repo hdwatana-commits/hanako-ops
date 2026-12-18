@@ -1084,6 +1084,67 @@ test('両AIが他の相手へも続いた反応を再生成し、他人の事情
  }
 });
 
+function mockRepeatedClosingReplies(provider,candidates){
+ let c={post_id:'test-post',post_text:'青い服のお話',comment_id:'closing-current-'+provider,username:'guest',comment_text:'今日は何色にしたの？',commented_at:new Date().toISOString(),status:'generating',generation_attempts:3};
+ const old={post_id:'older-post',post_text:'冬服のお話',comment_id:'closing-old',reply_id:'closing-old-reply',username:'guest',comment_text:'似合うね',status:'published',reply_text:'うれしいな。\n\nユウったら、またそんなこと言って…ずるい人だなあ🤭',commented_at:new Date(Date.now()-600000).toISOString()};
+ const s={enabled:true,mode:'draft',start_time:'00:00',end_time:'00:00',weekdays:[0,1,2,3,4,5,6],use_history:true,tones:['cute'],max_chars:180,custom_prompt:'',ai_provider:provider,openai_ready:true};
+ let generations=0,publicationRequests=0;const savedReplies=[];
+ secrets.GEMINI_API_KEY='test-closing-key';
+ globalThis.fetch=async(url,opts={})=>{url=String(url);const b=typeof opts.body==='string'?JSON.parse(opts.body):{};
+  if(url.includes('auth/v1/user'))return response({id:'owner'});
+  if(url.includes('rpc/hanako_reply_lock'))return response(true);
+  if(url.includes('rpc/hanako_reply_claim'))return response(c);
+  if(url.includes('rpc/hanako_reply_fans'))return response([]);
+  if(url.includes('hanako_reply_settings'))return response([s]);
+  if(url.includes('username=eq.guest')&&url.includes('comment_id=neq.')&&url.includes('limit=20')){
+   assert.doesNotMatch(url,/post_id=eq\./,'style history covers this author across posts');return response([old]);
+  }
+  if(url.includes('hanako_reply_comments')){
+   if(opts.method==='PATCH'){if(b.reply_text)savedReplies.push(b.reply_text);c={...c,...b};return response([c]);}
+   if(url.includes('comment_id=eq.'+c.comment_id))return response([c]);
+   return response([]);
+  }
+  if(url.includes('/me?'))return response({id:'threads-owner',username:'hana'});
+  if(url.includes('/me/threads?'))return response({data:[{id:'test-post'}]});
+  if(url.endsWith('/me/threads')||url.endsWith('/me/threads_publish')){publicationRequests++;throw Error('rejected closing must not be published');}
+  if(url.includes('generativelanguage.googleapis.com')||url.includes('api.openai.com')){
+   generations++;assert.ok(generations<=3,'at most three generation attempts');
+   const input=JSON.parse(provider==='gemini'?b.contents[0].parts[0].text:b.input);
+   assert.ok(input.reply_variety_context,'style context also reaches the final attempt');
+   assert.ok(input.reply_variety_context.avoid_reply_patterns.length);
+   assert.doesNotMatch(JSON.stringify(input),/ユウったら、またそんなこと/);
+   if(generations>1)assert.match(input.reply_retry_feedback,/決まり文句/);
+   const text=candidates[generations-1];
+   return provider==='gemini'?response({candidates:[{finishReason:'STOP',content:{parts:[{text}]}}]}):response({status:'completed',output:[{type:'message',content:[{type:'output_text',text}]}]});
+  }
+  throw Error('Unexpected request '+url);
+ };
+ return {get current(){return c;},get generations(){return generations;},get publicationRequests(){return publicationRequests;},savedReplies};
+}
+
+test('両AIが別投稿の同じ相手への決まり文句を言い換えても再生成し、最終候補にも表現の履歴を渡す',async()=>{
+ for(const provider of ['openai','gemini']){
+  const answer='今日は青を選んだよ。';
+  const h=mockRepeatedClosingReplies(provider,['今日はこの色にしたんだ。\n\nユウってば、ずるい人だなぁ💕','その言い方、ズルい人だね🤭',answer]);
+  try{
+   const r=await invoke({action:'run'});assert.equal(r.status,200,JSON.stringify(await r.json()));
+   assert.equal(h.generations,3);assert.equal(h.current.status,'draft');assert.equal(h.current.reply_text,answer);
+   assert.deepEqual(h.savedReplies,[answer]);assert.equal(h.publicationRequests,0);
+  }finally{delete secrets.GEMINI_API_KEY;}
+ }
+});
+
+test('両AIの最終候補まで短い決まり文句だけなら下書きにも公開にも進めない',async()=>{
+ for(const provider of ['openai','gemini']){
+  const h=mockRepeatedClosingReplies(provider,['ずるい人だな♡','ズルい人だね🤭','ずる人だな💕']);
+  try{
+   const r=await invoke({action:'run'});assert.equal(r.status,400);assert.match((await r.json()).error,/決まり文句/);
+   assert.equal(h.generations,3);assert.equal(h.current.status,'failed');assert.match(h.current.reply_runtime.validation_issue,/決まり文句/);
+   assert.equal(h.current.next_attempt_at,null);assert.ok(!h.current.reply_text);assert.deepEqual(h.savedReplies,[]);assert.equal(h.publicationRequests,0);
+  }finally{delete secrets.GEMINI_API_KEY;}
+ }
+});
+
 test('両AIで無関係な予定を渡さず、付け足した買い物報告を再生成する',async()=>{
  for(const provider of ['openai','gemini']){
   dailyPlanReads=0;let generations=0;
