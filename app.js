@@ -309,6 +309,7 @@ let coordinateBoardDataUrl = "";
 let coordinateBoardHasPerson = false;
 let coordinateBoardRenderId = 0;
 let coordinateSelectionController;
+const COORDINATE_BOARD_LIMIT = 6;
 let roomReferenceBoardDataUrl = "";
 let roomReferenceBoardHasPerson = false;
 let socialReferenceBoardDataUrl = "";
@@ -7069,6 +7070,7 @@ function bindCoordinateActions() {
   const cancelCoordinateImport = () => {
     if (!coordinateImportController) return;
     coordinateImportController.abort();
+    coordinateSelectionController?.abort();
     coordinateImportController = null;
     resetImportButton();
   };
@@ -7123,9 +7125,10 @@ function bindCoordinateActions() {
     }
   });
   document.querySelector("#coordMainProduct")?.addEventListener("change", (event) => {
+    cancelCoordinateImport();
     coordinateSelectionController?.abort();
     const product = state.products.find((item) => item.id === event.currentTarget.value);
-    if (product) applyRecommendedCoordinateDefaults(product);
+    if (product) applyRecommendedCoordinateDefaults(coordinateProductForSelection(product));
   });
   document.querySelector("#coordImagePattern")?.addEventListener("change", (event) => {
     if (isHanakoTeacherPattern(event.currentTarget.value)) applySelectedHanakoTeacher();
@@ -7150,12 +7153,27 @@ function bindCoordinateActions() {
     activateHanakoTeacherMode("random", true, true);
   });
   document.querySelector("#autoCoordinate")?.addEventListener("click", () => autoSelectCoordinateItems());
-  document.querySelector("#generateCoordinate")?.addEventListener("click", () => {
-    coordinateSelectionController?.abort();
-    void generateCoordinate();
+  document.querySelector("#generateCoordinate")?.addEventListener("click", async (event) => {
+    const button = event.currentTarget;
+    button.disabled = true;
+    try {
+      await generateCoordinateFromControls();
+    } catch (error) {
+      showCoordinateImportStatus(error.message || "コーデを作成できませんでした", true);
+    } finally {
+      button.disabled = false;
+    }
   });
-  document.querySelectorAll("#coordOnepiece, #coordTop, #coordBottom, #coordBag, #coordShoes, #coordAccessory, #coordStyle, #coordOccasion, #coordSeason, #coordColorMood")
-    .forEach((select) => select.addEventListener("change", () => coordinateSelectionController?.abort()));
+  document.querySelectorAll("#coordOnepiece, #coordTop, #coordBottom, #coordBag, #coordShoes, #coordAccessory")
+    .forEach((select) => select.addEventListener("change", () => {
+      coordinateSelectionController?.abort();
+      select.dataset.manual = "true";
+    }));
+  document.querySelectorAll("#coordStyle, #coordOccasion, #coordSeason, #coordColorMood, #coordConcern, #coordPriority")
+    .forEach((select) => select.addEventListener("change", () => {
+      coordinateSelectionController?.abort();
+      document.querySelector("#coordMainProduct").dataset.reselect = "true";
+    }));
   document.querySelector("#copyCoordinateText")?.addEventListener("click", () => copyText(coordinateOutput.value));
   document.querySelector("#copyGeminiImagePrompt")?.addEventListener("click", copyCoordinateImagePrompt);
   document.querySelector("#copyGeminiCaptionPrompt")?.addEventListener("click", () => copyText(coordGeminiCaptionPrompt.value));
@@ -7877,6 +7895,7 @@ async function importProductForCoordinate(urlInput, signal) {
   if (!cloudSync.signedIn) return showCoordinateImportStatus("画面上部の「同期」からログインしてください", true);
 
   showCoordinateImportStatus("商品情報を読み込んでいます...");
+  let registered;
   try {
     let usedFallback = false;
     let imported;
@@ -7884,32 +7903,47 @@ async function importProductForCoordinate(urlInput, signal) {
       imported = normalizeCoordinateImportedProduct(await fetchRakutenProduct(url, signal), url);
     } catch (error) {
       if (signal.aborted) return;
-      if (!isRakutenQuotaError(error) && !isRakutenImportNetworkError(error)) throw error;
+      const saved = state.products.find((item) => item.url && item.image && coordinateProductKey({ url: item.url }) === coordinateProductKey({ url }));
+      if (!isRakutenQuotaError(error) && !isRakutenImportNetworkError(error) && !(saved && error.syncCode === "SYNC_HTTP_422")) throw error;
       usedFallback = true;
-      imported = normalizeCoordinateImportedProduct(buildRoomImportFallbackProduct(url, error), url);
-      showCoordinateImportStatus(isRakutenQuotaError(error)
+      imported = saved || normalizeCoordinateImportedProduct(buildRoomImportFallbackProduct(url, error), url);
+      showCoordinateImportStatus(saved ? "商品情報を更新できなかったため、登録済みの商品を使います。" : isRakutenQuotaError(error)
         ? "楽天APIの取得上限に当たったため、URLから仮登録してコーデを作ります..."
         : "商品取得サーバーに接続できないため、URLから仮登録してコーデを作ります...");
     }
     if (signal.aborted) return;
     if (isDefiniteTravelProduct(imported, url)) throw new Error("このURLは宿泊施設として判定されました。ファッション商品の楽天URLを入力してください");
-    let product = state.products.find((item) => item.url === url || item.url === imported.sourceUrl || item.url === imported.resolvedUrl);
+    const requestedKey = coordinateProductKey({ url });
+    const resolvedKey = coordinateProductKey(imported);
+    let product = state.products.find((item) => item.url && coordinateProductKey({ url: item.url }) === requestedKey)
+      || state.products.find((item) => [requestedKey, resolvedKey].includes(coordinateProductKey(item)));
     if (product) {
-      Object.assign(product, {
-        name: imported.name || product.name,
-        url,
-        image: imported.image || product.image,
-        details: imported.details || product.details || {},
-        category: imported.category || product.category,
-        price: imported.price || product.price,
-        hook: imported.hook || product.hook,
-      });
-      Object.assign(product, enrichProductForOps(product));
+      if (!usedFallback) {
+        const details = { ...product.details };
+        if (details.source === "room-url-fallback") {
+          delete details.source;
+          delete details.importWarning;
+        }
+        for (const [key, value] of Object.entries(imported.details || {})) {
+          if (value !== "" && value != null) details[key] = value;
+        }
+        Object.assign(product, enrichProductForOps({
+          ...product, details,
+          name: imported.name || product.name,
+          url: /room\.rakuten\.co\.jp\//i.test(product.url || "") ? product.url : url,
+          resolvedUrl: imported.resolvedUrl || product.resolvedUrl,
+          image: imported.image || product.image,
+          category: imported.category === "その他" ? product.category : imported.category || product.category,
+          price: imported.price || product.price,
+          hook: imported.hook || product.hook,
+        }));
+      }
     } else {
       product = enrichProductForOps({
         id: createId(),
         name: imported.name || "楽天ROOMの商品",
         url,
+        resolvedUrl: imported.resolvedUrl || "",
         image: imported.image || "",
         details: imported.details || {},
         category: imported.category || "その他",
@@ -7919,30 +7953,36 @@ async function importProductForCoordinate(urlInput, signal) {
       state.products.unshift(product);
     }
     saveState();
+    registered = product;
     renderProducts();
     renderProductOptions();
     renderRoomProductOptions();
     renderCoordinateOptions();
     renderAngleOptions();
-    const recommendation = selectCoordinateProduct(product);
-    showCoordinateImportStatus(usedFallback
-      ? `仮情報で「${product.name}」を追加しました。コーデを作成しています...`
-      : `「${product.name}」を追加しました。コーデを作成しています...`);
-    if (recommendation && !(await recommendation)) return;
+    const name = shortCoordinateProductName(product.name.replace(/^【[^】]*(?:OFF|クーポン|セール|%|％)[^】]*】\s*/i, ""));
+    const source = usedFallback
+      ? product.details?.source === "room-url-fallback" ? "URLを仮登録しました" : "登録済みの情報を使います"
+      : "登録済みです";
+    showCoordinateImportStatus(`「${name}」${source}。コーデを作成しています...`);
+    const ready = await selectCoordinateProduct(coordinateProductForSelection(product));
     if (signal.aborted) return;
+    if (!ready) {
+      showCoordinateImportStatus(`「${name}」${source}。選択が変わったので作成を中断しました。`);
+      return;
+    }
     await generateCoordinate();
     if (signal.aborted) return;
-    showCoordinateImportStatus(usedFallback
-      ? `取得上限のため仮情報で「${product.name}」のコーデ文・画像ボードを作りました。あとで再読込すると商品名や画像を更新できます。`
-      : `「${product.name}」からコーデ文・画像ボードを作りました`);
+    showCoordinateImportStatus(`「${name}」のコーデ文・画像ボードを作りました。${usedFallback ? source + "。時間をおいて再読込すると商品情報を更新できます。" : ""}`);
   } catch (error) {
-    if (!signal.aborted) showCoordinateImportStatus(error.message || "商品情報を読み込めませんでした", true);
+    if (!signal.aborted) showCoordinateImportStatus(registered
+      ? `「${shortCoordinateProductName(registered.name)}」は登録済みです。コーデ作成をやり直してください。${error.message || ""}`
+      : error.message || "商品情報を読み込めませんでした", true);
   }
 }
 
 function normalizeCoordinateImportedProduct(imported, originalUrl) {
   const product = { ...imported, details: { ...(imported?.details || {}) } };
-  const detectedCategory = detectFashionCategory(`${product.name || ""} ${product.category || ""} ${product.hook || ""}`);
+  const detectedCategory = detectFashionCategory(product.name) || detectFashionCategory(product.category);
   if (detectedCategory && product.category !== "ホテル・旅行") product.category = detectedCategory;
   if (product.category !== "ホテル・旅行") return product;
   const sourceUrl = product.sourceUrl || product.url || originalUrl;
@@ -7992,7 +8032,9 @@ function isExplicitRakutenTravelUrl(value) {
 }
 
 function detectFashionCategory(value) {
-  const text = String(value || "");
+  const text = String(value || "").normalize("NFKC")
+    .replace(/(?:オフ|ドロップ|ワン|オープン|カットアウト)\s*ショルダー|シャーリング|レイヤリング/g, "");
+  if (/スカート/.test(text) && /インナー(?:パンツ|スカート)/.test(text)) return "スカート";
   if (/マタニティ|授乳服/.test(text)) return "マタニティ";
   if (/ブラジャー|ショーツ|ランジェリー|補正下着|ナイトブラ/.test(text)) return "ランジェリー";
   if (/インナー|ペチコート|肌着/.test(text)) return "インナー";
@@ -8002,17 +8044,18 @@ function detectFashionCategory(value) {
   if (/レインコート|レインウェア|雨具/.test(text)) return "レインウェア";
   if (/スポーツウェア|ヨガウェア|トレーニングウェア/.test(text)) return "スポーツウェア";
   if (/ブライダル|ウェディング|花嫁/.test(text)) return "ブライダル";
-  if (/スーツ|フォーマル|礼服|喪服/.test(text)) return "スーツ・フォーマル";
+  if (/パンプス|サンダル|スニーカー|ブーツ|シューズ|ローファー/.test(text) && !/靴下|ソックス/.test(text)) return "シューズ";
+  if (/スーツ|フォーマル|礼服|喪服/.test(text) && !/バッグ|鞄|ワンピ|ドレス|スカート/.test(text)) return "スーツ・フォーマル";
   if (/セットアップ/.test(text)) return "セットアップ";
   if (/オールインワン|サロペット|ジャンプスーツ/.test(text)) return "オールインワン";
   if (/カーディガン|ボレロ/.test(text)) return "カーディガン";
   if (/コート|ジャケット|ブルゾン|アウター|パーカー/.test(text)) return "アウター";
-  if (/ワンピ|ドレス|チュニック/.test(text)) return "ワンピース";
-  if (/スカート/.test(text)) return "スカート";
+  if (/ワンピ|ドレス|チュニック|ジャンパースカート/.test(text)) return "ワンピース";
+  if (/スカート|スカパン/.test(text)) return "スカート";
   if (/デニム|ジーンズ|ジーパン/.test(text)) return "デニム";
   if (/パンツ|ズボン|スラックス|キュロット/.test(text)) return "パンツ";
-  if (/バッグ|鞄|トート|ショルダー|リュック|ポーチ/.test(text)) return "バッグ";
-  if (/パンプス|サンダル|スニーカー|ブーツ|シューズ|ローファー|靴/.test(text)) return "シューズ";
+  if (/バッグ|鞄|トート|ショルダーバッグ|リュック|ポーチ/.test(text)) return "バッグ";
+  if (/靴(?!下)/.test(text)) return "シューズ";
   if (/財布|ウォレット|カードケース/.test(text)) return "財布";
   if (/帽子|キャップ|ハット|ベレー/.test(text)) return "帽子";
   if (/ヘアクリップ|バレッタ|シュシュ|カチューシャ|ヘアアクセ/.test(text)) return "ヘアアクセサリー";
@@ -8024,50 +8067,29 @@ function detectFashionCategory(value) {
   if (/傘|日傘/.test(text)) return "傘";
   if (/ピアス|イヤリング|ネックレス|リング|アクセサリ|ブレスレット|バングル/.test(text)) return "アクセサリー";
   if (/ニット|セーター/.test(text)) return "ニット";
-  if (/ブラウス|シャツ|カットソー|Tシャツ|トップス|ベスト|キャミソール/.test(text)) return "トップス";
+  if (/ブラウス|シャツ|カットソー|Tシャツ|トップス|ベスト|キャミソール|スウェット|トレーナー|プルオーバー/.test(text)) return "トップス";
   return "";
 }
 
+function coordinateProductForSelection(product) {
+  if (!product) return null;
+  // 過去に肩のデザインや「インナーパンツ付き」で誤分類された商品も、登録データを壊さず補正。
+  if (["バッグ", "アクセサリー", "インナー", "その他", "スーツ・フォーマル"].includes(product.category)) {
+    const category = detectFashionCategory(product.name);
+    if (["トップス", "ニット", "スカート", "アウター", "カーディガン", "ワンピース", "シューズ"].includes(category) && category !== product.category) {
+      return { ...product, category };
+    }
+  }
+  return product;
+}
+
 function selectCoordinateProduct(product) {
-  const selectors = {
-    ワンピース: "#coordOnepiece",
-    トップス: "#coordTop",
-    アウター: "#coordTop",
-    スカート: "#coordBottom",
-    パンツ: "#coordBottom",
-    バッグ: "#coordBag",
-    シューズ: "#coordShoes",
-    アクセサリー: "#coordAccessory",
-    ニット: "#coordTop",
-    カーディガン: "#coordTop",
-    デニム: "#coordBottom",
-    オールインワン: "#coordOnepiece",
-    ヘアアクセサリー: "#coordAccessory",
-    帽子: "#coordAccessory",
-    腕時計: "#coordAccessory",
-    "ストール・マフラー": "#coordAccessory",
-    ベルト: "#coordAccessory",
-    サングラス: "#coordAccessory",
-    レッグウェア: "#coordAccessory",
-    傘: "#coordAccessory",
-    財布: "#coordAccessory",
-    ファッション小物: "#coordAccessory",
-  };
-  const selector = selectors[product.category];
-  const select = selector ? document.querySelector(selector) : null;
   const mainSelect = document.querySelector("#coordMainProduct");
-  if (mainSelect && [...mainSelect.options].some((option) => option.value === product.id)) mainSelect.value = product.id;
-  if (!select || ![...select.options].some((option) => option.value === product.id)) {
-    showCoordinateImportStatus("商品を登録しました。下の商品欄から選んでください");
-    return;
+  if (!mainSelect || ![...mainSelect.options].some((option) => option.value === product.id)) {
+    throw new Error("主役商品の選択欄を更新できませんでした");
   }
-  if (["ワンピース", "オールインワン"].includes(product.category)) {
-    document.querySelector("#coordTop").value = "";
-    document.querySelector("#coordBottom").value = "";
-  } else if (["トップス", "ニット", "カーディガン", "アウター", "スカート", "パンツ", "デニム"].includes(product.category)) {
-    document.querySelector("#coordOnepiece").value = "";
-  }
-  select.value = product.id;
+  // 主役は専用欄に固定。羽織りのときだけトップス欄を中に着る服に使う。
+  mainSelect.value = product.id;
   return applyRecommendedCoordinateDefaults(product, false);
 }
 
@@ -8079,11 +8101,12 @@ function showCoordinateImportStatus(message, isError = false) {
 }
 
 function renderCoordinateOptions() {
+  const products = state.products.map(coordinateProductForSelection);
   const mainSelect = document.querySelector("#coordMainProduct");
   if (mainSelect) {
     const previousMain = mainSelect.value;
     mainSelect.innerHTML = `<option value="">主役商品を選ぶ</option>`;
-    state.products
+    products
       .filter((product) => product.category !== "ホテル・旅行")
       .forEach((product) => {
         const option = document.createElement("option");
@@ -8106,7 +8129,7 @@ function renderCoordinateOptions() {
     if (!select) return;
     const previous = select.value;
     select.innerHTML = `<option value="">使わない</option>`;
-    state.products
+    products
       .filter((product) => categories.includes(product.category))
       .forEach((product) => {
         const option = document.createElement("option");
@@ -8119,7 +8142,7 @@ function renderCoordinateOptions() {
 }
 
 function getSelectedCoordinate() {
-  const byId = (selector) => state.products.find((product) => product.id === document.querySelector(selector)?.value) || null;
+  const byId = (selector) => coordinateProductForSelection(state.products.find((product) => product.id === document.querySelector(selector)?.value));
   const mainProduct = byId("#coordMainProduct");
   const onepiece = byId("#coordOnepiece");
   const pieces = [
@@ -8225,27 +8248,53 @@ function refreshCoordinatePromptsAfterSettingChange() {
   void drawCoordinateBoard(coordinate, coordinateOutput.value);
 }
 
-async function autoSelectCoordinateItems(generateAfter = true, notify = true) {
+async function generateCoordinateFromControls() {
+  const main = document.querySelector("#coordMainProduct");
+  if (main?.value && (main.dataset.generatedFor === main.value || main.dataset.reselect)) {
+    return autoSelectCoordinateItems(true, true, true);
+  }
   coordinateSelectionController?.abort();
-  const fashionProducts = state.products.filter((product) => product.category !== "ホテル・旅行");
+  return generateCoordinate();
+}
+
+async function autoSelectCoordinateItems(generateAfter = true, notify = true, preserveManual = false) {
+  coordinateSelectionController?.abort();
+  const fashionProducts = state.products.filter((product) => product.category !== "ホテル・旅行").map(coordinateProductForSelection);
   if (!fashionProducts.length) return showToast("先にファッション商品を登録してください");
   const mainSelect = document.querySelector("#coordMainProduct");
-  const main = state.products.find((product) => product.id === mainSelect?.value) || fashionProducts[0];
+  const main = fashionProducts.find((product) => product.id === mainSelect?.value) || fashionProducts[0];
   if (mainSelect && [...mainSelect.options].some((option) => option.value === main.id)) mainSelect.value = main.id;
+  if (mainSelect) {
+    delete mainSelect.dataset.generatedFor;
+    delete mainSelect.dataset.reselect;
+  }
 
-  const context = coordinateSelectionContext(getSelectedCoordinate(), state.coordinateSelectionHistory);
-  const slots = coordinateCompanionSlots(main.category);
-  clearCoordinateCompanionSelects();
-  const selected = [main];
+  clearCoordinateCompanionSelects(preserveManual);
+  const base = getSelectedCoordinate();
+  const context = coordinateSelectionContext(base, state.coordinateSelectionHistory);
+  const slots = coordinateCompanionSlots(main.category).filter(({ selector }) => {
+    if (document.querySelector(selector)?.dataset.manual) return false;
+    if (base.products.some((item) => item.category === "ワンピース" || item.category === "オールインワン")) {
+      return selector !== "#coordTop" && selector !== "#coordBottom";
+    }
+    return true;
+  });
+  const selected = [...base.products];
+  const searchSlots = [];
   for (const slot of slots) {
     const candidate = chooseCoordinateCompanion(fashionProducts, slot, context, selected);
     setCoordinateCompanion(slot, candidate, selected);
+    const recent = context.history[0]?.[slot.selector];
+    if (!preserveManual || !candidate?.image || recent?.key === coordinateProductKey(candidate)) {
+      searchSlots.push(slot);
+    }
   }
 
-  if (slots.length && cloudSync.configured && cloudSync.signedIn) {
+  if (searchSlots.length && cloudSync.configured && cloudSync.signedIn) {
     const controller = new AbortController();
     coordinateSelectionController = controller;
-    await fillCoordinateSlotsFromRakuten(main, slots, context, controller, notify);
+    const fixed = selected.filter((item) => !searchSlots.some((slot) => slot.categories.includes(item.category)));
+    await fillCoordinateSlotsFromRakuten(fixed, searchSlots, context, controller, notify);
     if (controller.signal.aborted) return false;
   }
   const selectedCount = getSelectedCoordinate().products.length;
@@ -8263,10 +8312,12 @@ function setCoordinateCompanion(slot, candidate, selected) {
   if (select.value) selected.push(candidate);
 }
 
-function clearCoordinateCompanionSelects() {
+function clearCoordinateCompanionSelects(preserveManual) {
   ["#coordOnepiece", "#coordTop", "#coordBottom", "#coordBag", "#coordShoes", "#coordAccessory"].forEach((selector) => {
     const select = document.querySelector(selector);
-    if (select) select.value = "";
+    if (!select || (preserveManual && select.dataset.manual)) return;
+    delete select.dataset.manual;
+    select.value = "";
   });
 }
 
@@ -8297,7 +8348,7 @@ function coordinateCompanionSlots(mainCategory) {
   ];
 }
 
-async function fillCoordinateSlotsFromRakuten(main, slots, context, controller, notify) {
+async function fillCoordinateSlotsFromRakuten(fixed, slots, context, controller, notify) {
   const button = document.querySelector("#autoCoordinate");
   const originalLabel = button?.dataset.idleLabel || button?.textContent || "";
   if (button) {
@@ -8307,23 +8358,39 @@ async function fillCoordinateSlotsFromRakuten(main, slots, context, controller, 
   }
   if (notify) showCoordinateImportStatus("主役とシーンに合う商品を楽天市場から探しています...");
   const { signal } = controller;
-  const selected = [main];
+  const selected = [...fixed];
   let added = 0;
+  let unavailable = false;
   try {
     for (const slot of slots) {
       const query = buildCoordinateRakutenQuery(slot, context);
-      const results = await fetchRakutenProductSearch(query, signal);
+      let results;
+      try {
+        results = await fetchRakutenProductSearch(query, signal);
+        if (!signal.aborted && slot.selector === "#coordBottom" && context.miniPreferred
+            && !chooseCoordinateCompanion(results, slot, context, selected) && !document.querySelector(slot.selector)?.value) {
+          results = await fetchRakutenProductSearch("レディース ミニスカート", signal);
+        }
+      } catch (error) {
+        if (signal.aborted || isRakutenQuotaError(error) || isRakutenImportNetworkError(error)) throw error;
+        unavailable = true;
+        continue;
+      }
       if (signal.aborted) return;
-      const candidate = chooseCoordinateCompanion([...state.products, ...results], slot, context, selected);
-      const existing = candidate && state.products.find((product) => coordinateProductKey(product) === coordinateProductKey(candidate));
-      const product = existing || (candidate && addRakutenSearchProductToPipeline(candidate));
+      const pool = [...state.products, ...results].map(coordinateProductForSelection);
+      const candidate = chooseCoordinateCompanion(pool, slot, context, selected);
+      if (!candidate) continue;
+      const existing = state.products.find((item) => coordinateProductKey(item) === coordinateProductKey(candidate));
+      const product = existing || addRakutenSearchProductToPipeline(candidate);
       if (product && !existing) {
         added += 1;
         renderCoordinateOptions();
       }
-      setCoordinateCompanion(slot, product, selected);
+      setCoordinateCompanion(slot, coordinateProductForSelection(product), selected);
     }
-    if (notify) showCoordinateImportStatus(added
+    if (notify) showCoordinateImportStatus(unavailable
+      ? "一部の商品を検索できなかったため、登録済みの候補も使いました。"
+      : added
       ? `楽天市場から相性のよい商品を${added}点追加し、コーデに選びました`
       : "登録済みの商品からシーンに合うコーデを選びました");
   } catch (error) {
@@ -8360,6 +8427,7 @@ function addRakutenSearchProductToPipeline(item) {
     id: createId(),
     name: item.name || "楽天市場の商品",
     url,
+    resolvedUrl: item.resolvedUrl || "",
     image: item.image || "",
     details: { ...(item.details || {}), shopName: item.shopName || item.details?.brand || "" },
     category: item.category || "その他",
@@ -8432,7 +8500,7 @@ function recommendCoordinateSettings(product, sourceText = "") {
       ? "韓国きれいめガーリー"
       : has(/淡色|アイボリー|ベージュ|オフホワイト|くすみ|ミルク|エクリュ/)
         ? "パリっぽ淡色シック"
-        : has(/通勤|オフィス|仕事|ジャケット|上品|きれいめ|パール|ツイード/)
+        : has(/通勤|オフィス|仕事|テーラード|上品|きれいめ|パール|ツイード/)
           ? "上品フェミニン"
           : has(/リゾート|海|サンダル|リネン|かご|旅行|トラベル/)
             ? "リゾートきれいめ"
@@ -8448,7 +8516,7 @@ function recommendCoordinateSettings(product, sourceText = "") {
                       ? "週末カフェ"
                       : "大人ガーリー";
 
-  const occasion = has(/通勤|オフィス|仕事|ジャケット|きちんと|セットアップ/)
+  const occasion = has(/通勤|オフィス|仕事|テーラード|きちんと|セットアップ/)
     ? "きれいめ通勤"
     : has(/雨|撥水|レイン|梅雨|傘/)
       ? "雨の日のおでかけ"
@@ -8555,6 +8623,34 @@ function buildCoordinateMoodSceneGuide(coordinate) {
 ・テーマを盛りすぎず、1枚のブランド広告として自然に見える範囲で表現する`;
 }
 
+function coordinateLookFor(coordinate, season, history) {
+  const main = coordinate.mainProduct;
+  if (!main) return null;
+  const cold = season === "冬" || season === "秋";
+  const looks = [
+    ["台形", "ミニバッグ", cold ? "ロングブーツ" : "メリージェーン"],
+    ["プリーツ", "ショルダーバッグ", "ローファー"],
+    ["フレア", "ハンドバッグ", "バレエシューズ"],
+    [cold ? "ツイード" : "レース", "チェーンバッグ", "パンプス"],
+    ["デニム", "ボストンバッグ", "スニーカー"],
+    ["ラップ", "ハンドバッグ", cold ? "ショートブーツ" : "パンプス"],
+    ["チェック", "サッチェルバッグ", "メリージェーン"],
+    ["ティアード", "リボンバッグ", "バレエシューズ"],
+  ];
+  const text = main.name || "";
+  const start = /ボア|ブルゾン|シャギー|オーバーサイズ|ゆったり|ビッグシルエット/.test(text) ? 0
+    : /ロゴ|ポロ|スウェット|カーディガン/.test(text) ? 1
+      : /リボン|フリル|レース|ボウタイ/.test(text) ? 5
+        : /ジャケット|パール|きれいめ/.test(text) ? 3
+          : /キャミ|Tシャツ|スニーカー|パーカー/i.test(text) ? 4 : 2;
+  const key = coordinateProductKey(main);
+  const same = history.find((row) => row?.mainKey === key && Number.isInteger(row.look));
+  let index = same ? (same.look + 1) % looks.length : start;
+  if (history[0]?.look === index) index = (index + 1) % looks.length;
+  const [skirt, bag, shoes] = looks[index];
+  return { index, skirt, bag, shoes };
+}
+
 function coordinateSelectionContext(coordinate, history) {
   const { occasion, style, priority, concern, colorMood } = coordinate;
   const season = coordinate.season === "今の季節"
@@ -8567,13 +8663,16 @@ function coordinateSelectionContext(coordinate, history) {
   const walking = /旅行|移動|通学|ピクニック/.test(occasion) || /動きやすさ|歩きやすさ/.test(`${priority} ${concern}`);
   const roomy = work || walking || /荷物/.test(concern);
   const casual = walking || /カジュアル|通学|プレッピー/.test(style);
-  const miniPreferred = !work && !rain && !/空港・移動日/.test(occasion);
+  const recent = Array.isArray(history) ? history.slice(0, 16) : [];
+  const look = coordinateLookFor(coordinate, season, recent);
+  const miniPreferred = Boolean(look) || !work;
   return {
-    season, formal, rain, resort, casual, miniPreferred, colorMood,
-    history: Array.isArray(history) ? history.slice(0, 5) : [],
+    season, formal, rain, resort, casual, walking, roomy, miniPreferred, colorMood, look,
+    mainKey: coordinate.mainProduct ? coordinateProductKey(coordinate.mainProduct) : "",
+    history: recent,
     types: {
       "#coordBottom": miniPreferred
-        ? ["ミニスカート", casual ? "デニム" : "テーパードパンツ", "ミディスカート", "ワイドパンツ", "ストレートパンツ"]
+        ? ["ミニスカート"]
         : ["テーパードパンツ", "ミディスカート", "ストレートパンツ", "ワイドパンツ"],
       "#coordBag": resort ? ["かごバッグ", "ショルダーバッグ", "ミニバッグ"]
         : roomy ? ["ショルダーバッグ", "トートバッグ", "リュック", "ハンドバッグ"]
@@ -8588,16 +8687,24 @@ function coordinateSelectionContext(coordinate, history) {
 }
 
 function coordinateProductKey(product) {
-  return normalizeComparableUrl(product.sourceUrl || product.url) || product.id || product.name;
+  const url = product.resolvedUrl || product.sourceUrl || product.url;
+  // アフィリエイトリンクはクエリにリンク先を持つため、同じパスの商品を混同しない。
+  if (/^https?:\/\/(?:hb\.afl|affiliate)\.rakuten\.co\.jp\//i.test(url)) {
+    try {
+      const target = new URL(url).searchParams.get("pc");
+      return target ? normalizeComparableUrl(target) : url;
+    } catch { return url; }
+  }
+  return normalizeComparableUrl(url) || product.id || product.name;
 }
 
 function coordinateCompanionType(product) {
   const name = product.name || "";
   const types = {
-    スカート: [[/ミニ\s*(?:丈|スカート)|ショート丈|膝上|ひざ上|台形ミニ|プリーツミニ/, "ミニスカート"], [/ロング|マキシ/, "ロングスカート"], [/ミディ|ミモレ|膝丈|ひざ丈/, "ミディスカート"]],
+    スカート: [[/ミニ\s*(?:丈|スカ|(?:プリーツ|フレア|台形|デニム|チェック|ツイード|ティアード|ラップ|Aライン)\s*スカート)|スカート\s*ミニ(?!マ)|ショート丈|膝上|ひざ上|台形ミニ|プリーツミニ/, "ミニスカート"], [/ロング|マキシ/, "ロングスカート"], [/ミディ|ミモレ|膝丈|ひざ丈/, "ミディスカート"]],
     パンツ: [[/テーパード/, "テーパードパンツ"], [/ワイド|ガウチョ/, "ワイドパンツ"], [/ストレート|スラックス|タック/, "ストレートパンツ"]],
-    バッグ: [[/かご|カゴ|バスケット/, "かごバッグ"], [/リュック|バックパック/, "リュック"], [/トート/, "トートバッグ"], [/チェーン/, "チェーンバッグ"], [/ミニ|ポシェット|クラッチ/, "ミニバッグ"], [/ショルダー|斜め掛け|斜めがけ/, "ショルダーバッグ"], [/ハンド|ボストン/, "ハンドバッグ"]],
-    シューズ: [[/レイン|防水|撥水/, "レインシューズ"], [/スニーカー/, "スニーカー"], [/メリージェーン/, "メリージェーン"], [/バレエ/, "バレエシューズ"], [/ローファー/, "ローファー"], [/サンダル|ミュール/, "サンダル"], [/ブーツ/, "ショートブーツ"], [/パンプス/, "パンプス"]],
+    バッグ: [[/かご|カゴ|バスケット/, "かごバッグ"], [/リュック|バックパック/, "リュック"], [/トート/, "トートバッグ"], [/チェーン/, "チェーンバッグ"], [/サッチェル/, "サッチェルバッグ"], [/ボストン/, "ボストンバッグ"], [/リボン/, "リボンバッグ"], [/ミニ|ポシェット|クラッチ/, "ミニバッグ"], [/ショルダー|斜め掛け|斜めがけ/, "ショルダーバッグ"], [/ハンド/, "ハンドバッグ"]],
+    シューズ: [[/レイン|防水|撥水/, "レインシューズ"], [/スニーカー/, "スニーカー"], [/メリージェーン/, "メリージェーン"], [/バレエ/, "バレエシューズ"], [/ローファー/, "ローファー"], [/サンダル|ミュール/, "サンダル"], [/ロングブーツ|ニーハイ/, "ロングブーツ"], [/ブーツ/, "ショートブーツ"], [/パンプス/, "パンプス"]],
   };
   return types[product.category]?.find(([pattern]) => pattern.test(name))?.[1] || product.category;
 }
@@ -8606,7 +8713,20 @@ function coordinateRecentUse(history, selector, field, value) {
   return history.reduce((total, row, index) => total + (row?.[selector]?.[field] === value ? (index === 0 ? 3 : 1) : 0), 0);
 }
 
+function coordinateLookKeyword(selector, context) {
+  const { look, rain, resort, walking, formal, roomy } = context;
+  if (!look) return "";
+  if (selector === "#coordBottom") return look.skirt;
+  if (selector === "#coordBag" && !roomy && !resort) return look.bag;
+  if (selector === "#coordShoes" && !rain && !resort && !walking && !formal) return look.shoes;
+  return "";
+}
+
 function buildCoordinateRakutenQuery(slot, context) {
+  const keyword = coordinateLookKeyword(slot.selector, context);
+  if (keyword) return slot.selector === "#coordBottom"
+    ? "レディース ミニスカート " + keyword
+    : "レディース " + keyword;
   const types = context.types[slot.selector] || [];
   const type = [...types].sort((a, b) => {
     const priority = (value) => (value === "ミニスカート" ? 4 : 0)
@@ -8632,6 +8752,9 @@ function coordinateItemColor(product) {
 
 function chooseCoordinateCompanion(products, slot, context, selected) {
   const types = context.types[slot.selector] || [];
+  const keyword = coordinateLookKeyword(slot.selector, context);
+  const lastForMain = context.history.find((row) => context.mainKey && row?.mainKey === context.mainKey);
+  const focus = ["#coordBottom", "#coordBag", "#coordShoes"].includes(slot.selector);
   const selectedKeys = new Set(selected.map(coordinateProductKey));
   const selectedColors = new Set(selected.map(coordinateItemColor).filter(Boolean));
   const roomyTop = selected.some((product) => ["トップス", "ニット", "アウター", "カーディガン"].includes(product.category)
@@ -8649,14 +8772,25 @@ function chooseCoordinateCompanion(products, slot, context, selected) {
     const text = `${product.name || ""} ${product.details?.material || ""}`;
     const color = coordinateItemColor(product);
     const mini = type === "ミニスカート";
+    if (slot.selector === "#coordBottom" && context.miniPreferred && !mini) continue;
+    if (/汚れ有|汚れあり|訳あり品|B品|キッズ専用|子供用|ドール用|ペット用/.test(text)) continue;
+    if (slot.selector === "#coordBag" && /バッグ用|付け?替え|ストラップ単品|ショルダー(?:紐|ベルト)単品|バッグインバッグ/.test(text)) continue;
+    if (slot.selector === "#coordShoes" && /靴下|インソール単品|シューズケース|靴ひも|靴紐/.test(text)) continue;
+    if (context.season === "夏" && /裏起毛|ボア|防寒|ブーツ|コーデュロイ/.test(text) && type !== "レインシューズ") continue;
+    if (context.season === "冬" && /サンダル|接触冷感|かごバッグ|ノースリーブ/.test(text)) continue;
+    if (context.rain && (type === "サンダル" || /スエード|かご/.test(text))) continue;
     let fit = typeRank < 0 ? 0 : Math.max(2, 6 - typeRank);
-    if (mini) fit += context.miniPreferred ? 6 : -10;
+    if (keyword && (type === keyword || text.includes(keyword))) fit += 9;
+    if (mini && !context.miniPreferred) fit -= 10;
+    if (mini && roomyTop && /台形|タイト|ラップ/.test(text)) fit += 2;
+    if (slot.selector === "#coordTop" && selected[0]?.category === "アウター") {
+      if (/オーバーサイズ|ビッグシルエット|厚手|ボリューム袖/.test(text)) fit -= 5;
+      if (/リブ|薄手|ハイネック|フィット/.test(text)) fit += 3;
+    }
     if (roomyTop && type === "テーパードパンツ") fit += 2;
     if (roomyTop && type === "ワイドパンツ") fit -= 2;
     if (context.formal && (type === "スニーカー" || product.category === "デニム")) fit -= 7;
-    if (context.rain && (type === "サンダル" || /スエード|かご/.test(text))) fit -= 9;
-    if (context.season === "夏" && /裏起毛|ボア|防寒|ブーツ/.test(text) && type !== "レインシューズ") fit -= 11;
-    if (context.season === "冬" && /サンダル|接触冷感|かごバッグ/.test(text)) fit -= 11;
+    if (type === "レインシューズ" && context.rain) fit += 10;
     if (fit <= -7) continue;
     if (color && selectedColors.has(color)) fit += 3;
     else if (neutralColors.includes(color)) fit += 2;
@@ -8664,9 +8798,20 @@ function chooseCoordinateCompanion(products, slot, context, selected) {
     if (context.colorMood === "淡色ワントーン" && color) fit += ["白", "茶", "灰"].includes(color) ? 3 : -2;
     if (context.colorMood === "白ベースで明るく" && color === "白") fit += 3;
     if (context.colorMood === "黒・濃色で引き締め" && ["黒", "紺"].includes(color)) fit += 3;
-    const repeat = coordinateRecentUse(context.history, slot.selector, "key", key);
-    const repeatType = coordinateRecentUse(context.history, slot.selector, "type", type);
-    const score = fit + (product.image ? 1 : 0) - Math.min(6, repeat) - Math.min(mini ? 1 : 4, repeatType);
+    // 直前の同じ品は代替がある限り避ける。形違い・同じ主役で未使用の品も優先。
+    const previous = context.history[0]?.[slot.selector];
+    const imageKey = product.image && normalizeComparableUrl(product.image);
+    const reused = (entry) => entry && (entry.key === key || (product.id && entry.id === product.id)
+      || (imageKey && entry.image === imageKey));
+    const repeat = context.history.slice(0, 8).reduce((cost, row, index) => {
+      const entry = row?.[slot.selector];
+      if (!reused(entry)) return cost;
+      const paired = focus && ["#coordBottom", "#coordBag"].some((other) => selectedKeys.has(row[other]?.key));
+      return cost + (8 - index) + (paired ? 5 : 0);
+    }, 0);
+    const sameShape = !mini && focus && previous?.type === type;
+    const score = fit - (product.image ? 0 : 150) - (reused(previous) ? 100 : 0)
+      - (reused(lastForMain?.[slot.selector]) ? 30 : 0) - repeat - (sameShape ? 5 : 0);
     if (score > bestScore) {
       best = product;
       bestScore = score;
@@ -8676,14 +8821,19 @@ function chooseCoordinateCompanion(products, slot, context, selected) {
 }
 
 function rememberCoordinateSelection(coordinate) {
+  const history = Array.isArray(state.coordinateSelectionHistory) ? state.coordinateSelectionHistory : [];
+  const context = coordinateSelectionContext(coordinate, history);
   const row = {};
   for (const slot of coordinateCompanionSlots(coordinate.mainProduct?.category)) {
     const product = coordinate.products.find((item) => item.id !== coordinate.mainProduct?.id && slot.categories.includes(item.category));
-    if (product) row[slot.selector] = { key: coordinateProductKey(product), type: coordinateCompanionType(product) };
+    if (!product) continue;
+    const image = /^https?:\/\/[^/]*r10s\.jp\//i.test(product.image || "") ? normalizeComparableUrl(product.image) : "";
+    row[slot.selector] = { id: product.id, key: coordinateProductKey(product), type: coordinateCompanionType(product), image };
   }
-  const history = Array.isArray(state.coordinateSelectionHistory) ? state.coordinateSelectionHistory : [];
-  if (!Object.keys(row).length || JSON.stringify(row) === JSON.stringify(history[0])) return;
-  state.coordinateSelectionHistory = [row, ...history.slice(0, 4)];
+  if (!Object.keys(row).length) return;
+  row.mainKey = context.mainKey;
+  row.look = context.look?.index;
+  state.coordinateSelectionHistory = [row, ...history.slice(0, 15)];
   saveState();
 }
 
@@ -8697,7 +8847,6 @@ async function generateCoordinate() {
   }
   let coordinate = getSelectedCoordinate();
   if (!coordinate.products.length) return showToast("コーデに使う商品を選んでください");
-  rememberCoordinateSelection(coordinate);
   if (coordinate.location === "overseas") rememberUsedOverseasCity("coordinate", coordinate.city);
   if (isHanakoTeacherPattern(coordinate.imagePattern)) {
     applySelectedHanakoTeacher();
@@ -8713,6 +8862,9 @@ async function generateCoordinate() {
     ? "作成済み：本人写真を再確認"
     : analysis.roomReady ? "投稿条件を確認済み" : "要確認：商品を追加";
   await drawCoordinateBoard(coordinate, text);
+  rememberCoordinateSelection(coordinate);
+  const mainSelect = document.querySelector("#coordMainProduct");
+  if (mainSelect && mainSelect.value === coordinate.mainProduct?.id) mainSelect.dataset.generatedFor = mainSelect.value;
   if (getSelectedCoordinatePhoto() && !coordinateBoardHasPerson) {
     document.querySelector("#coordStatus").textContent = "要確認：本人写真を選び直してください";
     return showToast("本人写真を画像ボードへ入れられませんでした。ホームで写真を選び直してください");
@@ -8844,7 +8996,14 @@ function buildCoordinateAnalysis(coordinate) {
     秋: "軽い重ね着と深みのある小物で、季節感をひとつ足す",
     冬: "防寒を保ちながら、上半身へ厚みを集めすぎない",
   };
-  const silhouette = main?.category === "ワンピース"
+  const mini = bottom && coordinateCompanionType(bottom) === "ミニスカート";
+  const silhouette = mini
+    ? /プリーツ/.test(bottom.name) ? "プリーツミニの縦ラインを見せて、軽やかに脚長バランス"
+      : /ツイード|チェック/.test(bottom.name) ? "柄や織りが映えるミニ丈に、主役の色をひとつ拾って統一感を"
+        : /フレア|ティアード|フリル/.test(bottom.name) ? "ミニスカートの揺れる裾を見せて、腰まわりはすっきり"
+          : /デニム/.test(bottom.name) ? "デニムミニで甘さを引き算。足もとまで軽やかに"
+            : "主役のシルエットを生かして、ミニ丈ですっきりコンパクトに"
+    : main?.category === "ワンピース"
     ? "ワンピースの縦ラインを主役に、小物を小さくまとめる"
     : bottom?.category === "スカート"
       ? "トップスをコンパクトに見せ、スカートの揺れを主役にする"
@@ -8871,6 +9030,9 @@ function buildCoordinateAnalysis(coordinate) {
   if (!categories.has("アクセサリー")) missing.push("華奢なアクセサリー");
   const total = coordinate.products.reduce((sum, product) => sum + (productPriceNumber(product.price) || 0), 0);
   const apparelCategories = new Set(["ワンピース", "トップス", "ニット", "カーディガン", "アウター", "スカート", "パンツ", "デニム", "セットアップ", "オールインワン", "スーツ・フォーマル", "ブライダル", "ルームウェア", "水着・水際", "浴衣", "マタニティ", "スポーツウェア", "レインウェア"]);
+  const needsMini = !bottom && !categories.has("デニム") && !categories.has("ワンピース")
+    && !categories.has("オールインワン") && coordinateCompanionSlots(main?.category).some(slot => slot.selector === "#coordBottom");
+  if (needsMini) missing.unshift("主役に合うミニスカート");
   const roomReady = coordinate.products.length >= 2 && coordinate.products.some((product) => apparelCategories.has(product.category));
   return {
     headline: `${coordinate.style}｜${coordinate.occasion}の解決コーデ`,
@@ -9227,7 +9389,7 @@ async function drawCoordinateBoard(coordinate, text) {
   drawCoordinateStyleKitReference(ctx, coordinate, analysis);
 
   const teacherPattern = isHanakoTeacherPattern(coordinate.imagePattern);
-  const products = coordinate.products.slice(0, 6);
+  const products = coordinate.products.slice(0, COORDINATE_BOARD_LIMIT);
   const compactProductLayout = teacherPattern && products.length > 4;
   for (let index = 0; index < products.length; index += 1) {
     const product = products[index];
@@ -9905,7 +10067,7 @@ function drawTeacherHandwrittenPoint(ctx, product, index, x, y, coordinate, comp
 }
 
 function teacherPointLabel(product, coordinate) {
-  return getCoordinateHandwrittenPoint(product, coordinate).copy;
+  return getCoordinateHandwrittenPoint(product, coordinate)?.copy || product.category || "";
 }
 
 async function drawProductCard(ctx, product, x, y, compact = false) {
@@ -10685,7 +10847,7 @@ function buildShortCoordinateSolutionLine(coordinate, analysis) {
 
 function buildHandwrittenProductPoints(coordinate) {
   return coordinate.products
-    .slice(0, 5)
+    .slice(0, COORDINATE_BOARD_LIMIT)
     .map((product, index) => {
       const point = getCoordinateHandwrittenPoint(product, coordinate);
       if (!point) return `対象${index + 1}｜商品名: ${product.name}｜カテゴリ: ${product.category}｜注釈なし（対象を判別できる場合も文字を追加しない）`;
@@ -10696,14 +10858,14 @@ function buildHandwrittenProductPoints(coordinate) {
 function refreshCoordinateHandwrittenPoints(coordinate) {
   const previous = currentCoordinateHandwrittenPoints;
   const next = new Map();
-  coordinate.products.slice(0, 5).forEach((product) => {
+  coordinate.products.slice(0, COORDINATE_BOARD_LIMIT).forEach((product) => {
     next.set(product.id, chooseCoordinateHandwrittenPoint(product, coordinate, previous.get(product.id)?.copy));
   });
   currentCoordinateHandwrittenPoints = next;
 }
 
 function ensureCoordinateHandwrittenPoints(coordinate) {
-  coordinate.products.slice(0, 5).forEach((product) => {
+  coordinate.products.slice(0, COORDINATE_BOARD_LIMIT).forEach((product) => {
     if (!currentCoordinateHandwrittenPoints.has(product.id)) {
       currentCoordinateHandwrittenPoints.set(product.id, chooseCoordinateHandwrittenPoint(product, coordinate));
     }
@@ -11282,7 +11444,7 @@ function normalizeSocialImportedProduct(imported, originalUrl) {
 
 function isRakutenQuotaError(error) {
   const message = String(error?.message || error || "").toLowerCase();
-  return /quota|exceeded|too many|rate.?limit|上限|制限/.test(message);
+  return error?.syncCode === "SYNC_HTTP_429" || /quota|exceeded|too many|rate.?limit|上限|制限|\b429\b/.test(message);
 }
 
 function isRakutenImportNetworkError(error) {

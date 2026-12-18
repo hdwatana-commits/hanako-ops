@@ -4,6 +4,18 @@ const corsHeaders = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
+class RakutenImportError extends Error {
+  status: number;
+  code: string;
+  upstreamStatus?: number;
+  constructor(message: string, status: number, code: string, upstreamStatus?: number) {
+    super(message);
+    this.status = status;
+    this.code = code;
+    this.upstreamStatus = upstreamStatus;
+  }
+}
+
 Deno.serve(async (request) => {
   if (request.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
@@ -16,37 +28,51 @@ Deno.serve(async (request) => {
     const originalUrl = String(body?.url || "").trim();
     const query = String(body?.query || "").trim();
     const imageUrl = String(body?.imageUrl || "").trim();
-    if (imageUrl) return proxyRakutenImage(imageUrl);
+    if (imageUrl) return await proxyRakutenImage(imageUrl);
     if (query) return json({ results: await searchRakutenProducts(query) });
     if (!originalUrl) return json({ error: "URLまたは検索キーワードを入力してください" }, 400);
 
     let { html, finalUrl } = await fetchRakutenPage(originalUrl);
     const initialFinalUrl = finalUrl;
     const initialProduct = extractProduct(html);
-    const roomEmbeddedProduct = isRakutenRoomUrl(originalUrl) || isRakutenRoomUrl(finalUrl)
-      ? extractRoomEmbeddedProduct(html)
+    const roomUrl = isRakutenRoomUrl(originalUrl) ? originalUrl : isRakutenRoomUrl(finalUrl) ? finalUrl : "";
+    const roomEmbeddedProduct = roomUrl
+      ? extractRoomEmbeddedProduct(html, roomUrl)
       : null;
+    if (roomUrl && !roomEmbeddedProduct) {
+      throw new RakutenImportError("指定したROOM投稿の商品情報を確認できませんでした。楽天市場の商品URLでもう一度お試しください", 422, "ROOM_ITEM_UNVERIFIED");
+    }
     const embeddedProductUrl = roomEmbeddedProduct?.sourceUrl || findEmbeddedRakutenProductUrl(html);
-    if (embeddedProductUrl && (isRakutenRoomUrl(originalUrl) || isRakutenRoomUrl(finalUrl) || !hasUsableProductName(initialProduct.name))) {
+    const roomItemComplete = Boolean(roomEmbeddedProduct && hasUsableProductName(roomEmbeddedProduct.name) && roomEmbeddedProduct.image && formatPrice(roomEmbeddedProduct.price));
+    let embeddedPageLoaded = false;
+    let embeddedPageError: unknown;
+    if (embeddedProductUrl && !roomItemComplete && (roomUrl || !hasUsableProductName(initialProduct.name))) {
       try {
         const resolved = await fetchRakutenPage(embeddedProductUrl);
         html = resolved.html;
         finalUrl = resolved.finalUrl;
-      } catch {
+        embeddedPageLoaded = true;
+      } catch (error) {
+        embeddedPageError = error;
         // ROOM側のメタ情報で取得できる場合があるため、元ページの解析を続ける。
       }
     }
     const productSchema = findJsonLdProduct(html);
     const travelSchema = findJsonLdTravel(html);
     const pageUrl = getMeta(html, "og:url");
-    const isTravel = isRakutenTravelUrl(finalUrl)
+    const isTravel = !roomEmbeddedProduct && (isRakutenTravelUrl(finalUrl)
       || isRakutenTravelUrl(originalUrl)
       || isRakutenTravelUrl(pageUrl)
-      || (!productSchema && Boolean(travelSchema));
-    let product = extractProduct(html, isTravel);
-    if (!isTravel && roomEmbeddedProduct) product = mergeProductData(product, roomEmbeddedProduct);
+      || (!productSchema && Boolean(travelSchema)));
+    let product = roomEmbeddedProduct
+      ? mergeProductData(roomEmbeddedProduct, embeddedPageLoaded ? extractProduct(html) : {})
+      : extractProduct(html, isTravel);
+    if (roomEmbeddedProduct) product.image = normalizeRakutenImage(product.image);
     if (!isTravel && !hasUsableProductName(product.name) && embeddedProductUrl) {
-      const apiProduct = await fetchRakutenItemByUrl(embeddedProductUrl).catch(() => null);
+      const apiProduct = await fetchRakutenItemByUrl(embeddedProductUrl).catch((error) => {
+        if (error instanceof RakutenImportError && error.status === 429) throw error;
+        return null;
+      });
       if (apiProduct) {
         return json({
           ...apiProduct,
@@ -56,12 +82,13 @@ Deno.serve(async (request) => {
       }
     }
     if (!hasUsableProductName(product.name)) {
+      if (embeddedPageError instanceof RakutenImportError && embeddedPageError.status === 429) throw embeddedPageError;
       return json({ error: isTravel
         ? "宿泊施設情報を読み取れませんでした。楽天トラベルの施設ページURLでもう一度お試しください"
         : "商品情報を読み取れませんでした。楽天の商品ページURLでもう一度お試しください" }, 422);
     }
 
-    const category = isTravel ? "ホテル・旅行" : classifyCategory([product.name, product.category, product.description].filter(Boolean).join(" "));
+    const category = isTravel ? "ホテル・旅行" : classifyCategory(product.name, product.category);
     return json({
       name: cleanTitle(product.name),
       price: formatPrice(product.price) || (isTravel ? "料金は日程で変動" : ""),
@@ -85,9 +112,10 @@ Deno.serve(async (request) => {
         reviewCount: product.reviewCount || "",
       },
       sourceUrl: originalUrl,
-      resolvedUrl: finalUrl || initialFinalUrl,
+      resolvedUrl: roomEmbeddedProduct?.sourceUrl || finalUrl || initialFinalUrl,
     });
   } catch (error) {
+    if (error instanceof RakutenImportError) return json({ error: error.message, code: error.code, ...(error.upstreamStatus ? { upstreamStatus: error.upstreamStatus } : {}) }, error.status);
     return json({ error: error instanceof Error ? error.message : "商品情報を取得できませんでした" }, 400);
   }
 });
@@ -160,7 +188,7 @@ async function fetchRakutenPage(input: string) {
       continue;
     }
 
-    if (!response.ok) throw new Error(`楽天ページを開けませんでした (${response.status})`);
+    if (!response.ok) throwRakutenPageError(response.status);
     return { html: await response.text(), finalUrl: current.toString() };
   }
 
@@ -169,6 +197,7 @@ async function fetchRakutenPage(input: string) {
 
 function assertAllowedUrl(url: URL) {
   if (!["https:", "http:"].includes(url.protocol)) throw new Error("httpまたはhttpsのURLを入力してください");
+  if (url.username || url.password || (url.port && !["80", "443"].includes(url.port))) throw new Error("認証情報や特殊なポートを含むURLは利用できません");
   const host = url.hostname.toLowerCase();
   const allowed = host === "rakuten.co.jp" || host.endsWith(".rakuten.co.jp") || host === "r10.to" || host.endsWith(".r10.to");
   if (!allowed) throw new Error("楽天ROOM、楽天市場、楽天トラベル、楽天アフィリエイトのURLだけ利用できます");
@@ -176,9 +205,15 @@ function assertAllowedUrl(url: URL) {
 
 function assertAllowedImageUrl(url: URL) {
   if (url.protocol !== "https:") throw new Error("httpsの商品画像だけ利用できます");
+  if (url.username || url.password || url.port) throw new Error("認証情報や特殊なポートを含む画像URLは利用できません");
   const host = url.hostname.toLowerCase();
   const allowed = ["rakuten.co.jp", "r10s.jp", "rakuten.ne.jp"].some((domain) => host === domain || host.endsWith(`.${domain}`));
   if (!allowed) throw new Error("楽天の商品画像だけ利用できます");
+}
+
+function throwRakutenPageError(status: number): never {
+  if (status === 429) throw new RakutenImportError("楽天の取得上限に達しました。時間をおいて再度お試しください (429)", 429, "RAKUTEN_RATE_LIMIT", status);
+  throw new RakutenImportError(`楽天ページを開けませんでした (${status})`, 400, "RAKUTEN_PAGE_ERROR", status);
 }
 
 function isRakutenRoomUrl(value: string) {
@@ -193,7 +228,7 @@ function isRakutenRoomUrl(value: string) {
 function findEmbeddedRakutenProductUrl(html: string) {
   const expanded = expandEmbeddedUrlText(html);
   const patterns = [
-    /https?:\/\/(?:item|books|product)\.rakuten\.co\.jp\/[^\s"'<>\\]+/gi,
+    /https?:\/\/(?:item|books|product|brandavenue)\.rakuten\.co\.jp\/[^\s"'<>\\]+/gi,
     /https?:\/\/hb\.afl\.rakuten\.co\.jp\/[^\s"'<>\\]+/gi,
     /https?:\/\/(?:a\.)?r10\.to\/[^\s"'<>\\]+/gi,
   ];
@@ -236,52 +271,84 @@ function cleanEmbeddedUrl(value: string) {
     .replace(/&amp;/g, "&");
 }
 
-function extractRoomEmbeddedProduct(html: string) {
-  const expanded = expandEmbeddedUrlText(html);
-  const read = (keys: string[]) => {
-    for (const key of keys) {
-      const pattern = new RegExp(`["']${key}["']\\s*:\\s*["']((?:\\\\.|[^"'])*)["']`, "i");
-      const value = pattern.exec(expanded)?.[1];
-      if (value) return decodeEmbeddedJsonValue(value);
-    }
-    return "";
-  };
-  const sourceUrl = findEmbeddedRakutenProductUrl(expanded);
-  const name = cleanTitle(read(["itemName", "productName", "itemTitle"]));
-  const image = read(["mediumImageUrl", "imageUrl", "itemImageUrl", "productImageUrl"]);
-  const price = read(["itemPrice", "price"]);
-  const description = read(["itemCaption", "caption", "description"]);
-  const brand = read(["shopName", "brandName"]);
-  const category = read(["genreName", "categoryName"]);
-  if (!name && !sourceUrl && !image) return null;
-  return { name, image, price, description, brand, category, sourceUrl };
-}
-
-function decodeEmbeddedJsonValue(value: string) {
-  const decoded = decodeHtml(String(value || ""))
-    .replace(/\\u([0-9a-f]{4})/gi, (_, code) => String.fromCodePoint(parseInt(code, 16)))
-    .replace(/\\\//g, "/")
-    .replace(/\\n|\\r|\\t/g, " ")
-    .replace(/\\"/g, '"')
-    .replace(/\\\\/g, "\\")
-    .trim();
-  if (/%[0-9a-f]{2}/i.test(decoded)) {
-    try {
-      return decodeURIComponent(decoded);
-    } catch {
-      return decoded;
+function readRoomPageState(html: string): Record<string, any> | null {
+  for (const script of html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script\s*>/gi)) {
+    const assignment = script[1].match(/\bwindow\.__INITIAL_STATE__\s*=\s*/);
+    if (!assignment) continue;
+    const source = script[1].slice(assignment.index! + assignment[0].length).trimStart();
+    if (source[0] !== "{") continue;
+    let depth = 0, quoted = false, escaped = false;
+    for (let index = 0; index < source.length; index += 1) {
+      const char = source[index];
+      if (quoted) {
+        if (escaped) escaped = false;
+        else if (char === "\\") escaped = true;
+        else if (char === '"') quoted = false;
+      } else if (char === '"') quoted = true;
+      else if (char === "{") depth += 1;
+      else if (char === "}" && --depth === 0) {
+        try { return JSON.parse(source.slice(0, index + 1)); } catch { break; }
+      }
     }
   }
-  return decoded;
+  return null;
+}
+
+function roomPostId(value: string) {
+  try {
+    const url = new URL(value);
+    if (!isRakutenRoomUrl(value)) return "";
+    const id = url.pathname.split("/").filter(Boolean).at(-1) || "";
+    return /^\d{12,20}$/.test(id) ? id : "";
+  } catch { return ""; }
+}
+
+function normalizeMarketProductUrl(value: unknown) {
+  try {
+    const url = new URL(String(value || ""));
+    assertAllowedUrl(url);
+    if (url.port || !["item.rakuten.co.jp", "brandavenue.rakuten.co.jp", "books.rakuten.co.jp", "product.rakuten.co.jp"].includes(url.hostname.toLowerCase()) || url.pathname.split("/").filter(Boolean).length < 2) return "";
+    url.protocol = "https:";
+    url.hash = "";
+    return url.toString();
+  } catch { return ""; }
+}
+
+function normalizeRakutenImage(value: unknown) {
+  try {
+    const url = new URL(normalizeImage(value));
+    assertAllowedImageUrl(url);
+    return url.toString();
+  } catch { return ""; }
+}
+
+function extractRoomEmbeddedProduct(html: string, roomUrl: string) {
+  const id = roomPostId(roomUrl);
+  const collect = readRoomPageState(html)?.collectData;
+  if (!id || !collect || String(collect.id) !== id || !collect.item || typeof collect.item !== "object" || Array.isArray(collect.item)) return null;
+  const item = collect.item;
+  const sourceUrl = normalizeMarketProductUrl(item.url || item.itemUrl);
+  if (!sourceUrl) throw new RakutenImportError("指定したROOM投稿の楽天商品URLを確認できませんでした", 422, "ROOM_ITEM_URL_INVALID");
+  const read = (...values: unknown[]) => values.find((value) => typeof value === "string" && value.trim()) as string || "";
+  return {
+    name: cleanTitle(read(item.name, item.itemName, item.productName, item.itemTitle)),
+    sourceUrl,
+    image: normalizeRakutenImage(item.picture?.url || item.mediumImageUrl || item.imageUrl || item.itemImageUrl || item.productImageUrl || item.image),
+    price: item.price ?? item.itemPrice ?? "",
+    description: read(item.content, item.itemCaption, item.caption, item.description),
+    brand: read(item.brand?.name, item.brandName, item.shop?.name, item.shopName),
+    category: read(item.genreName, item.categoryName, item.category),
+    color: normalizeScalar(item.color),
+    material: normalizeScalar(item.material),
+    rating: normalizeScalar(item.review_average ?? item.reviewAverage),
+    reviewCount: normalizeScalar(item.review_count ?? item.reviewCount),
+  };
 }
 
 function mergeProductData(primary: Record<string, any>, fallback: Record<string, any>) {
   const merged = { ...primary };
   for (const key of ["name", "description", "category", "image", "price", "brand", "color", "material"]) {
     if (!merged[key] && fallback[key]) merged[key] = fallback[key];
-  }
-  if (fallback.name && (!hasUsableProductName(primary.name) || /(?:楽天)?ROOM/i.test(String(primary.name || "")))) {
-    merged.name = fallback.name;
   }
   return merged;
 }
@@ -308,7 +375,7 @@ async function searchRakutenProducts(query: string) {
       Accept: "text/html,application/xhtml+xml",
     },
   });
-  if (!response.ok) throw new Error(`楽天検索を開けませんでした (${response.status})`);
+  if (!response.ok) throwRakutenPageError(response.status);
   const html = await response.text();
   return extractSearchResults(html, keyword);
 }
@@ -344,6 +411,7 @@ async function fetchRakutenItemByUrl(value: string) {
   apiUrl.searchParams.set("hits", "1");
   apiUrl.searchParams.set("imageFlag", "1");
   const response = await fetch(apiUrl);
+  if (response.status === 429) throwRakutenPageError(response.status);
   if (!response.ok) return null;
   const body = await response.json().catch(() => ({}));
   const item = body?.Items?.[0]?.Item || body?.Items?.[0];
@@ -357,7 +425,7 @@ function normalizeSearchItem(item: Record<string, any>) {
   const image = Array.isArray(item?.mediumImageUrls)
     ? String(item.mediumImageUrls[0]?.imageUrl || "").replace("?_ex=128x128", "")
     : normalizeImage(item?.image);
-  const category = classifyCategory([name, item?.genreName, item?.caption].filter(Boolean).join(" "));
+  const category = classifyCategory(name, String(item?.genreName || ""));
   const price = formatPrice(item?.itemPrice || item?.price);
   return {
     name,
@@ -374,6 +442,7 @@ function normalizeSearchItem(item: Record<string, any>) {
       reviewCount: String(item?.reviewCount || ""),
     },
     sourceUrl,
+    resolvedUrl: String(item?.itemUrl || item?.url || sourceUrl),
   };
 }
 
@@ -587,15 +656,35 @@ function normalizeImage(image: unknown): string {
   return "";
 }
 
-function classifyCategory(text: string) {
-  if (/コート|ジャケット|ブルゾン|カーディガン|ボレロ|アウター|パーカー/.test(text)) return "アウター";
-  if (/ワンピ|ドレス/.test(text)) return "ワンピース";
-  if (/スカート/.test(text)) return "スカート";
-  if (/パンツ|ズボン|デニム|ジーンズ|スラックス|キュロット/.test(text)) return "パンツ";
-  if (/バッグ|鞄|トート|ショルダー|リュック/.test(text)) return "バッグ";
-  if (/パンプス|サンダル|スニーカー|ブーツ|シューズ|靴/.test(text)) return "シューズ";
-  if (/ピアス|イヤリング|ネックレス|リング|アクセサリ|ブレスレット/.test(text)) return "アクセサリー";
-  return "トップス";
+function classifyCategory(title: string, category = "") {
+  const classify = (value: string) => {
+    // Styling words must not become product nouns (off-shoulder is not a bag,
+    // shirring is not a ring). Attached shorts do not change a skirt's type.
+    const text = String(value || "").normalize("NFKC").replace(/(?:オフ|ドロップ|ワン|オープン|カットアウト)\s*ショルダー|シャーリング|レイヤリング/gu, " ");
+    if (/スカート/.test(text) && /インナーパンツ|パンツ(?:付|つき)|スカパン/.test(text)) return "スカート";
+    if (/パンプス|サンダル|スニーカー|ブーツ|シューズ|ローファー/.test(text) && !/靴下|ソックス/.test(text)) return "シューズ";
+    if (/スーツ|フォーマル|礼服|喪服/.test(text) && !/バッグ|鞄|ワンピ|ドレス|スカート/.test(text)) return "スーツ・フォーマル";
+    const rules: [string, RegExp][] = [
+      ["マタニティ", /マタニティ|授乳服/], ["ランジェリー", /ブラジャー|ショーツ|ランジェリー|補正下着|ナイトブラ/],
+      ["水着・水際", /水着|ラッシュガード|ビキニ|スイムウェア/], ["ルームウェア", /ルームウェア|パジャマ|部屋着/],
+      ["浴衣", /浴衣|ゆかた|甚平/], ["レインウェア", /レインコート|レインウェア|雨具/],
+      ["スポーツウェア", /スポーツウェア|ヨガウェア|トレーニングウェア/], ["ブライダル", /ブライダル|ウェディング|花嫁/],
+      ["セットアップ", /セットアップ/],
+      ["オールインワン", /オールインワン|サロペット|ジャンプスーツ/], ["ワンピース", /ワンピ|ドレス|チュニック|ジャンパースカート/],
+      ["カーディガン", /カーディガン|ボレロ/], ["アウター", /コート|ジャケット|ブルゾン|アウター|パーカー/],
+      ["スカート", /スカート|スカパン/], ["デニム", /デニム|ジーンズ|ジーパン/], ["パンツ", /パンツ|ズボン|スラックス|キュロット/],
+      ["バッグ", /バッグ|鞄|トート|ショルダーバッグ|リュック|ポーチ/], ["シューズ", /靴(?!下)/],
+      ["財布", /財布|ウォレット|カードケース/], ["帽子", /帽子|キャップ|ハット|ベレー/], ["ヘアアクセサリー", /ヘアクリップ|バレッタ|シュシュ|カチューシャ|ヘアアクセ/],
+      ["腕時計", /腕時計|ウォッチ/], ["ストール・マフラー", /ストール|マフラー|スカーフ/], ["ベルト", /ベルト/],
+      ["サングラス", /サングラス|眼鏡|メガネ/], ["レッグウェア", /タイツ|靴下|ソックス|レギンス/], ["傘", /傘|日傘/],
+      ["アクセサリー", /ピアス|イヤリング|ネックレス|指輪|リング|アクセサリ|ブレスレット|バングル/],
+      ["ニット", /ニット|セーター/], ["インナー", /インナー|ペチコート|肌着/], ["トップス", /ブラウス|シャツ|カットソー|Tシャツ|トップス|ベスト|キャミソール/],
+    ];
+    return rules.find(([, pattern]) => pattern.test(text))?.[0] || "";
+  };
+  // Descriptions often advertise other garments. Only use the declared category
+  // if the actual item title contains no clothing noun.
+  return classify(title) || classify(category) || "トップス";
 }
 
 function createHook(category: string, name: string) {
@@ -609,7 +698,8 @@ function createHook(category: string, name: string) {
     シューズ: "足元から甘めきれいめに整えやすそう",
     アクセサリー: "さりげなく華やかさを足せて、毎日のコーデに使いやすそう",
   };
-  return `${hooks[category] || hooks["トップス"]}（${cleanTitle(name).slice(0, 24)}）`;
+  const baseCategory = ({ ニット: "トップス", カーディガン: "アウター", デニム: "パンツ", オールインワン: "ワンピース" } as Record<string, string>)[category] || category;
+  return `${hooks[baseCategory] || hooks["トップス"]}（${cleanTitle(name).slice(0, 24)}）`;
 }
 
 function createTravelHook(product: Record<string, any>) {

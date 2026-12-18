@@ -56,7 +56,7 @@ test("clearing a loading URL allows a new request and discards the old response"
     bindHanakoTeacherSelector() {}, updateHanakoTeacherPreview() {}, clearTimeout, AbortController,
     showCoordinateImportStatus: (message) => messages.push(message),
     normalizeRakutenImportUrl: (value) => value, normalizeCoordinateImportedProduct: (value) => value,
-    cloudSync: { configured: true, signedIn: true }, state,
+    cloudSync: { configured: true, signedIn: true }, state, coordinateSelectionController: null,
     fetchRakutenProduct: (address, signal) => new Promise((resolve) => requests.push({ address, signal, resolve })),
   });
   bindCoordinateActions();
@@ -86,7 +86,7 @@ const { chooseCoordinateCompanion, coordinateSelectionContext, buildCoordinateRa
   loadFunctions([
     "chooseCoordinateCompanion", "coordinateSelectionContext", "buildCoordinateRakutenQuery",
     "coordinateProductKey", "coordinateCompanionType", "coordinateRecentUse", "coordinateItemColor",
-    "normalizeComparableUrl", "currentSeason",
+    "normalizeComparableUrl", "currentSeason", "coordinateLookFor", "coordinateLookKeyword",
   ]);
 
 const product = (id, category, name, color) => ({ id, category, name, details: { color } });

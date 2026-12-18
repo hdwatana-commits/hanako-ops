@@ -1,0 +1,151 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import vm from "node:vm";
+
+const source = fs.readFileSync(new URL("../app.js", import.meta.url), "utf8");
+const names = `normalizeComparableUrl currentSeason coordinateProductForSelection detectFashionCategory
+  coordinateProductKey coordinateCompanionType coordinateLookFor coordinateLookKeyword coordinateRecentUse
+  coordinateItemColor coordinateCompanionSlots coordinateSelectionContext chooseCoordinateCompanion
+  buildCoordinateRakutenQuery rememberCoordinateSelection autoSelectCoordinateItems generateCoordinateFromControls
+  fillCoordinateSlotsFromRakuten addRakutenSearchProductToPipeline setCoordinateCompanion clearCoordinateCompanionSelects
+  getSelectedCoordinate renderCoordinateOptions generateCoordinate recommendCoordinateSettings
+  applyRecommendedCoordinateDefaults normalizeRakutenImportUrl normalizeCoordinateImportedProduct
+  selectCoordinateProduct importProductForCoordinate isDefiniteTravelProduct isRakutenQuotaError isRakutenImportNetworkError`.split(/\s+/);
+const functions = names.map(name => {
+  const match = new RegExp("^(?:async )?function " + name + "\\([\\s\\S]*?^}", "m").exec(source);
+  assert.ok(match, name);
+  return match[0];
+}).join("\n");
+
+const item = (id, category, name) => ({ id, category, name, image: "https://tshop.r10s.jp/test/" + id + ".jpg" });
+function studio() {
+  const elements = new Map();
+  const control = id => {
+    if (!elements.has(id)) elements.set(id, {
+      value: "", dataset: {}, options: [], textContent: "",
+      set innerHTML(html) { this.options = []; this.value = ""; },
+      appendChild(option) { this.options.push(option); },
+    });
+    return elements.get(id);
+  };
+  const products = [
+    item("main", "アウター", "ボア ジャケット ループシャギー ブルゾン 秋冬"),
+    item("knit", "バッグ", "オフショルダー ニット"), item("shirt", "トップス", "リブ ハイネック トップス"),
+    item("inner", "インナー", "インナーパンツ付き 台形ミニスカート"),
+    item("pleats", "スカート", "ミニ プリーツスカート"), item("flare", "スカート", "チェック フレアミニスカート"),
+    item("pants", "パンツ", "テーパードパンツ"), item("long", "スカート", "マキシスカート"),
+    item("bag1", "バッグ", "ミニバッグ"), item("bag2", "バッグ", "ショルダーバッグ"),
+    item("bag3", "バッグ", "ハンドバッグ"), item("strap", "バッグ", "替え ショルダーストラップ バッグ用"),
+    item("boots", "シューズ", "ロングブーツ"), item("loafer", "シューズ", "ローファー"),
+    item("pump", "シューズ", "バレエシューズ"), item("summer", "シューズ", "サンダル"),
+    item("ear", "アクセサリー", "ピアス"), item("dress", "ワンピース", "ニットワンピース"),
+  ];
+  const messages = [], boards = [];
+  const n = () => {};
+  const ctx = vm.createContext({
+    state: { products }, control, messages, boards, URL, AbortController, console, coordinateSelectionController: null,
+    document: { querySelector: control, createElement: () => ({}) },
+    cloudSync: { configured: false, signedIn: true }, currentHanakoTeacher: {}, currentHanakoComment: "",
+    coordinateOutput: {}, getSelectedCoordinatePhoto: n, getCoordinateSelectedLandmark: n, showToast: n,
+    saveState: n, isHanakoTeacherPattern: n, refreshCoordinateHandwrittenPoints: n, setCoordinatePrompts: n,
+    ensureSelectedCoordinatePhotoUrl: n, rememberUsedOverseasCity: n, applyRandomCoordinateLocation: n,
+    applyRandomCoordinatePose: n, buildCoordinateAnalysis: () => ({roomReady:true}), buildCoordinateText: () => "コーデ",
+    drawCoordinateBoard: co => boards.push(co), createId: () => String(products.length),
+    showCoordinateImportStatus: message => messages.push(message), shortCoordinateProductName: name => name,
+    renderProducts: n, renderProductOptions: n, renderAngleOptions: n, renderRoomProductOptions: n,
+    enrichProductForOps: product => product, fetchRakutenProductSearch: async () => [],
+  });
+  vm.runInContext(functions, ctx);
+  ctx.renderCoordinateOptions();
+  control("#coordMainProduct").value = "main";
+  control("#coordSeason").value = "冬";
+  return ctx;
+}
+
+test("repeat create keeps the hero and rotates minis, bags and shoes, respecting manual selections", async () => {
+  const c = studio();
+  await c.autoSelectCoordinateItems(false, false);
+  const preview = c.control("#coordBottom").value;
+  assert.equal(preview, "inner");
+  assert.notEqual(c.recommendCoordinateSettings(c.state.products[0]).occasion, "きれいめ通勤");
+  const selectors = ["#coordBottom", "#coordBag", "#coordShoes"];
+  const seen = [];
+  for (let i = 0; i < 8; i++) {
+    await c.generateCoordinateFromControls();
+    const co = c.boards.at(-1);
+    assert.equal(co.products.length, 6);
+    assert.equal(co.products[0].id, "main");
+    const row = selectors.map(s => c.control(s).value);
+    if (!i) assert.deepEqual(row, [preview, "bag1", "boots"]);
+    assert.ok(["inner", "pleats", "flare"].includes(row[0]));
+    assert.ok(["bag1", "bag2", "bag3"].includes(row[1]));
+    assert.notEqual(row[2], "summer");
+    if (i) row.forEach((x, j) => assert.notEqual(x, seen.at(-1)[j]));
+    seen.push(row);
+  }
+  selectors.forEach((_, j) => assert.equal(new Set(seen.map(row => row[j])).size, 3));
+  c.control("#coordBag").dataset.manual = "true";
+  c.control("#coordBag").value = "bag1";
+  c.control("#coordBottom").dataset.manual = "true";
+  c.control("#coordBottom").value = "pants";
+  await c.generateCoordinateFromControls();
+  assert.equal(c.control("#coordBag").value, "bag1");
+  assert.equal(c.control("#coordBottom").value, "pants");
+  c.control("#coordMainProduct").value = "dress";
+  await c.autoSelectCoordinateItems(true, false);
+  assert.equal(c.control("#coordBottom").value, "");
+  assert.equal(c.control("#coordTop").value, "");
+  assert.equal(c.boards.at(-1).mainProduct.id, "dress");
+});
+
+test("same ROOM URL, tracking parameters and its shop URL update one hero and survive a quota limit", async () => {
+  const c = studio();
+  const room = "https://room.rakuten.co.jp/example/1700000000000001";
+  const shop = "https://item.rakuten.co.jp/example/jacket/";
+  c.cloudSync.configured = true;
+  const queries = [];
+  c.fetchRakutenProductSearch = async q => { queries.push(q); return []; };
+  c.fetchRakutenProduct = async url => ({
+    sourceUrl: url, resolvedUrl: shop, image: "https://tshop.r10s.jp/example/jacket.jpg",
+    name: "ボア ジャケット ブルゾン 冬", category: "アウター", price: "3,699円", details: { brand: "test" },
+  });
+  const run = url => c.importProductForCoordinate({value:url}, new AbortController().signal);
+  const initialCount = c.state.products.length;
+  await run(room);
+  assert.equal(c.boards.length, 1, c.messages.at(-1));
+  const id = c.boards[0].mainProduct.id;
+  await run(room + "/?scid=test");
+  await run(shop);
+  assert.equal(new Set(queries.filter(q => q.includes("ミニスカート"))).size, 3);
+  c.fetchRakutenProduct = async () => { throw Object.assign(new Error("busy"), {syncCode:"SYNC_HTTP_429"}); };
+  await run(room);
+  assert.equal(c.boards.length, 4, c.messages.at(-1));
+  assert.equal(c.state.products.length, initialCount + 1);
+  for (const co of c.boards) {
+    assert.equal(co.products.length, 6);
+    assert.equal(co.mainProduct.id, id);
+    assert.equal(co.mainProduct.category, "アウター");
+    assert.equal(co.mainProduct.url, room);
+    assert.equal(co.mainProduct.resolvedUrl, shop);
+    assert.equal(co.mainProduct.details.brand, "test");
+  }
+  assert.equal(c.state.products.find(p => p.id === "main").name, "ボア ジャケット ループシャギー ブルゾン 秋冬");
+});
+
+test("a failed slot search does not block the following slots or turn a missing mini into pants", async () => {
+  const c = studio();
+  c.state.products = c.state.products.filter(p => !["inner", "pleats", "flare"].includes(p.id));
+  c.cloudSync.configured = true;
+  const queries = [];
+  c.fetchRakutenProductSearch = async q => {
+    queries.push(q);
+    if (queries.length === 1) throw new Error("no results");
+    return [];
+  };
+  await c.autoSelectCoordinateItems(true, false);
+  assert.ok(queries.some(q => q.includes("ロングブーツ")));
+  assert.ok(queries.includes("レディース ミニスカート"));
+  assert.equal(c.control("#coordBottom").value, "");
+  assert.equal(c.control("#coordShoes").value, "boots");
+});
