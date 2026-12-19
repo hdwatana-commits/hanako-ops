@@ -46,6 +46,9 @@ export function replyFormatIssue(text,max,nickname='',comment='',post=''){
   const withoutNickname=nickname?text.replaceAll(nickname,''):text;
   let addressText=withoutNickname.replace(/たくさん|沢山|みなさん|皆さん|お客さん|お疲れ様|お疲れさま|おつかれさま|ちゃんと|キティちゃん|サンタ(?:クロース)?さん|(?:お?(?:姉|兄|母|父)|赤|ワン|わん|ネコ|ねこ|猫)(?:さん|ちゃん|様)/gu,'');
   // Shop/role nouns are references only in a noun phrase, never a vocative.
+  if(/バニーちゃん/u.test(comment)&&/コーデ|衣装|コスプレ|着る服|服装|仮装/u.test(post)){
+    addressText=addressText.replace(/バニーちゃん(?=も|の|が|は|を|にする|って)/gu,'バニー');
+  }
   if(/甥|おいっ?こ|姪|めいっ?こ/u.test(comment)){
     addressText=addressText.replace(/(甥っ?子|姪っ?子|おいっ?こ|めいっ?こ)さん(?=の|が|も|は|に|を|と|って)/gu,(phrase,relative)=>{
       const mentioned=/^(?:甥|おい)/u.test(relative)?/甥|おいっ?こ/u:/姪|めいっ?こ/u;

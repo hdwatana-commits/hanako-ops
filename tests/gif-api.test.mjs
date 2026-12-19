@@ -21,7 +21,11 @@ function fixture({scenario='success',emoji=true,wait=false,latestOnly=false,late
   if(url.includes('/rpc/hanako_instagram_available')||url.includes('/rpc/hanako_note_available'))return response(true);
   if(url.includes('/rpc/hanako_reply_gif_usage')){assert.equal(opts.method,'POST');assert.deepEqual(body,{owner_id:'owner',fan_username:'guest'});return response({last_gif_id:'Alpha123',usage:[{gif_id:'Alpha123',uses:1,last_used_at:'2026-01-01T00:00:00Z'}]});}
   if(url.includes('limit=1&select=reply_gif')){assert.match(url,/user_id=eq.owner&is_owner=eq.false&status=eq.published/);assert.doesNotMatch(url,/username=|reply_gif=not.is.null/);return response(scenario==='global-repeat'?[{reply_gif:{gif_id:'Beta234'}}]:[]);}
-  if(url.includes('/hanako_reply_comments')){if(opts.method==='PATCH'){if(!url.includes('status=in.')&&(!url.includes('status=eq.')||new URL(url).searchParams.get('status')==='eq.'+c.status))c={...c,...body};return response([]);}return response(url.includes('status=eq.publishing')?(c.status==='publishing'?[c]:[]):url.includes('status=eq.uncertain')?(c.status==='uncertain'?[c]:[]):url.includes('reply_due_at=lte.')?[c]:[]);}
+  if(url.includes('/hanako_reply_comments')){
+   if(opts.method==='PATCH'){if(!url.includes('status=in.')&&(!url.includes('status=eq.')||parsed.searchParams.get('status')==='eq.'+c.status))c={...c,...body};return response([]);}
+   if(parsed.searchParams.get('status')==='in.(publishing,uncertain)')return response(['publishing','uncertain'].includes(c.status)&&c.container_id&&!c.reply_id?[c]:[]);
+   return response(url.includes('status=eq.publishing')?(c.status==='publishing'?[c]:[]):url.includes('status=eq.uncertain')?(c.status==='uncertain'?[c]:[]):url.includes('reply_due_at=lte.')?[c]:[]);
+  }
   if(parsed.pathname==='/v1.0/me')return response({id:'threads-owner',username:'hana'});
   if(parsed.pathname==='/v1.0/me/threads'&&opts.method!=='POST')return response({data:[{id:'owner-reply',is_reply:true},...(postAdvanced?[{id:'new-post',text:'新しい写真'}]:[]),{id:'test-post',text:'今日の写真'}]});
   if(parsed.pathname.endsWith('/replies')||parsed.pathname.endsWith('/conversation'))return response({data:scenario==='manual-replied'?[{is_reply_owned_by_me:true}]:created.some(p=>p.auto_publish_text==='true')?[{id:'direct-published',is_reply_owned_by_me:true,gif_url:'https://i.giphy.com/media/Alpha123/giphy.gif',text:'💕'}]:[]});

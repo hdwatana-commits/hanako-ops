@@ -32,10 +32,13 @@ export function wrongReplyLanguage(comment,reply) {
   return !patterns[hint].test(text);
 }
 export function isEmojiOnly(value) {
-  const text=String(value||'').replace(/[\u200B\uFEFF]/g,'').trim();
+  const raw=String(value||'').replace(/[\u200B\uFEFF]/g,'').trim();
+  // Block glyphs also arrive alone or beside emoji. Never strip words.
+  if(/^[▓▒░█\s]+$/u.test(raw))return true;
+  const text=raw.replace(/[▓▒░█]/gu,' ').trim();
   if(!text)return false;
   // Recognize a small set of eye-mouth-eye faces, never arbitrary Latin letters.
-  const withoutFaces=text.replace(/T[_﹏︿.\-]T|Q[_﹏︿.\-]Q|\^[_oO\-]\^|-_-|>[_\-]<|;[_\-];/gu,'');
+  const withoutFaces=text.replace(/[（(]\s*i[_＿]i\s*[)）]|T[_﹏︿.\-]T|Q[_﹏︿.\-]Q|\^[_oO\-]\^|-_-|>[_\-]<|;[_\-];/gu,'');
   if(withoutFaces!==text){
     const rest=withoutFaces.replace(/[\s()（）\[\]{}\\\/＼／|~〜…･・^*+\-=.,:;!?！？'"`´＾ー￣＿─━┌┐└┘┏┓┗┛▓▒░█]/gu,'');
     return !rest||isEmojiOnly(rest);
@@ -45,7 +48,7 @@ export function isEmojiOnly(value) {
 }
 export function emojiReply(value,random=Math.random) {
   if(!isEmojiOnly(value))return null;
-  const sad=/[😢😭😔😞😟🥺💔]|T[_﹏︿.\-]T|Q[_﹏︿.\-]Q|;[_\-];/u.test(value);
+  const sad=/[😢😭😔😞😟🥺💔]|[（(]\s*i[_＿]i\s*[)）]|T[_﹏︿.\-]T|Q[_﹏︿.\-]Q|;[_\-];/u.test(value);
   const angry=/[😡🤬😠🖕]/u.test(value);
   const hearts=/[❤💕💖💗💓💞💘😍🥰🫶]/u.test(value);
   const choices=angry?['🤍🌿','🌷🤍','🤍']:sad?['🫶🤍','🤍🌷','🥺🫶','🫂🤍']:hearts?['🥰🫶','🤭💕','🫶💗','😊💖','💕✨','🥰🤍']:['😊✨','🤭🌸','🥰🫶','🫶✨','☺️🌷','🤍✨','😊💕','🌸🫶'];

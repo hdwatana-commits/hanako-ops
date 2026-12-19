@@ -877,7 +877,7 @@ test('入金後の匿名接続テストが成功すると残高警告とOpenAI�
 
 
 test('絵文字のみは通常時もAI残高不足・上限待機中もAIを一度も呼ばずに投稿する',async()=>{
- for(const wait of ['normal','openai','quota']) for(const commentText of ['🥰❤️','( T_T)＼(^-^ )▓']) {
+ for(const wait of ['normal','openai','quota']) for(const commentText of ['🥰❤️','( T_T)＼(^-^ )▓','▓','(i_i)＼(^_^)']) {
   let s={enabled:true,mode:'auto',start_time:'00:00',end_time:'00:00',weekdays:[0,1,2,3,4,5,6],use_history:true,tones:['cute'],max_chars:180,ai_provider:wait==='openai'?'openai':'gemini',openai_ready:false,ai_retry_at:wait==='quota'?new Date(Date.now()+3600000).toISOString():null};
   let c={post_id:'test-post',comment_id:'emoji-comment',username:'guest',comment_text:commentText,status:'pending',generation_attempts:1};let published=0;
   globalThis.fetch=async(url,opts={})=>{url=String(url);const b=typeof opts.body==='string'?JSON.parse(opts.body):{};

@@ -1,6 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {replyFormatIssue,threadChoiceReply,verifiedOwnerReply} from '../reply-validation.mjs';
+test('衣装の候補として挙がったバニーちゃんと呼びかけを区別する',()=>{
+ const post='クリスマスに着る服、どんなコーデ？',comment='バニーちゃんも捨てがたいなぁ🥺✨';
+ const answer='バニーちゃんもかわいいよね、ふわふわのしっぽとか気になっちゃうな🥺✨';
+ assert.equal(replyFormatIssue(answer,180,'',comment,post),'');
+ assert.equal(replyFormatIssue(answer,180,'',comment,''),'形式・呼びかけ');
+ assert.equal(replyFormatIssue(answer,180,'','赤い服',post),'形式・呼びかけ');
+ for(const t of ['バニーちゃん、ありがとう','たかちゃんもバニーちゃんが好き？','バニーちゃんもかわいいね @test'])assert.equal(replyFormatIssue(t,180,'',comment,post),'形式・呼びかけ');
+ assert.equal(replyFormatIssue('バニーちゃんの衣装で会おう',180,'',comment,post),'対面・連絡に関する禁止表現');
+});
 
 test('二択の両方回答だけを対象にからかいの一行を外し、残った本文にも同じ検証を適用する',()=>{
  const post='赤と白、どっちがいい？';
