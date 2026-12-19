@@ -72,7 +72,7 @@ export function inWindow(settings, now = new Date()) {
   if (start > end) return time >= start ? settings.weekdays.includes(weekday) : time < end && settings.weekdays.includes((weekday+6)%7);
   return settings.weekdays.includes(weekday) && (start === end || (time >= start && time < end));
 }
-export const NOTE_ARTICLE_URL='https://note.com/hanako47258/n/n8ab669f7d903';
+export const NOTE_ARTICLE_URL='https://note.com/hanako47258/n/nc75ceddc6945';
 export function dailyReplyMode(now=new Date()){
  const parts=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Tokyo',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(now).map(p=>[p.type,p.value]));
  const time=parts.hour+':'+parts.minute;
@@ -94,7 +94,7 @@ export function hasNotePromotion(text){
  if(/(?:ご)?購入(?:を)?(?:お願い|よろしく|検討して)|(?:読み|見|覗き|のぞき|遊び)に(?:来て|きて)(?:ね|ほしい|欲しい|くれたら|もらえたら|$|[♡♥💕☺️😊🥰。！!])|(?:詳しく|続き)は.{0,24}(?:\bnote\b|ノート)|(?:\bnote\b|ノート)(?:の(?:記事|プロフィール))?へどうぞ/iu.test(value))return true;
  return /\b(?:buy|purchase|read|visit|check(?:\s+out)?|take\s+a\s+look\s+at)\s+(?:(?:my|the|this|new|latest|full|paid)\s+){0,3}(?:note|articles?|post|it|them)\b|\bcheck\s+(?:it|them)\s+out\b/iu.test(value);
 }
-export function wrongNoteReply(text,allowed){const value=String(text||'');return (!allowed&&hasNotePromotion(value))||/https?:\/\/note\.com\/(?!hanako47258\/n\/n8ab669f7d903(?:[\s♡♥💕☺️😊🥰。！!]|$))\S*/iu.test(value);}
+export function wrongNoteReply(text,allowed){const value=String(text||'');return (!allowed&&hasNotePromotion(value))||/https?:\/\/note\.com\/(?!hanako47258\/n\/nc75ceddc6945(?:[\s♡♥💕☺️😊🥰。！!]|$))\S*/iu.test(value);}
 export function repeatedEnding(text,recent=[]){
  const ending=value=>String(value||'').replace(/https?:\/\/\S+/g,'').replace(/[\p{P}\p{S}\p{M}\s]+$/gu,'').match(/(?:嬉しいな|うれしいな|嬉しいよ|ドキドキしちゃう|しちゃう|だよね|だよ|だね|だな|だもん|ちゃう|かな|かもね|かも|ですね|ですよ|です|ます|なの|ね)$/u)?.[0];
  const current=ending(text);return Boolean(current&&recent.length>=2&&recent.slice(-2).every(old=>ending(old)===current));
