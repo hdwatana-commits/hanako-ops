@@ -11,7 +11,7 @@ import { isDailyActivityRequest, activityReplyContext, wrongActivityReply, ACTIV
 import { mergeFanProfile, fanReplyContext, profileNickname, safeNickname } from '../../../fan-profile.mjs';
 import {inferNotePurchases,validateNotePurchases} from '../../../fan-note-purchases.mjs';
 import {fanEngagementContext,FAN_ENGAGEMENT_PROMPT,isNicknameQuestion} from '../../../fan-engagement.mjs';
-import {replyFormatIssue} from '../../../reply-validation.mjs';
+import {replyFormatIssue,isHanaGifGuide,threadChoiceReply,verifiedOwnerReply} from '../../../reply-validation.mjs';
 import { inWindow, validateSettings, TONES, relationshipLevel, exclusionReason, replyClock, wrongGreeting, isEmojiOnly, emojiReply, replyLanguageHint, wrongReplyLanguage, tooSimilarReply, hasNotePromotion, wrongNoteReply, repeatedEnding, specialCodeReply, hasInstagramPromotion, wrongInstagramReply } from '../../../reply-rules.mjs';
 import { HANA_PROMPT, RELATIONSHIP_PROMPT, DESTINATION_PROMPT, NATURAL_REPLY_PROMPT, INSTAGRAM_PROMPT } from './prompt.ts';
 const env = (name: string) => { const value=Deno.env.get(name); if(!value) throw new Error(`サーバー設定 ${name} が必要です`); return value; };
@@ -38,7 +38,7 @@ async function geminiKey(s: any) {
   return stored || env(name).trim();
 }
 async function aiConfigured(s?: any) {if(aiProvider(s)==='gemini') return (await connections()).find(x=>x.id===(s?.ai_connection||'default'))?.configured||false;return openaiConfigured();}
-const invalidReply = (text: string,max: number,nickname='',comment='') => Boolean(replyFormatIssue(text,max,nickname,comment));
+const invalidReply = (text: string,max: number,nickname='',comment='',post='') => Boolean(replyFormatIssue(text,max,nickname,comment,post));
 function unwrapReplyText(text: string) {
   const trimmed=text.trim();
   return trimmed.match(/^\x60{3}(?:text|plaintext)?[ \t]*\r?\n([\s\S]*?)\r?\n\x60{3}$/i)?.[1].trim()||trimmed;
@@ -314,8 +314,9 @@ ${INSTAGRAM_PROMPT}\nnickname_requested_nowがtrueなら、今のコメントで
   instructions+='\n【夢の報告】相手が夢にハナが出てきた・来てくれたと話したら、夢の話として短く喜ぶ。現実に訪問した、会った、また会いに行く等とは返さず、対面の表現も引用しない。怖い夢や悩みなら明るく茶化さず、相手の気持ちを先に受け止める。';
   instructions+=' fan_profile.note_purchasesは記事別の購入記録。confirmedは所有者の手動確認、self_reportedは本人の購入報告で決済未照合。記録済みの同じ記事を再購入するよう勧めない。記事未特定の報告から全記事購入済みとは推測せず、別の記事を購入済みと断定しない。購入日・金額・特典・決済結果を創作しない。';
 
+  const prepareReply=(text:string)=>isInstagram?text:threadChoiceReply(text,c.comment_text,c.post_text);
   const rejectionReason=(text:string)=>{
-    const formatIssue=replyFormatIssue(text,s.max_chars,fan_profile?.nickname||'',c.comment_text);
+    const formatIssue=replyFormatIssue(text,s.max_chars,fan_profile?.nickname||'',c.comment_text,isInstagram?'':c.post_text);
     if(formatIssue)return formatIssue;
     if(wrongReplyRegister(text,toneContext))return '敬語';
     if(wrongGreeting(text))return '挨拶の時間帯';
@@ -333,6 +334,7 @@ ${INSTAGRAM_PROMPT}\nnickname_requested_nowがtrueなら、今のコメントで
   };
   const retryFeedback=(text:string)=>{
     const reason=rejectionReason(text);
+    if(!isInstagram&&reason==='形式・呼びかけ')return '呼び名や「さん・ちゃん・様」で始めたり相手にあだ名を付けたりしない。相手の選択や話の具体的な部分に直接、短く返す。メンションは使わない。';
     if(reason.startsWith('決まり文句'))return '該当したチェック：'+reason+'。前の型は捨て、今回のコメントの具体的な一点にだけ短く返す。名前でからかう追伸、決め台詞、同じ反応の言い換えは不要。';
     return '該当したチェック：'+reason+'。'+(wrongActivityReply(text,activityContext)?'聞かれていない予定を付け足した、または今日の共通予定と異なる活動を答えた。不要な予定の報告をやめ、今回のコメントと実際の会話に沿って答える。':repeatedReplyPattern(text,varietyContext)?'最近多用した感情表現・書き出しを繰り返した。別の反応・構成を選び、元の質問に答える。':'形式・言語・挨拶・宣伝制限・重複のいずれかに不一致。現在の質問と確定した事実を保って各規則を再確認する。');
   };
@@ -390,6 +392,15 @@ ${INSTAGRAM_PROMPT}\nnickname_requested_nowがtrueなら、今のコメントで
   instructions+='\nOUTPUT LANGUAGE — highest priority on every attempt: '+(outputLanguage?'Write the entire reply in '+outputLanguage+'. ':'Identify the exact language of current_comment and write the entire reply in that same language. Latin script does not mean English. ')
     +'The Japanese profile, source post, history, retry feedback and examples are context only and must not determine the output language. Do not add a Japanese translation to a foreign-language reply. Answer the actual current comment; output only the reply text.';
   if(!isInstagram)instructions+='\n【今回の返し方】過去の自分の返信は口調の見本ではない。reply_variety_context.avoid_reply_patternsにある反応や締めは、語尾や絵文字を替えても使わない。まず今の質問に答える。褒められたら相手が気づいた部分を一つ拾い、短いお礼なら一言で十分。照れやからかいを毎回挟まず、呼び名で始める第二段落を習慣にしない。似たやり取りが続いたら、投稿や会話のまだ触れていない具体的な点に移る。無理に質問や誘導を足さない。';
+  if(!isInstagram){
+    if(/両方|どっちも|どちらも|二つとも|ふたつとも/u.test(c.comment_text)&&/どっち|どちら|どれ|二択/u.test(c.post_text)){
+      instructions+='\n相手は両方を選んでいる。欲張り扱いや「○○さん」という呼びかけ、再度の二択はしない。投稿の片方の具体的なポイントを拾ったり、両方選んだことを短く喜んだりして自然に返す。';
+    }
+    if(isHanaGifGuide(c.post_text)&&/スタンプ|GIF|使い方|やり方|どこ|探し方|見つか|検索/iu.test(c.comment_text)){
+      instructions+='\nスタンプを探す方法を聞かれたら、投稿にある通り、Threadsのコメント返信のGIF検索で「@hanako47258」と入力する手順を伝える。この検索語はかぎ括弧込みで一度だけ使える。ほかのアカウントやサービスは案内しない。';
+    }
+    if(/甥|姪|おいっ?こ|めいっ?こ/u.test(c.comment_text))instructions+='\n親族の話は誰のことか明らかな部分を一つ拾い、主語が曖昧な経歴を親族のものと決めつけない。本人に対する質問にはハナ自身のことを答える。';
+  }
   const inputData:any=attempt===2&&!isInstagram ? {
     reply_variety_context:varietyContext,
     reply_platform:'threads',
@@ -425,7 +436,7 @@ ${INSTAGRAM_PROMPT}\nnickname_requested_nowがtrueなら、今のコメントで
       return generateWithProvider(s,{...c,reply_retry_feedback:'出力が途中で終わったため、要点を短い1文で返す。'},2);
     }
     if(candidate?.finishReason!=='STOP') throw new Error(candidate?.finishReason==='MAX_TOKENS'?'Geminiの出力上限に達しました':'Geminiの生成が未完了または制限されました');
-    const text=avoidAnsweredQuestions(reduceAhiOpening(normalizeReplyLayout(unwrapReplyText((candidate.content?.parts||[]).filter((p:any)=>!p.thought).map((p:any)=>p.text||'').join(''))),c.comment_id),threadContext.answered_questions);
+    const text=prepareReply(avoidAnsweredQuestions(reduceAhiOpening(normalizeReplyLayout(unwrapReplyText((candidate.content?.parts||[]).filter((p:any)=>!p.thought).map((p:any)=>p.text||'').join(''))),c.comment_id),threadContext.answered_questions));
     if(rejectionReason(text)) {
       if(attempt<2) return generateWithProvider({...s,custom_prompt:s.custom_prompt+'\n前回の候補は規則違反だったため破棄済み。名前や敬称を付けず、会う・会える・デート・電話・DM・連絡先に一切言及しない。写真・イラストの依頼や対面・DM・電話・通話の誘いならnoteだけを案内し、記事を買って読んでくれたら嬉しいと軽く可愛くお願いする。案内には https://note.com/hanako47258/n/n8ab669f7d903 をそのまま付ける。購入で対面や直接連絡が叶うとほのめかさない。それ以外の誘いはコメント内で優しくかわす。最大文字数の半分程度で簡潔に書く。時間帯の挨拶は付けず、今回のコメントの言語だけで内容に返す。外国語なら日本語を一切混ぜない。直近の長い返信と同じ表現を繰り返さず、今回の内容に合う短く自然な別の言い方にする。'},{...c,reply_retry_feedback:retryFeedback(text)},attempt+1);
       const fallback=keepIndependentAnswer(text)||dailyPlanFallback()||directInvitationFallback()||englishGreetingFallback(text);
@@ -440,7 +451,7 @@ ${INSTAGRAM_PROMPT}\nnickname_requested_nowがtrueなら、今のコメントで
     input
   })},'AI返信生成');
   if(response.status!=='completed') throw new Error('AIの生成が未完了です');
-  const text=avoidAnsweredQuestions(reduceAhiOpening(normalizeReplyLayout(unwrapReplyText((response.output||[]).filter((x:any)=>x.type==='message').flatMap((x:any)=>x.content||[]).filter((x:any)=>x.type==='output_text').map((x:any)=>x.text).join(''))),c.comment_id),threadContext.answered_questions);
+  const text=prepareReply(avoidAnsweredQuestions(reduceAhiOpening(normalizeReplyLayout(unwrapReplyText((response.output||[]).filter((x:any)=>x.type==='message').flatMap((x:any)=>x.content||[]).filter((x:any)=>x.type==='output_text').map((x:any)=>x.text).join(''))),c.comment_id),threadContext.answered_questions));
   if((rejectionReason(text))&&attempt<2)return generateWithProvider({...s,custom_prompt:s.custom_prompt+'\n前回の候補は形式・言語・挨拶・表現の繰り返しの規則に合わないため破棄。直近の返信とは冒頭・語尾・話題を変えて短く自然に返す。Noteの案内可否を必ず守る。時間帯の挨拶を付けず、今回のコメントの言語だけで返す。外国語なら日本語を一切混ぜない。直近の長い返信とは別の言い方で、短く自然に返す。'},{...c,reply_retry_feedback:retryFeedback(text)},attempt+1);
   if(rejectionReason(text)){
     const fallback=keepIndependentAnswer(text)||dailyPlanFallback()||directInvitationFallback()||englishGreetingFallback(text);
@@ -741,7 +752,24 @@ async function resumePreparingGifs(deadline:number) {
   }
   return ids;
 }
+async function reconcileUncertainReplies() {
+  const uncertain=await db(`hanako_reply_comments?${filter()}&is_owner=eq.false&status=eq.uncertain&reply_automatic=eq.true&container_id=not.is.null&reply_id=is.null&reply_runtime->>publication_attempted=eq.true&order=commented_at.desc&limit=10`);
+  const pending=uncertain.filter((c:any)=>c.status==='uncertain'&&c.reply_runtime?.publication_attempted===true&&c.reply_automatic&&!c.reply_id&&c.container_id);
+  if(!pending.length)return;
+  const ids=pending.map((c:any)=>encodeURIComponent(c.comment_id)).join(',');
+  const history=await db(`hanako_reply_comments?${filter()}&is_owner=eq.true&parent_id=in.(${ids})&select=user_id,comment_id,post_id,parent_id,comment_text,commented_at,is_owner&limit=100`);
+  if(history.length>=100)return;
+  for(const c of pending){
+    const match=verifiedOwnerReply(c,history);
+    if(!match)continue;
+    await db(`hanako_reply_comments?${filter()}&comment_id=eq.${encodeURIComponent(c.comment_id)}&status=eq.uncertain&container_id=eq.${encodeURIComponent(c.container_id)}&reply_id=is.null`,'PATCH',{
+      status:'published',reply_id:match.comment_id,reply_published_at:match.commented_at,error:'',next_attempt_at:null,reply_retry_once:false,
+      reply_runtime:{...c.reply_runtime,reconciled_from_history:true,reconciled_at:new Date().toISOString()}
+    });
+  }
+}
 async function recoverStalledReplies(s:any) {
+  await reconcileUncertainReplies();
   const rows=await db(`hanako_reply_comments?${filter()}&is_owner=eq.false&status=in.(generating,draft,publishing)&container_id=is.null&reply_id=is.null&order=commented_at&limit=20`);
   for(const c of rows){
     if(c.container_id||c.reply_id||(c.reply_runtime?.media_expected&&c.reply_runtime?.media_attempts)||!(c.status==='generating'||(['draft','publishing'].includes(c.status)&&c.reply_automatic===true&&s.mode==='auto')))continue;
@@ -817,7 +845,7 @@ async function publish(c: any,automatic=false,resumeContainer=false) {
     c={...c,reply_text:await generate(await settings(),c)};await updateComment(c.comment_id,{reply_text:c.reply_text});
     if((learned?.avoid_note_promotion&&hasNotePromotion(c.reply_text))||(learned?.avoid_instagram_promotion&&hasInstagramPromotion(c.reply_text)))throw new Error('本人の希望に合わせて案内を除いて再生成してください');
   }
-  if(invalidReply(c.reply_text,500,nickname,c.comment_text)) throw new Error('返信文が会う・電話・連絡先交換の禁止または形式のルールに反しています。再生成してください');
+  if(invalidReply(c.reply_text,500,nickname,c.comment_text,c.post_text)) throw new Error('返信文が会う・電話・連絡先交換の禁止または形式のルールに反しています。再生成してください');
   let noteDay='';
   if(hasNotePromotion(c.reply_text)){
     if(wrongNoteReply(c.reply_text,true))throw new Error('Noteの案内先を指定の記事URLへ変更して再生成してください');

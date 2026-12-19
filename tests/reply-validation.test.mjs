@@ -1,6 +1,46 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {replyFormatIssue} from '../reply-validation.mjs';
+import {replyFormatIssue,threadChoiceReply,verifiedOwnerReply} from '../reply-validation.mjs';
+
+test('二択の両方回答だけを対象にからかいの一行を外し、残った本文にも同じ検証を適用する',()=>{
+ const post='赤と白、どっちがいい？';
+ for(const [answer,body] of [
+  ['ふふ、欲張りさんだね♡\nどっちも選んでくれてありがとう☺️','どっちも選んでくれてありがとう☺️'],
+  ['どっちもなんて欲張りさんだね😍\nどちらも気に入ってくれたんだね','どちらも気に入ってくれたんだね'],
+  ['両方選んでくれるの嬉しい〜🩷\n欲張りさんだね☺️','両方選んでくれるの嬉しい〜🩷']
+ ]){
+  assert.equal(replyFormatIssue(answer,300),'形式・呼びかけ');
+  assert.equal(threadChoiceReply(answer,'両方がいい！',post),body);
+  assert.equal(threadChoiceReply(answer,'赤がいい！',post),answer);
+  assert.equal(replyFormatIssue(body,300),'');
+ }
+ assert.equal(replyFormatIssue(threadChoiceReply('欲張りさんだね♡\n明日会おうね','両方',post),300),'対面・連絡に関する禁止表現');
+ assert.equal(replyFormatIssue(threadChoiceReply('欲張りさんだね','どっちも',post),300),'形式・呼びかけ');
+});
+test('本人のGIF検索案内が元投稿にあるときだけ、一か所の引用を通す',()=>{
+ const post='返信のGIF検索で「@hanako47258」って入れてね。';
+ const line='コメント返信のGIF検索で「@hanako47258」って入力してね。';
+ assert.equal(replyFormatIssue(line,300,'','どこ？',post),'');
+ assert.equal(replyFormatIssue(line,300,'',post,''),'形式・呼びかけ');
+ for(const bad of ['@hanako47258、ありがとう','GIF検索で「@other」と入力してね',line+' @someone',line+line,'「@hanako47258」って入れてね']){
+  assert.equal(replyFormatIssue(bad,300,'','どこ？',post),'形式・呼びかけ');
+ }
+ assert.equal(replyFormatIssue(line+'電話してね',300,'','どこ？',post),'対面・連絡に関する禁止表現');
+});
+test('元コメントで触れた甥や姪への言及だけ許容し、呼びかけ・別の親族・別人名は拒否する',()=>{
+ assert.equal(replyFormatIssue('甥っ子さんの先輩なんだね',300,'','俺の甥っ子の先輩！'),'');
+ assert.equal(replyFormatIssue('姪っ子さんもピアノ好きなんだね',300,'','姪が弾くよ'),'');
+ for(const t of ['甥っ子さん、ありがとう','姪っ子さんの話だね','たかさんも甥っ子さんも同じなんだね'])assert.equal(replyFormatIssue(t,300,'','甥のこと'),'形式・呼びかけ');
+});
+test('公開結果不明で、同一投稿・親・本文・本人・送信時刻の一致が一件ある場合だけ照合',()=>{
+ const c={status:'uncertain',user_id:'me',comment_id:'x',post_id:'p',reply_automatic:true,container_id:'job',reply_text:'好きな曲だよ',reply_runtime:{publication_attempted:true,publication_started_at:'2026-12-18T02:10:01.650Z'}};
+ const row={is_owner:true,user_id:'me',comment_id:'answer',post_id:'p',parent_id:'x',comment_text:c.reply_text,commented_at:'2026-12-18T02:10:02Z'};
+ assert.equal(verifiedOwnerReply(c,[row]),row);
+ for(const change of [{is_owner:false},{post_id:'y'},{user_id:'other'},{parent_id:'other'},{comment_text:'違う答え'},{commented_at:'2026-12-18T02:00:00Z'},{commented_at:'2026-12-18T02:40:01Z'}])assert.equal(verifiedOwnerReply(c,[{...row,...change}]),null);
+ assert.equal(verifiedOwnerReply(c,[row,row]),null);
+ assert.equal(verifiedOwnerReply({...c,reply_id:'sent'},[row]),null);
+ assert.equal(verifiedOwnerReply({...c,reply_runtime:{}},[row]),null);
+});
 
 test('役割・店・元コメントの作品名を相手への呼びかけと誤認しない',()=>{
  for(const [text,comment] of [
