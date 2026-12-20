@@ -334,7 +334,7 @@ ${INSTAGRAM_PROMPT}\nnickname_requested_nowがtrueなら、今のコメントで
   };
   const retryFeedback=(text:string)=>{
     const reason=rejectionReason(text);
-    if(!isInstagram&&reason==='形式・呼びかけ')return '呼び名や「さん・ちゃん・様」で始めたり相手にあだ名を付けたりしない。相手の選択や話の具体的な部分に直接、短く返す。メンションは使わない。';
+    if(!isInstagram&&reason==='形式・呼びかけ')return '今回は文頭でも文中でも名前や敬称（さん・ちゃん・くん・君・様）を使わず、相手の表現をそのまま引用しない。集団なら「いつも見てくれる人」、衣装なら「その格好」など、話に合う自然な言葉に言い換える。質問や選んでくれた内容に直接、短く返す。メンションは使わない。';
     if(reason.startsWith('決まり文句'))return '該当したチェック：'+reason+'。前の型は捨て、今回のコメントの具体的な一点にだけ短く返す。名前でからかう追伸、決め台詞、同じ反応の言い換えは不要。';
     return '該当したチェック：'+reason+'。'+(wrongActivityReply(text,activityContext)?'聞かれていない予定を付け足した、または今日の共通予定と異なる活動を答えた。不要な予定の報告をやめ、今回のコメントと実際の会話に沿って答える。':repeatedReplyPattern(text,varietyContext)?'最近多用した感情表現・書き出しを繰り返した。別の反応・構成を選び、元の質問に答える。':'形式・言語・挨拶・宣伝制限・重複のいずれかに不一致。現在の質問と確定した事実を保って各規則を再確認する。');
   };

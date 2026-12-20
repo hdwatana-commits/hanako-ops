@@ -1,6 +1,28 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {replyFormatIssue,threadChoiceReply,verifiedOwnerReply} from '../reply-validation.mjs';
+test('人数の変化と個人への呼びかけを区別する',()=>{
+ const comment='フォロワーさんは増えたけど、馴染みさんが増えたのかな？';
+ const answer='フォロワーさんが増えても、初めての人に届くかは別だね。\n馴染みさんが増えたのもうれしいな☺️';
+ assert.equal(replyFormatIssue(answer,180,'',comment),'');
+ assert.equal(replyFormatIssue('常連さんの数が少しずつ増えたね',180,'','常連が多いね'),'');
+ for(const t of ['フォロワーさん、ありがとう','馴染みさんは元気？','たかさんが増えたね','常連さんが増えたね',answer+' @test',answer+' たかさん']){
+  assert.equal(replyFormatIssue(t,180,'',comment),'形式・呼びかけ');
+ }
+ assert.equal(replyFormatIssue(answer+' 電話してね',180,'',comment),'対面・連絡に関する禁止表現');
+});
+test('元コメントのハナの扮装を引用しても名前や連絡のチェックは維持する',()=>{
+ const post='お気に入りのGIFは？',comment='かなちゃんのハナちゃんが好きだよ❤';
+ const answer='ありがとう♡\nかなちゃんのハナって言ってくれるの、うれしいな☺️';
+ assert.equal(replyFormatIssue(answer,180,'',comment,post),'');
+ assert.equal(replyFormatIssue('「かなちゃんのハナちゃん」が好きなんだね',180,'',comment,post),'');
+ assert.equal(replyFormatIssue(answer,180,'',comment,'今日のご飯'),'形式・呼びかけ');
+ assert.equal(replyFormatIssue(answer,180,'','かわいい！',post),'形式・呼びかけ');
+ for(const t of ['かなちゃん、ありがとう','ほのかなちゃんのハナって言うんだね',answer+' たかさん',answer+' @test']){
+  assert.equal(replyFormatIssue(t,180,'',comment,post),'形式・呼びかけ');
+ }
+ assert.equal(replyFormatIssue(answer+' 会おうね',180,'',comment,post),'対面・連絡に関する禁止表現');
+});
 test('衣装の候補として挙がったバニーちゃんと呼びかけを区別する',()=>{
  const post='クリスマスに着る服、どんなコーデ？',comment='バニーちゃんも捨てがたいなぁ🥺✨';
  const answer='バニーちゃんもかわいいよね、ふわふわのしっぽとか気になっちゃうな🥺✨';

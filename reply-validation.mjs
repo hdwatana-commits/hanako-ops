@@ -46,6 +46,14 @@ export function replyFormatIssue(text,max,nickname='',comment='',post=''){
   const withoutNickname=nickname?text.replaceAll(nickname,''):text;
   let addressText=withoutNickname.replace(/たくさん|沢山|みなさん|皆さん|お客さん|お疲れ様|お疲れさま|おつかれさま|ちゃんと|キティちゃん|サンタ(?:クロース)?さん|(?:お?(?:姉|兄|母|父)|赤|ワン|わん|ネコ|ねこ|猫)(?:さん|ちゃん|様)/gu,'');
   // Shop/role nouns are references only in a noun phrase, never a vocative.
+  // Count changes describe an audience. Keep the check for direct addresses.
+  addressText=addressText.replace(/(フォロワー|お?馴染み|お?なじみ|常連|新規|初見)さん(?=(?:の(?:人数|数|割合))?(?:が|は|も|って)\s*(?:少しずつ|どんどん|もっと|また)?(?:増え|減っ|減る|減ら|多い|多く|少ない|少なく))/gu,
+    (phrase,group)=>String(comment||'').includes(group)?group:phrase);
+  // Match only a description of Hana from this comment on a GIF/costume post.
+  if(/GIF|スタンプ|コスプレ|衣装|仮装/iu.test(post)){
+    addressText=addressText.replace(/(^|[\s、。「『！？♡])((?:有馬)?かなちゃんのハナ(?:ちゃん)?)(?=って|を|が|も|は|の|だ|で|好き|[」』])/gu,
+      (phrase,start,description)=>String(comment||'').includes(description)?start+'ハナ':phrase);
+  }
   if(/バニーちゃん/u.test(comment)&&/コーデ|衣装|コスプレ|着る服|服装|仮装/u.test(post)){
     addressText=addressText.replace(/バニーちゃん(?=も|の|が|は|を|にする|って)/gu,'バニー');
   }

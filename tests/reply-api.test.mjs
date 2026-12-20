@@ -225,13 +225,15 @@ test('お疲れ様・ちゃんと・キティちゃんを宛名と誤判定せ�
  }
 });
 
-test('元コメントの作品名とnoteへの感謝を呼びかけや再案内と誤判定しない',async()=>{
- for(const provider of ['openai','gemini'])for(const [comment,text] of [
+test('元コメントの作品名・人数・衣装とnoteへの感謝を呼びかけや再案内と誤判定しない',async()=>{
+ for(const provider of ['openai','gemini'])for(const [comment,text,post] of [
+  ['フォロワーさんや馴染みさんは増えてる？','フォロワーさんが増えても、初めての人に届くかは別だもんね。馴染みさんが増えたのも嬉しいな☺️','ハナのスタンプだよ'],
+  ['かなちゃんのハナちゃんが好きだよ❤','ありがとう♡\nかなちゃんのハナって言ってくれるの、うれしいな☺️','ハナのお気に入りのGIFはどれ？'],
   ['サザエさんカレンダーだよ。','サザエさんカレンダーなんだ！毎日見るたびほっこりしそう☺️'],
   ['noteの無料部分だけど読んで♡つけてるよ。内容も心配。','noteの無料部分も読んでくれてありがとう☺️\n気にかけてくれるの嬉しいな。'],
   ['日本の神様や仏教について聞いてみたいな','神様についてのお話、興味あるよ☺️']
  ]){
-  let c={post_id:'test-post',comment_id:'topic-reference',username:'guest',comment_text:comment,status:'generating'},calls=0;
+  let c={post_id:'test-post',comment_id:'topic-reference',username:'guest',comment_text:comment,post_text:post,status:'generating'},calls=0;
   const s={enabled:true,mode:'draft',start_time:'00:00',end_time:'00:00',weekdays:[0,1,2,3,4,5,6],use_history:false,tones:['cute'],max_chars:180,custom_prompt:'',ai_provider:provider,openai_ready:true};
   secrets.GEMINI_API_KEY='topic-reference-test';noteAllowed=false;
   globalThis.fetch=async(url,opts={})=>{url=String(url);const b=typeof opts.body==='string'?JSON.parse(opts.body):{};
