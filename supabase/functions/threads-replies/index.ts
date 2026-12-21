@@ -264,11 +264,33 @@ async function generate(s:any,c:any):Promise<string>{
  }
 }
 
+// A quoted word or a question about an announcement need not be an invitation.
+// Keep the outgoing contact checks intact, including for denials and quotations.
+function threadContactTopic(comment:string,post:string) {
+  const input=String(comment||'').normalize('NFKC');
+  if(replyLanguageHint(input)!=='ja'||/つらい|辛い|苦しい|入院|不安|死にたい|落ち込|寂し|怖|悲し|泣|助けて|困って/u.test(input))return '';
+  const questions=(input.match(/[?❓❔⁉]/gu)||[]).length;
+  if(!questions&&/[「『]待ち合わせ[.…。、\s]*[」』](?:って|を)?(?:入れ|書|打|使)/u.test(input)
+    &&/楽しい|楽しかった|面白い|おもしろい/u.test(input)&&!/会いたい|会おう|どこ|何時|電話|連絡先|DM|LINE/iu.test(input))return 'quoted';
+  const source=String(post||'').normalize('NFKC');
+  if(questions!==1||!/(?:発表|お知らせ|告知|予告)/u.test(source)
+    ||!/(?:デート|待ち合わせ)[\s\p{S}\p{M}]*(?:するの|なの|ですか|かな|ってこと)?[?❓❔⁉]/u.test(input)
+    ||/どこ|何時|いつ|場所|連絡先|電話|DM|LINE/iu.test(input))return '';
+  const hours=(s:string)=>Array.from(s.matchAll(/(?<!\d)(午後|午前|夜|朝)?\s*([01]?\d|2[0-3])時(?!\d|半|間)/gu),m=>{
+    const h=Number(m[2]);
+    if(h===12&&m[1]==='夜')return 0;
+    return h<=12&&m[1]?h%12+(/午後|夜/u.test(m[1])?12:0):h;
+  });
+  const asked=hours(input),announced=hours(source);
+  return asked.length===1&&announced.includes(asked[0])?'announcement':'';
+}
+
 async function generateWithProvider(s: any,c: any,attempt=0): Promise<string> {
   const dailyActivity=c.username!=='connection-test'&&isDailyActivityRequest(c.comment_text)?await db('rpc/hanako_daily_activity_get','POST',{owner_id:owner()}):null;
   const replyDay=new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Tokyo'});
   const emoji=specialCodeReply(c.comment_text)||emojiReply(c.comment_text);if(emoji)return emoji;
   const isInstagram=c.platform==='instagram';
+  const contactTopic=isInstagram?'':threadContactTopic(c.comment_text,c.post_text);
   const greetingComment=String(c.comment_text||'').normalize('NFKC');
   const englishGreetingOnly=!isInstagram&&!/[?？❓❔⁉]/u.test(greetingComment)&&/^[\s\p{P}\p{S}\p{M}\u200D]*(?:it['’]s[ \t]+)?nice[ \t]+to[ \t]+meet[ \t]+you(?:[ \t]+too)?[\s\p{P}\p{S}\p{M}\u200D]*$/iu.test(greetingComment);
   const threadContext=isInstagram?{same_post_history:[],thread_ancestors:[],answered_questions:[],context_enabled:false}:await loadThreadContext(db,owner(),c,s.use_history);
@@ -310,6 +332,7 @@ ${INSTAGRAM_PROMPT}\nnickname_requested_nowがtrueなら、今のコメントで
   if(fanEngagement.ask_nickname&&fan_profile)fan_profile.nickname='';
   if(fanEngagement.ask_nickname||fanEngagement.support_without_purchase){noteSales.suggest=false;instagramSales.suggest=false;}
   if(fanEngagement.support_without_purchase)noteSales.reason='support_first';
+  if(contactTopic){noteSales.suggest=false;instagramSales.suggest=false;}
   instructions+='\n'+FAN_ENGAGEMENT_PROMPT;
   instructions+='\n【夢の報告】相手が夢にハナが出てきた・来てくれたと話したら、夢の話として短く喜ぶ。現実に訪問した、会った、また会いに行く等とは返さず、対面の表現も引用しない。怖い夢や悩みなら明るく茶化さず、相手の気持ちを先に受け止める。';
   instructions+=' fan_profile.note_purchasesは記事別の購入記録。confirmedは所有者の手動確認、self_reportedは本人の購入報告で決済未照合。記録済みの同じ記事を再購入するよう勧めない。記事未特定の報告から全記事購入済みとは推測せず、別の記事を購入済みと断定しない。購入日・金額・特典・決済結果を創作しない。';
@@ -318,6 +341,7 @@ ${INSTAGRAM_PROMPT}\nnickname_requested_nowがtrueなら、今のコメントで
   const rejectionReason=(text:string)=>{
     const formatIssue=replyFormatIssue(text,s.max_chars,fan_profile?.nickname||'',c.comment_text,isInstagram?'':c.post_text);
     if(formatIssue)return formatIssue;
+    if(contactTopic==='announcement'&&(!/お知らせ|告知|発表|企画|予告/u.test(text)||/これから|楽しみにして(?:て|いて)|待ってて|発表する|発表した|もう見た|公開した|[0-9０-９]+時|^(?:うん|そうだよ|もちろん|その通り)/u.test(text)))return '予告の時刻・内容';
     if(wrongReplyRegister(text,toneContext))return '敬語';
     if(wrongGreeting(text))return '挨拶の時間帯';
     if(wrongReplyLanguage(c.comment_text,text))return '言語';
@@ -334,6 +358,7 @@ ${INSTAGRAM_PROMPT}\nnickname_requested_nowがtrueなら、今のコメントで
   };
   const retryFeedback=(text:string)=>{
     const reason=rejectionReason(text);
+    if(!isInstagram&&reason==='対面・連絡に関する禁止表現')return '該当したチェック：'+reason+'。断る時も引用する時も、誘いの言葉や連絡手段を一切書かない。相手が楽しんでいる話題や質問への答えを、別の言葉で直接伝える。';
     if(!isInstagram&&reason==='形式・呼びかけ')return '今回は文頭でも文中でも名前や敬称（さん・ちゃん・くん・君・様）を使わず、相手の表現をそのまま引用しない。集団なら「いつも見てくれる人」、衣装なら「その格好」など、話に合う自然な言葉に言い換える。質問や選んでくれた内容に直接、短く返す。メンションは使わない。';
     if(reason.startsWith('決まり文句'))return '該当したチェック：'+reason+'。前の型は捨て、今回のコメントの具体的な一点にだけ短く返す。名前でからかう追伸、決め台詞、同じ反応の言い換えは不要。';
     return '該当したチェック：'+reason+'。'+(wrongActivityReply(text,activityContext)?'聞かれていない予定を付け足した、または今日の共通予定と異なる活動を答えた。不要な予定の報告をやめ、今回のコメントと実際の会話に沿って答える。':repeatedReplyPattern(text,varietyContext)?'最近多用した感情表現・書き出しを繰り返した。別の反応・構成を選び、元の質問に答える。':'形式・言語・挨拶・宣伝制限・重複のいずれかに不一致。現在の質問と確定した事実を保って各規則を再確認する。');
@@ -350,6 +375,12 @@ ${INSTAGRAM_PROMPT}\nnickname_requested_nowがtrueなら、今のコメントで
   };
   const directInvitationFallback=()=>{
     if(isInstagram||attempt!==2||replyLanguageHint(c.comment_text)!=='ja')return '';
+    if(contactTopic){
+      const alternatives=contactTopic==='announcement'
+        ? ['あれは投稿でお知らせした企画のことだよ🤭\n気にかけてくれてありがとう♡','投稿の予告のことだよ☺️\n反応してくれてうれしいな。']
+        : ['その楽しそうな勢い、こっちまで笑っちゃった😆','そんなに楽しんでくれたんだね🤭\n読んでたら私までにこにこしちゃった♡'];
+      return alternatives.find(text=>!rejectionReason(text))||'';
+    }
     const comment=String(c.comment_text||'');
     const dreamReport=/夢.{0,25}(?:出て(?:き|くれ)|見た|見ました|来て(?:くれ|た)|愛に(?:き|来))/u.test(comment);
     const callRequest=/(?:ビデオ|音声)?(?:通話|電話)\s*(?:を|で)?\s*(?:してみ|し|でき|やっ|つな|繋).{0,12}(?:ませんか|ない[?？]|よう|たい|ほしい|欲しい|ますか|る[?？])/u.test(comment);
@@ -386,6 +417,8 @@ ${INSTAGRAM_PROMPT}\nnickname_requested_nowがtrueなら、今のコメントで
   if(attempt===2&&!isInstagram)instructions+=' 最初に宛名や@メンションを書かない。対面や連絡への誘いは、相手の言葉や禁止された表現を引用せず、コメントをくれた気持ちに直接返す。記事やSNSへの誘導も書かない。public_profileは質問に答えるために必要な情報だけ使う。';
   if(attempt===2&&isInstagram)instructions+=' 明るい褒め言葉には、相手が拾った具体的なポイントに、照れや軽い冗談で少しドキッとする一言を返す。まじめな話や質問は内容に合わせる。';
   // Apply after the final-attempt prompt replacement so language never loses priority.
+  if(contactTopic==='quoted')instructions+='\n相手は自分で書き入れた言葉を引用して楽しんでいる。その言葉を繰り返さず、元投稿とコメントに共通する具体的な話題を拾って一緒に楽しむ。誘いや宣伝にはつなげない。';
+  if(contactTopic==='announcement')instructions+='\n相手が聞いているのは元投稿で予告した企画。個人的な約束を肯定せず、投稿のお知らせのことだと直接答え、反応を喜ぶ。相手の誘いの単語は否定や引用にも書かない。時刻は書かず、これからの予定や公開済みかどうかを断定しない。宣伝しない。';
   instructions+='\n【通話への誘い】直接やり取りする誘いには、コメント内でのやり取りだけにしていることを温かく伝える。断る場合も、誘われた手段の名前を繰り返さず、相手の気持ちを受け止める。「気持ちだけ受け取る」で終わらず、ここでお話ししたいと伝えてよい。別の質問がある場合はそれにも答える。';
   instructions+='\n【迎えや同行の話】迎えに行く・GPSで見つける・エスコート等を持ちかけられても、実際に来てもらう、店の前で待つ、居場所を知らせる等の約束にしない。相手の優しい気持ちとして受け止め、迎えの表現は引用しない。同時に記事への感想や心配・質問があれば、そちらへ先に答える。noteを読んだお礼や内容の質問への回答は、新しい購入依頼と区別し、上限時でも短く自然に感謝を返してよい。未確認の記事内容や公開・再投稿の結果を保証しない。';
   const outputLanguage=replyLanguageHint(c.comment_text)==='ja'?'Japanese':attempt===2&&englishGreetingOnly?'English':replyLanguageHint(c.comment_text)==='latin'&&/\bmerci\b/iu.test(c.comment_text)?'French':null;
@@ -402,6 +435,7 @@ ${INSTAGRAM_PROMPT}\nnickname_requested_nowがtrueなら、今のコメントで
     if(/甥|姪|おいっ?こ|めいっ?こ/u.test(c.comment_text))instructions+='\n親族の話は誰のことか明らかな部分を一つ拾い、主語が曖昧な経歴を親族のものと決めつけない。本人に対する質問にはハナ自身のことを答える。';
   }
   const inputData:any=attempt===2&&!isInstagram ? {
+    reply_time_jst:replyClock(),
     reply_variety_context:varietyContext,
     reply_platform:'threads',
     current_comment:c.comment_text||'(文章のないリアクション)',

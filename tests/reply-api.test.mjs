@@ -99,6 +99,48 @@ test('両AIへ学習した長さ・口調・質問・案内の希望を渡し、
  }
 });
 
+test('引用や告知についての質問は対面の約束にせず、告知時刻や別の質問は勝手に補わない',async()=>{
+ const post='重大発表！クリスマスまで夜9時をください。',question='21時からデート❤️するの？期待してるよ！';
+ const denial='今夜はデートじゃないよ。21時の発表を楽しみにしててね。';
+ for(const provider of ['openai','gemini'])for(const [source,comment,bad,expected] of [
+  ['描いた太陽がみかんみたい🍊','自分で「待ち合わせ……」を入れたのに楽しい😆 太陽もみかんもど〜んと来い','「待ち合わせ」って入れたんだね！',/楽し/],
+  [post,question,denial,/企画|予告/],
+  [post,question,'21時の発表を楽しみにしててね！',/企画|予告/],
+  [post,question.replace('21時','20時'),denial,null],
+  [post,question+' 服の色は何色？',denial,null],
+  ['ただいま！',question,denial,null],
+  [post,'「待ち合わせ」を書いたら楽しいけど、どこに行けばいい？',denial,null]
+ ]){
+  let c={post_id:'test-post',comment_id:'topic-check',username:'guest',post_text:source,comment_text:comment,status:'generating',generation_attempts:3};
+  const s={enabled:true,mode:'draft',start_time:'00:00',end_time:'00:00',weekdays:[0,1,2,3,4,5,6],use_history:false,tones:['cute'],max_chars:180,custom_prompt:'',ai_provider:provider,openai_ready:true};
+  const inputs=[];secrets.GEMINI_API_KEY='topic-test';
+  globalThis.fetch=async(url,opts={})=>{
+   url=String(url);const b=typeof opts.body==='string'?JSON.parse(opts.body):{};
+   if(url.includes('auth/v1/user'))return response({id:'owner'});
+   if(url.includes('rpc/hanako_reply_lock'))return response(true);
+   if(url.includes('rpc/hanako_reply_claim'))return response(c);
+   if(url.includes('hanako_reply_settings'))return response([s]);
+   if(url.includes('hanako_reply_comments')){if(opts.method==='PATCH')c={...c,...b};return response(url.includes('comment_id=eq.topic-check')?[c]:[]);}
+   if(url.includes('/me?'))return response({id:'threads-owner',username:'hana'});
+   if(url.includes('/me/threads?'))return response({data:[{id:'test-post'}]});
+   if(url.includes('generativelanguage.googleapis.com')||url.includes('api.openai.com')){
+    inputs.push(JSON.parse(provider==='gemini'?b.contents[0].parts[0].text:b.input));
+    return provider==='gemini'?response({candidates:[{finishReason:'STOP',content:{parts:[{text:bad}]}}]}):response({status:'completed',output:[{type:'message',content:[{type:'output_text',text:bad}]}]});
+   }
+   throw Error('Unexpected request '+url);
+  };
+  try{
+   const r=await invoke({action:'run'});
+   assert.equal(inputs.length,3,comment);
+   assert.ok(inputs.every(input=>input.reply_time_jst?.time));
+   if(/デート|待ち合わせ/u.test(bad))assert.match(inputs[2].reply_retry_feedback,/対面・連絡に関する禁止表現.*引用/);
+   if(!expected){assert.equal(r.status,400);assert.equal(c.status,'failed');continue;}
+   assert.equal(r.status,200);assert.equal(c.status,'draft');assert.match(c.reply_text,expected);
+   assert.doesNotMatch(c.reply_text,/待ち合わせ|デート|会[おいうえ]|電話|時|待ってて|楽しみにしてて|https?:/);
+  }finally{delete secrets.GEMINI_API_KEY;}
+ }
+});
+
 test('夢に来たという報告で対面表現が続いても、禁止を緩めず安全な返答へ戻す',async()=>{
  for(const provider of ['openai','gemini']){
   let c={post_id:'test-post',comment_id:'dream-report',username:'guest',comment_text:'おはようございます😊\nまた、夢に愛にきてくれました、うれしいな！',commented_at:new Date().toISOString(),status:'generating'};
