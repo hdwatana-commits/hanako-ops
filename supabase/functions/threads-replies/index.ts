@@ -292,6 +292,7 @@ async function generateWithProvider(s: any,c: any,attempt=0): Promise<string> {
   const isInstagram=c.platform==='instagram';
   const contactTopic=isInstagram?'':threadContactTopic(c.comment_text,c.post_text);
   const greetingComment=String(c.comment_text||'').normalize('NFKC');
+  const christmasOnly=!isInstagram&&/^\s*merry\s+christmas[\s!.,♡♥\p{Extended_Pictographic}\uFE0F]*$/iu.test(greetingComment);
   const englishGreetingOnly=!isInstagram&&!/[?？❓❔⁉]/u.test(greetingComment)&&/^[\s\p{P}\p{S}\p{M}\u200D]*(?:it['’]s[ \t]+)?nice[ \t]+to[ \t]+meet[ \t]+you(?:[ \t]+too)?[\s\p{P}\p{S}\p{M}\u200D]*$/iu.test(greetingComment);
   const threadContext=isInstagram?{same_post_history:[],thread_ancestors:[],answered_questions:[],context_enabled:false}:await loadThreadContext(db,owner(),c,s.use_history);
   const history=isInstagram ? (c.instagram_history||[]) : s.use_history ? await db(`hanako_reply_comments?${filter()}&username=eq.${encodeURIComponent(c.username)}&comment_id=neq.${encodeURIComponent(c.comment_id)}&commented_at=lte.${encodeURIComponent(c.commented_at||new Date().toISOString())}&order=commented_at.desc&limit=20&select=comment_id,comment_text,reply_text,post_text,commented_at,status,reply_id`) : [];
@@ -404,6 +405,9 @@ ${INSTAGRAM_PROMPT}\nnickname_requested_nowがtrueなら、今のコメントで
     return [answer+'\n毎日お話ししてくれてありがとう☺️',answer].find(text=>!rejectionReason(text))||'';
   };
   const englishGreetingFallback=(rejected:string)=>{
+    if(christmasOnly&&attempt===2&&wrongReplyLanguage(c.comment_text,rejected)){
+      return ['Merry Christmas to you too! 🎄💕','Thank you for the Christmas wishes! 🥰🎄'].find(t=>!rejectionReason(t))||'';
+    }
     if(isInstagram||attempt!==2||!englishGreetingOnly||!wrongReplyLanguage(c.comment_text,rejected))return '';
     // Only an isolated English greeting may use this recovery. Every candidate
     // still has to pass the same language, length, repetition and contact checks.
@@ -417,11 +421,12 @@ ${INSTAGRAM_PROMPT}\nnickname_requested_nowがtrueなら、今のコメントで
   if(attempt===2&&!isInstagram)instructions+=' 最初に宛名や@メンションを書かない。対面や連絡への誘いは、相手の言葉や禁止された表現を引用せず、コメントをくれた気持ちに直接返す。記事やSNSへの誘導も書かない。public_profileは質問に答えるために必要な情報だけ使う。';
   if(attempt===2&&isInstagram)instructions+=' 明るい褒め言葉には、相手が拾った具体的なポイントに、照れや軽い冗談で少しドキッとする一言を返す。まじめな話や質問は内容に合わせる。';
   // Apply after the final-attempt prompt replacement so language never loses priority.
+  if(christmasOnly)instructions+=' Reply to the Christmas greeting in English only, with no Japanese or translation.';
   if(contactTopic==='quoted')instructions+='\n相手は自分で書き入れた言葉を引用して楽しんでいる。その言葉を繰り返さず、元投稿とコメントに共通する具体的な話題を拾って一緒に楽しむ。誘いや宣伝にはつなげない。';
   if(contactTopic==='announcement')instructions+='\n相手が聞いているのは元投稿で予告した企画。個人的な約束を肯定せず、投稿のお知らせのことだと直接答え、反応を喜ぶ。相手の誘いの単語は否定や引用にも書かない。時刻は書かず、これからの予定や公開済みかどうかを断定しない。宣伝しない。';
   instructions+='\n【通話への誘い】直接やり取りする誘いには、コメント内でのやり取りだけにしていることを温かく伝える。断る場合も、誘われた手段の名前を繰り返さず、相手の気持ちを受け止める。「気持ちだけ受け取る」で終わらず、ここでお話ししたいと伝えてよい。別の質問がある場合はそれにも答える。';
   instructions+='\n【迎えや同行の話】迎えに行く・GPSで見つける・エスコート等を持ちかけられても、実際に来てもらう、店の前で待つ、居場所を知らせる等の約束にしない。相手の優しい気持ちとして受け止め、迎えの表現は引用しない。同時に記事への感想や心配・質問があれば、そちらへ先に答える。noteを読んだお礼や内容の質問への回答は、新しい購入依頼と区別し、上限時でも短く自然に感謝を返してよい。未確認の記事内容や公開・再投稿の結果を保証しない。';
-  const outputLanguage=replyLanguageHint(c.comment_text)==='ja'?'Japanese':attempt===2&&englishGreetingOnly?'English':replyLanguageHint(c.comment_text)==='latin'&&/\bmerci\b/iu.test(c.comment_text)?'French':null;
+  const outputLanguage=replyLanguageHint(c.comment_text)==='ja'?'Japanese':attempt===2&&(englishGreetingOnly||christmasOnly)?'English':replyLanguageHint(c.comment_text)==='latin'&&/\bmerci\b/iu.test(c.comment_text)?'French':null;
   instructions+='\nOUTPUT LANGUAGE — highest priority on every attempt: '+(outputLanguage?'Write the entire reply in '+outputLanguage+'. ':'Identify the exact language of current_comment and write the entire reply in that same language. Latin script does not mean English. ')
     +'The Japanese profile, source post, history, retry feedback and examples are context only and must not determine the output language. Do not add a Japanese translation to a foreign-language reply. Answer the actual current comment; output only the reply text.';
   if(!isInstagram)instructions+='\n【今回の返し方】過去の自分の返信は口調の見本ではない。reply_variety_context.avoid_reply_patternsにある反応や締めは、語尾や絵文字を替えても使わない。まず今の質問に答える。褒められたら相手が気づいた部分を一つ拾い、短いお礼なら一言で十分。照れやからかいを毎回挟まず、呼び名で始める第二段落を習慣にしない。似たやり取りが続いたら、投稿や会話のまだ触れていない具体的な点に移る。無理に質問や誘導を足さない。';
@@ -794,7 +799,26 @@ async function reconcileUncertainReplies() {
   const history=await db(`hanako_reply_comments?${filter()}&is_owner=eq.true&parent_id=in.(${ids})&select=user_id,comment_id,post_id,parent_id,comment_text,commented_at,is_owner&limit=100`);
   if(history.length>=100)return;
   for(const c of pending){
-    const match=verifiedOwnerReply(c,history);
+    let match=verifiedOwnerReply(c,history);
+    if(!match&&!c.reply_runtime.remote_checked_at&&!history.some((r:any)=>r.parent_id===c.comment_id)){
+      let containerStatus='UNKNOWN',directStatus='UNKNOWN';
+      try{
+        const container=await meta(c.container_id,{fields:'id,status'});
+        containerStatus=container.status||'UNKNOWN';
+      }catch{}
+      try{
+        const page=await meta(c.comment_id+'/replies',{fields:'id,text,timestamp,is_reply_owned_by_me,replied_to',limit:'50'});
+        if(Array.isArray(page.data)&&!page.paging?.next){
+          const owned=page.data.filter((r:any)=>r.is_reply_owned_by_me===true);
+          directStatus=owned.length?'OWNER_REPLY':'NONE';
+          if(owned.length===1&&owned[0].replied_to?.id===c.comment_id){
+            const r=owned[0];
+            match=verifiedOwnerReply(c,[{user_id:c.user_id,post_id:c.post_id,is_owner:true,parent_id:r.replied_to.id,comment_id:r.id,comment_text:r.text,commented_at:r.timestamp}]);
+          }
+        }
+      }catch{}
+      if(!match)await db(`hanako_reply_comments?${filter()}&comment_id=eq.${encodeURIComponent(c.comment_id)}&status=eq.uncertain&reply_id=is.null&container_id=eq.${encodeURIComponent(c.container_id)}`,'PATCH',{reply_runtime:{...c.reply_runtime,remote_checked_at:new Date().toISOString(),container_status:containerStatus,direct_status:directStatus}});
+    }
     if(!match)continue;
     await db(`hanako_reply_comments?${filter()}&comment_id=eq.${encodeURIComponent(c.comment_id)}&status=eq.uncertain&container_id=eq.${encodeURIComponent(c.container_id)}&reply_id=is.null`,'PATCH',{
       status:'published',reply_id:match.comment_id,reply_published_at:match.commented_at,error:'',next_attempt_at:null,reply_retry_once:false,

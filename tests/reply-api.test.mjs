@@ -964,7 +964,7 @@ test('GeminiとOpenAIは英語コメントへの日本語候補を破棄し英�
 });
 
 test('両AIが3回日本語を生成しても独立した英語の初対面挨拶だけは検証済み英語へ戻す',async()=>{
- for(const provider of ['gemini','openai'])for(const comment of ['Nice to meet you 💕▓▓','It’s nice to meet you too 😊'])for(const modelText of ['トナカイの格好をして待ってるね♡\nここでたくさんお話ししようね。','出会えて嬉しいな♡\nその優しい気持ち、しっかり受け取るね☺️']){
+ for(const provider of ['gemini','openai'])for(const comment of ['Nice to meet you 💕▓▓','It’s nice to meet you too 😊','Merry Christmas♡'])for(const modelText of ['トナカイの格好をして待ってるね♡\nここでたくさんお話ししようね。','出会えて嬉しいな♡\nその優しい気持ち、しっかり受け取るね☺️']){
   const s={enabled:true,mode:'draft',start_time:'00:00',end_time:'00:00',weekdays:[0,1,2,3,4,5,6],use_history:false,tones:['cute'],max_chars:180,custom_prompt:'',ai_provider:provider,openai_ready:true};
   let c={post_id:'test-post',comment_id:'english-greeting-final',username:'guest',comment_text:comment,post_text:'トナカイの衣装のお話だよ',status:'generating'};let generations=0,publicationRequests=0;
   secrets.GEMINI_API_KEY='test-english-greeting';
@@ -980,7 +980,7 @@ test('両AIが3回日本語を生成しても独立した英語の初対面挨�
    }
    throw Error('Unexpected request '+url);
   };
-  try{const result=await invoke({action:'run'});assert.equal(result.status,200,JSON.stringify(await result.json()));assert.equal(generations,3);assert.equal(publicationRequests,0);assert.equal(c.status,'draft');assert.equal(c.reply_text,'Nice to meet you too 💕\nI’m glad you said hello!');}finally{delete secrets.GEMINI_API_KEY;}
+  try{const result=await invoke({action:'run'});assert.equal(result.status,200,JSON.stringify(await result.json()));assert.equal(generations,3);assert.equal(publicationRequests,0);assert.equal(c.status,'draft');assert.equal(c.reply_text,comment.startsWith('Merry')?'Merry Christmas to you too! 🎄💕':'Nice to meet you too 💕\nI’m glad you said hello!');}finally{delete secrets.GEMINI_API_KEY;}
  }
 });
 
