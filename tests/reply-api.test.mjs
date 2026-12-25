@@ -980,7 +980,7 @@ test('両AIが3回日本語を生成しても独立した英語の初対面挨�
    }
    throw Error('Unexpected request '+url);
   };
-  try{const result=await invoke({action:'run'});assert.equal(result.status,200,JSON.stringify(await result.json()));assert.equal(generations,3);assert.equal(publicationRequests,0);assert.equal(c.status,'draft');assert.equal(c.reply_text,comment.startsWith('Merry')?'Merry Christmas to you too! 🎄💕':'Nice to meet you too 💕\nI’m glad you said hello!');}finally{delete secrets.GEMINI_API_KEY;}
+  try{const result=await invoke({action:'run'});assert.equal(result.status,200,JSON.stringify(await result.json()));assert.equal(generations,comment.startsWith('Merry')?0:3);assert.equal(publicationRequests,0);assert.equal(c.status,'draft');assert.equal(c.reply_text,comment.startsWith('Merry')?'Merry Christmas to you too! 🎄💕':'Nice to meet you too 💕\nI’m glad you said hello!');}finally{delete secrets.GEMINI_API_KEY;}
  }
 });
 

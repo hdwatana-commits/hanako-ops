@@ -357,6 +357,10 @@ ${INSTAGRAM_PROMPT}\nnickname_requested_nowがtrueなら、今のコメントで
     if(wrongInstagramReply(text,instagramAllowed))return 'Instagram案内';
     return '';
   };
+  if(christmasOnly){
+    const greeting=['Merry Christmas to you too! 🎄💕','Thank you for the Christmas wishes! 🥰🎄'].find(t=>!rejectionReason(t))||'';
+    if(greeting)return greeting;
+  }
   const retryFeedback=(text:string)=>{
     const reason=rejectionReason(text);
     if(!isInstagram&&reason==='対面・連絡に関する禁止表現')return '該当したチェック：'+reason+'。断る時も引用する時も、誘いの言葉や連絡手段を一切書かない。相手が楽しんでいる話題や質問への答えを、別の言葉で直接伝える。';
@@ -405,9 +409,6 @@ ${INSTAGRAM_PROMPT}\nnickname_requested_nowがtrueなら、今のコメントで
     return [answer+'\n毎日お話ししてくれてありがとう☺️',answer].find(text=>!rejectionReason(text))||'';
   };
   const englishGreetingFallback=(rejected:string)=>{
-    if(christmasOnly&&attempt===2&&wrongReplyLanguage(c.comment_text,rejected)){
-      return ['Merry Christmas to you too! 🎄💕','Thank you for the Christmas wishes! 🥰🎄'].find(t=>!rejectionReason(t))||'';
-    }
     if(isInstagram||attempt!==2||!englishGreetingOnly||!wrongReplyLanguage(c.comment_text,rejected))return '';
     // Only an isolated English greeting may use this recovery. Every candidate
     // still has to pass the same language, length, repetition and contact checks.
