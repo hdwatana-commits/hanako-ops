@@ -86,6 +86,61 @@
   $("newer").onclick=()=>changeChart(field,-6);
   $("sales").onclick=()=>changeChart(0,0);
   $("rewards").onclick=()=>changeChart(1,0);
+  function duration(ms) {
+    const minutes = Math.ceil(ms/60000);
+    if (minutes < 60) return "約"+minutes+"分";
+    if (minutes < 1440) return "約"+Math.floor(minutes/60)+"時間"+(minutes%60 ? minutes%60+"分" : "");
+    const hours = Math.ceil(minutes/60);
+    return "約"+Math.floor(hours/24)+"日"+(hours%24 ? hours%24+"時間" : "");
+  }
+  function remaining(account) {
+    const j = account.followJob;
+    // 再確認で相互フォローに変わった人も除いたPCの最新の対象数を優先。
+    if (account.follow?.complete && valid(account.follow.targets)) return account.follow.targets;
+    if (valid(j.targetCount) && valid(j.processed) && valid(j.skipped))
+      return Math.max(0,j.targetCount-j.processed-j.skipped);
+    return null;
+  }
+  function forecast(account, synced, stale) {
+    const j = account.followJob, left = remaining(account);
+    if (stale) return ["同期待ち","前回の同期時点の人数です。"];
+    if (j.state !== "running") return [status[j.state] || "待機中",""];
+    if (left === 0) return ["確認中","最後の処理結果を確認しています。"];
+    // 以前の実行分を含む累計ではなく、この実行の開始から同期時点までのペースを使う。
+    const elapsed = synced - Date.parse(j.at);
+    const handled = valid(j.processed) && valid(j.skipped) ? j.processed+j.skipped : 0;
+    if (!handled || !valid(left) || !(elapsed>0)) return ["計算中","処理が進むと目安を表示します。"];
+    const ms = elapsed / handled * left;
+    const end = new Date(synced+ms);
+    if (!Number.isFinite(end.getTime())) return ["計算中",""];
+    const when = end.toLocaleString("ja-JP",{timeZone:"Asia/Tokyo",month:"long",day:"numeric",hour:"numeric",
+      ...(ms<86400000 ? {minute:"2-digit"} : {}),hourCycle:"h23"});
+    return [duration(ms),"終了見込み　"+when+"ごろ（日本時間）"];
+  }
+  function renderUnfollow(rows, stale) {
+    const jobs = rows.filter(a=>a.followJob?.phase==="unfollow");
+    $("unfollow").hidden = !jobs.length;
+    $("unfollow").replaceChildren(...jobs.map(a=>{
+      const j = a.followJob;
+      const card = node("article","","unfollow-card");
+      const title = node("div","","row");
+      const active = ["running","retry","stopping"].includes(j.state);
+      title.append(node("h3","フォロー解除"),node("span",(stale && active ? "前回は" : "")+(status[j.state] || "不明"),
+        "badge "+(stale || ["error","retry"].includes(j.state) ? "warn" : active ? "running" : "")));
+      const [estimate,detail] = forecast(a,Date.parse(data.synced_at),stale);
+      const numbers = node("div","","estimate");
+      for (const [label,value] of [[stale ? "前回の残り人数" : "残り人数",fmt(remaining(a),"人")],["完了まで",estimate]]) {
+        const item = node("div");
+        item.append(node("span",label),node("strong",value));
+        numbers.append(item);
+      }
+      card.append(title,node("p",roomName(a),"room-name"),numbers);
+      if (detail) card.append(node("p",detail,"finish"));
+      if (!stale && j.state==="running" && estimate.startsWith("約"))
+        card.append(node("p","今回の平均ペースでPCを連続稼働した場合の目安です。","note"));
+      return card;
+    }));
+  }
   function jobCard(account, isFollow, stale) {
     const j = isFollow ? account.followJob : account.productJob;
     const f = account.follow || {};
@@ -104,7 +159,7 @@
       progress.value = Math.min(j.targetCount, (j.processed || 0) + (j.skipped || 0));
       progress.setAttribute("aria-label","処理済み（保留を含む）");
       const unit = isFollow ? "人":"件";
-      const action = isFollow ? "解除" : j.phase === "deleting" ? "削除" : "確認";
+      const action = j.phase === "unfollow" ? "解除" : j.phase === "deleting" ? "削除" : "確認";
       div.append(progress,node("p",action+" "+fmt(j.processed)+" / "+qty(j.targetCount,unit)+
         (valid(j.skipped)?"　保留 "+qty(j.skipped,unit):"")));
     } else if (j && valid(j.processed)) {
@@ -135,6 +190,7 @@
       return button;
     }));
     const current = new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Tokyo",year:"numeric",month:"2-digit"}).format(new Date());
+    renderUnfollow(rows,stale);
     $("summary").textContent = month.replace("-","年")+"月　"+(selection ? roomName(rows[0]) : rows.length+"アカウント合計");
     renderTrend(rows,month);
     $("metrics").replaceChildren(...metrics.map(([key,label,unit])=>{
@@ -159,7 +215,7 @@
   function reset(message,login=false) {
     data=null; selection=""; offset=0; field=0;
     $("dashboard").hidden=true;
-    for(const id of ["jobs","rooms","metrics","summary","bars","scope","range","sum","sum-label"]) $(id).replaceChildren();
+    for(const id of ["jobs","rooms","metrics","summary","bars","scope","range","sum","sum-label","unfollow"]) $(id).replaceChildren();
     $("notice").textContent=message;
     $("login").hidden=!login;
   }

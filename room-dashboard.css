@@ -49,6 +49,15 @@ p{font-size:13px;color:#6b5e68;line-height:1.7;margin:8px 0}
 .metric small{display:block;font-size:11px;margin-top:5px}
 .metric:nth-child(n+5) strong{font-size:clamp(15px,4.4vw,22px)}
 article{margin-bottom:10px}
+#unfollow{margin-top:16px}
+.unfollow-card .room-name{margin:5px 0 10px;overflow-wrap:anywhere}
+.estimate{display:grid;grid-template-columns:1fr 1.2fr;text-align:center;border-radius:12px;background:#edf8f4;padding:12px 0;color:#17624f}
+.estimate div{padding:0 4px}
+.estimate div+div{border-left:1px solid #c5e4d9}
+.estimate span{display:block;font-size:12px}
+.estimate strong{display:block;font-size:clamp(17px,5.3vw,23px);margin-top:3px;letter-spacing:-.03em;overflow-wrap:anywhere}
+.unfollow-card .finish{color:#483a43;font-weight:650;margin:10px 0 0}
+.unfollow-card .note{margin:4px 0 0}
 .row strong{font-size:14px;overflow-wrap:anywhere}
 .job{margin-top:14px;border-top:1px solid #efe7eb;padding-top:13px}
 .job p{font-size:14px;margin-bottom:0;color:#51404c}
