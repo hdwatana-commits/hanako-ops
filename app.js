@@ -1678,7 +1678,19 @@ function getActiveViewName() {
 }
 
 function bindNavigation() {
-  document.querySelectorAll(".nav-tab").forEach((tab) => {
+  const cleaner = document.querySelector("#roomCleanerLink");
+  const help = document.querySelector("#roomCleanerHelp");
+  if (cleaner && help && /^Win/i.test(navigator.userAgentData?.platform || navigator.platform)) {
+    cleaner.hidden = false;
+    let hideTimer;
+    cleaner.addEventListener("click", () => {
+      help.hidden = false;
+      window.clearTimeout(hideTimer);
+      hideTimer = window.setTimeout(() => { help.hidden = true; }, 20000);
+    });
+    help.querySelector("button").addEventListener("click", () => { help.hidden = true; });
+  }
+  document.querySelectorAll(".nav-tab[data-view]").forEach((tab) => {
     tab.addEventListener("click", () => activateView(tab.dataset.view));
   });
   document.querySelectorAll("[data-open-view]").forEach((button) => {

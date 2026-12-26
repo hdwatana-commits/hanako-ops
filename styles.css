@@ -2402,6 +2402,38 @@ select:focus-visible,
   color: var(--rose-dark);
 }
 
+#roomCleanerLink[hidden], #roomCleanerHelp[hidden] { display: none; }
+#roomCleanerLink { text-decoration: none; }
+#roomCleanerLink > span:last-child span { color: var(--rose-dark); font-size: .85em; }
+#roomCleanerHelp {
+  position: fixed;
+  z-index: 1200;
+  bottom: 88px;
+  right: 16px;
+  width: min(340px, calc(100vw - 32px));
+  padding: 18px;
+  border-radius: 16px;
+  border: 1px solid #edcedd;
+  background: #fff;
+  box-shadow: 0 10px 32px #46233124;
+  font-size: 14px;
+  line-height: 1.6;
+}
+#roomCleanerHelp p { margin: 6px 0 10px; }
+#roomCleanerHelp a { color: var(--rose-dark); font-weight: 700; }
+#roomCleanerHelp button { float: right; min-height: 28px; padding: 0 7px; font-size: 20px; border: 0; background: transparent; }
+@media (min-width: 1121px) {
+  .sidebar:has(#roomCleanerLink:not([hidden])) { overflow-y: auto; }
+}
+@media (max-width: 1120px) {
+  .nav-tabs:has(#roomCleanerLink:not([hidden])) {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+  }
+  #roomCleanerLink > span:last-child span { display: none; }
+}
+
 .side-panel {
   margin: 26px 6px 0;
 }
