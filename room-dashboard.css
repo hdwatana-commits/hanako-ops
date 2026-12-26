@@ -17,7 +17,28 @@ h3{font-size:15px}
 p{font-size:13px;color:#6b5e68;line-height:1.7;margin:8px 0}
 #notice.warn{color:#93521e}
 .rooms{display:flex;flex-wrap:wrap;gap:6px;margin-top:18px;overflow-wrap:anywhere}
-.rooms button{max-width:100%}
+.rooms button{max-width:100%;font-size:13px;padding:9px 12px;overflow-wrap:anywhere}
+.row small{font-size:11px;color:#756570;overflow-wrap:anywhere}
+#trend{--accent:#943760;--tint:#da94b0;background:white;border:1px solid #eddfe5;border-radius:16px;padding:14px;margin-top:16px}
+#trend.reward{--accent:#126950;--tint:#7bbdab}
+.switch{display:flex;border-radius:12px;background:#f7f1f4;padding:3px}
+.switch button{border:none;border-radius:10px;background:transparent;min-height:37px;font-size:13px;padding:8px 13px}
+.switch button[aria-pressed=true]{background:var(--accent)}
+#scope{font-weight:650;overflow-wrap:anywhere;margin:6px 0 9px}
+.period{font-size:13px;font-weight:650;border-block:1px solid #f2e7ec;gap:2px}
+.period button{border:0;padding:6px 2px;font-size:13px;color:var(--accent);border-radius:6px}
+.period button:disabled{opacity:.4}
+#bars{margin:12px 0;display:grid;gap:5px}
+.bar{display:grid;grid-template-columns:34px minmax(16px,1fr) 100px;align-items:center;gap:8px;min-height:26px;font-size:13px;color:#695664;overflow-wrap:anywhere}
+.bar b{text-align:right;color:#45313f;font-weight:600}
+.bar.latest,.bar.latest b,.sum strong{color:var(--accent);font-weight:750}
+.track,.track div{height:11px;background:#f5f1f3;border-radius:4px}
+.track div{background:var(--tint)}
+.latest .track div{background:var(--accent)}
+.sum{border-top:1px solid #f2e7ec;padding-top:12px;font-size:13px;font-weight:600;flex-wrap:wrap}
+.sum strong{font-size:21px}
+#chart-note{color:#874519;margin-bottom:0}
+@media(max-width:420px){.rooms button{flex:1 1 100%;border-radius:12px}.row:has(>small){flex-direction:column;align-items:flex-start;gap:3px}}
 .metrics{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
 .metric,article{background:white;border:1px solid #eddfe5;padding:14px;border-radius:16px;min-width:0}
 .metric{grid-column:span 3}

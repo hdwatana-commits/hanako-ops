@@ -6,10 +6,10 @@
   <meta name="theme-color" content="#fff8f8">
   <meta name="referrer" content="no-referrer">
   <title>ROOM整理 | Hanako Style Studio</title>
-  <link rel="stylesheet" href="room-dashboard.css?v=447">
+  <link rel="stylesheet" href="room-dashboard.css?v=448">
   <script src="config.js?v=222"></script>
   <script src="cloud-sync.js?v=307"></script>
-  <script defer src="room-dashboard.js?v=447"></script>
+  <script defer src="room-dashboard.js?v=448"></script>
 </head>
 <body>
   <header><a href="./index.html">‹ OPSに戻る</a><span>閲覧専用</span></header>
@@ -22,6 +22,24 @@
       <h2 id="summary"></h2>
       <section class="metrics" id="metrics"></section>
       <p class="note" id="note"></p>
+      <section id="trend" aria-label="月別の実績" hidden>
+        <div class="row">
+          <h3>月別の実績</h3>
+          <div class="switch" role="group" aria-label="グラフの項目">
+            <button id="sales" aria-pressed="true">売上</button>
+            <button id="rewards" aria-pressed="false">報酬額</button>
+          </div>
+        </div>
+        <p id="scope"></p>
+        <div class="row period">
+          <button id="older" aria-label="前の6か月">‹ 前へ</button>
+          <span id="range"></span>
+          <button id="newer" aria-label="次の6か月">次へ ›</button>
+        </div>
+        <div id="bars"></div>
+        <div class="row sum" aria-live="polite"><span id="sum-label"></span><strong id="sum"></strong></div>
+        <p class="note" id="chart-note" hidden></p>
+      </section>
       <h2>整理の進み具合</h2>
       <div id="jobs"></div>
       <p class="note">画面を開いている間は30秒ごとに同期結果を確認します。整理の開始・停止や楽天ROOMからの実績取得はPCで行ってください。</p>

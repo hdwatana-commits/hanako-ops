@@ -20,6 +20,72 @@
     collecting:"商品一覧の取得",checking:"商品調査",deleting:"商品削除",reconcile:"削除結果の確認"};
   const status = {running:"実行中",retry:"再試行待ち",stopping:"停止中",stopped:"停止済み",done:"完了",error:"要確認"};
   let selection = "", data = null, serial = 0;
+  let field = 0, offset = 0;
+  const roomName = a => typeof a.displayName === "string" && a.displayName.trim() || a.owner;
+  function monthIndex(key) {
+    if (!/^20\d{2}-(0[1-9]|1[0-2])$/.test(key)) return null;
+    return Number(key.slice(0,4))*12 + Number(key.slice(5))-1;
+  }
+  const monthLabel = i => Math.floor(i/12)+"/"+String(i%12+1).padStart(2,"0");
+  function renderTrend(rows, month) {
+    const end = monthIndex(month);
+    const rooms = rows.map(a => ({...a, first:monthIndex(a.start)}));
+    const starts = rooms.filter(a=>a.first!==null && a.first<=end && a.series?.length).map(a=>a.first);
+    $("trend").hidden = end===null || !starts.length;
+    if ($("trend").hidden) {
+      $("bars").replaceChildren();
+      return;
+    }
+    const first = Math.min(...starts);
+    if (end-offset<first) offset=0;
+    const to = end-offset, from = Math.max(first,to-5);
+    const bars = [];
+    let partial = false;
+    for (let i=from;i<=to;i++) {
+      const active = rooms.filter(a=>a.first===null || a.first<=i);
+      const amounts = active.map(a=>{
+        // PCの旧版で更新された今月の値も、上の実績カードと合わせる。
+        if (i===end) return field ? a.monthlyReward : a.monthly;
+        return a.first===null ? null : a.series?.[i-a.first]?.[field];
+      }).filter(valid);
+      const incomplete = amounts.length<active.length;
+      partial ||= incomplete;
+      bars.push({i,incomplete,amount:amounts.length ? amounts.reduce((x,y)=>x+y,0) : null});
+    }
+    $("trend").classList.toggle("reward",field===1);
+    $("scope").textContent = selection ? roomName(rows[0]) : "全ROOM合計";
+    $("sales").setAttribute("aria-pressed",String(field===0));
+    $("rewards").setAttribute("aria-pressed",String(field===1));
+    $("older").disabled = from===first;
+    $("newer").disabled = offset===0;
+    $("range").textContent = monthLabel(from)+(from===to?"":" 〜 "+monthLabel(to));
+    const amounts = bars.map(b=>b.amount).filter(valid);
+    const max = Math.max(1,...amounts);
+    $("bars").replaceChildren(...bars.map(({i,incomplete,amount})=>{
+      const row = node("div","","bar"+(i===end?" latest":""));
+      const track = node("div","","track"), fill = node("div");
+      track.setAttribute("aria-hidden","true");
+      fill.style.width = amount ? "max(2px, "+amount/max*100+"%)" : "0";
+      track.append(fill);
+      row.append(node("span",(i%12+1)+"月"),track,node("b",fmt(amount,"円")+(valid(amount)&&incomplete?"※":"")));
+      return row;
+    }));
+    $("sum-label").textContent = "表示期間の"+(partial && amounts.length?"小計":"合計");
+    $("sum").textContent = amounts.length ? fmt(amounts.reduce((x,y)=>x+y,0),"円") : "—";
+    $("chart-note").hidden = !partial;
+    $("chart-note").textContent = "未取得分は集計に含めません。※ は一部のROOMのみ取得、— は未取得です。";
+  }
+  function changeChart(key,step) {
+    if (!data) return;
+    field=key;
+    offset=Math.max(0,offset+step);
+    const {accounts,month}=data.snapshot;
+    renderTrend(accounts.filter(a=>!selection||a.owner===selection),month);
+  }
+  $("older").onclick=()=>changeChart(field,6);
+  $("newer").onclick=()=>changeChart(field,-6);
+  $("sales").onclick=()=>changeChart(0,0);
+  $("rewards").onclick=()=>changeChart(1,0);
   function jobCard(account, isFollow, stale) {
     const j = isFollow ? account.followJob : account.productJob;
     const f = account.follow || {};
@@ -60,14 +126,17 @@
     if (!accounts.some(a => a.owner === selection)) selection = "";
     const rows = selection ? accounts.filter(a => a.owner === selection) : accounts;
     $("dashboard").hidden = false;
-    $("rooms").replaceChildren(...["", ...accounts.map(a=>a.owner)].map(owner => {
-      const button = node("button",owner || "すべて");
+    $("rooms").replaceChildren(...[null,...accounts].map(account => {
+      const owner = account?.owner || "";
+      const button = node("button",account ? roomName(account) : "全ROOM合計");
+      if (account && accounts.some(a=>a.owner!==owner && roomName(a)===roomName(account))) button.append(node("small"," @"+owner));
       button.setAttribute("aria-pressed",String(selection===owner));
       button.onclick=()=>{selection=owner;render();};
       return button;
     }));
     const current = new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Tokyo",year:"numeric",month:"2-digit"}).format(new Date());
-    $("summary").textContent = month.replace("-","年")+"月　"+(selection || rows.length+"アカウント合計");
+    $("summary").textContent = month.replace("-","年")+"月　"+(selection ? roomName(rows[0]) : rows.length+"アカウント合計");
+    renderTrend(rows,month);
     $("metrics").replaceChildren(...metrics.map(([key,label,unit])=>{
       const values = rows.map(a=>a[key]).filter(valid);
       const item = node("div","","metric");
@@ -80,16 +149,17 @@
     $("jobs").replaceChildren(...rows.map(a=>{
       const article = node("article");
       const heading = node("div","","row");
-      heading.append(node("strong",a.owner));
+      heading.append(node("strong",roomName(a)));
+      if(roomName(a)!==a.owner)heading.append(node("small","@"+a.owner));
       article.append(heading,node("p","実績取得 "+date(a.metricsAt)+"　売上・報酬 "+date(a.salesAt),"note"),
         jobCard(a,false,stale),jobCard(a,true,stale));
       return article;
     }));
   }
   function reset(message,login=false) {
-    data=null; selection="";
+    data=null; selection=""; offset=0; field=0;
     $("dashboard").hidden=true;
-    for(const id of ["jobs","rooms","metrics","summary"]) $(id).replaceChildren();
+    for(const id of ["jobs","rooms","metrics","summary","bars","scope","range","sum","sum-label"]) $(id).replaceChildren();
     $("notice").textContent=message;
     $("login").hidden=!login;
   }
