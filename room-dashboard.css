@@ -1,0 +1,39 @@
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+:root{font-family:-apple-system,"Yu Gothic UI",Meiryo,sans-serif;color:#382b33;background:#fbf7f8;font-variant-numeric:tabular-nums}
+body{margin:0}
+main,header{max-width:760px;margin:auto;padding:16px clamp(15px,4vw,26px)}
+header,.title,.row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+header{padding-top:max(16px,env(safe-area-inset-top));font-size:14px}
+header span,.badge{color:#756570;background:#f1e9ed;padding:4px 10px;border-radius:20px;font-weight:600;font-size:12px;white-space:nowrap}
+a{font-weight:700;color:#97375d;text-decoration:none}
+button{color:#763954;background:white;border:1px solid #e6cbd6;border-radius:22px;padding:9px 17px;font:inherit;font-size:14px;font-weight:650;cursor:pointer;min-height:42px}
+button[aria-pressed=true]{background:#943760;color:white;border-color:#943760}
+button:disabled{opacity:.6}
+h1,h2,h3,p{margin:0}
+h1{font-size:26px}
+h2{font-size:17px;margin:24px 0 12px;overflow-wrap:anywhere}
+h3{font-size:15px}
+p{font-size:13px;color:#6b5e68;line-height:1.7;margin:8px 0}
+#notice.warn{color:#93521e}
+.rooms{display:flex;flex-wrap:wrap;gap:6px;margin-top:18px;overflow-wrap:anywhere}
+.rooms button{max-width:100%}
+.metrics{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+.metric,article{background:white;border:1px solid #eddfe5;padding:14px;border-radius:16px;min-width:0}
+.metric{grid-column:span 3}
+.metric:nth-child(-n+2){background:#96365e;color:#fff;border-color:#96365e}
+.metric:nth-child(n+5){grid-column:span 2;padding:12px 8px;text-align:center}
+.metric span{display:block;font-size:12px;opacity:.9}
+.metric strong{display:block;margin-top:7px;font-size:clamp(18px,5vw,27px);overflow-wrap:anywhere;letter-spacing:-.02em}
+.metric small{display:block;font-size:11px;margin-top:5px}
+.metric:nth-child(n+5) strong{font-size:clamp(15px,4.4vw,22px)}
+article{margin-bottom:10px}
+.row strong{font-size:14px;overflow-wrap:anywhere}
+.job{margin-top:14px;border-top:1px solid #efe7eb;padding-top:13px}
+.job p{font-size:14px;margin-bottom:0;color:#51404c}
+.badge.running{background:#dcf4eb;color:#136650}
+.badge.warn{background:#ffefdd;color:#8c461d}
+progress{width:100%;height:9px;margin-top:8px;accent-color:#993961}
+.note{font-size:12px;margin:12px 1px}
+@media(max-width:360px){.metric{padding:10px}.metric span{font-size:11px}.metric:nth-child(n+5){padding:10px 3px}}
+@media(min-width:630px){.metrics{grid-template-columns:repeat(12,minmax(0,1fr))}.metric:nth-child(n+5){grid-column:span 4}.metric strong{font-size:21px}}

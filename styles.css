@@ -2404,6 +2404,18 @@ select:focus-visible,
 
 #roomCleanerLink[hidden], #roomCleanerHelp[hidden] { display: none; }
 #roomCleanerLink { text-decoration: none; }
+.room-dashboard-entry {
+  display: flex;
+  justify-content: space-between;
+  background: #fff3f7;
+  border: 1px solid #ebcbd7;
+  color: #923257;
+  padding: 14px 16px;
+  border-radius: 14px;
+  font-weight: 700;
+  text-decoration: none;
+  margin-bottom: 16px;
+}
 #roomCleanerLink > span:last-child span { color: var(--rose-dark); font-size: .85em; }
 #roomCleanerHelp {
   position: fixed;
@@ -2426,12 +2438,23 @@ select:focus-visible,
   .sidebar:has(#roomCleanerLink:not([hidden])) { overflow-y: auto; }
 }
 @media (max-width: 1120px) {
+  .sidebar:has(#roomCleanerLink:not([hidden])) { z-index: 45; }
   .nav-tabs:has(#roomCleanerLink:not([hidden])) {
     grid-template-columns: none;
     grid-auto-flow: column;
     grid-auto-columns: minmax(0, 1fr);
   }
   #roomCleanerLink > span:last-child span { display: none; }
+}
+@media (max-width: 600px) {
+  .nav-tabs .nav-tab[data-view="threads-replies"] > span:last-child { font-size: 0 !important; }
+  .nav-tabs .nav-tab[data-view="threads-replies"] > span:last-child::after { content: "返信"; font-size: 8px; }
+  .nav-tabs:has(#roomCleanerLink:not([hidden])) .nav-tab > span:last-child {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 8px;
+  }
 }
 
 .side-panel {

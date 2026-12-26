@@ -1689,6 +1689,12 @@ function bindNavigation() {
       hideTimer = window.setTimeout(() => { help.hidden = true; }, 20000);
     });
     help.querySelector("button").addEventListener("click", () => { help.hidden = true; });
+  } else if (cleaner) {
+    cleaner.href = "./room-dashboard.html";
+    cleaner.title = "ROOM整理の実績と進捗を見る";
+    cleaner.setAttribute("aria-label", "ROOM整理");
+    cleaner.lastElementChild.textContent = "整理";
+    cleaner.hidden = false;
   }
   document.querySelectorAll(".nav-tab[data-view]").forEach((tab) => {
     tab.addEventListener("click", () => activateView(tab.dataset.view));
@@ -6250,6 +6256,8 @@ function bindCloudSync() {
   };
 
   syncBtn.addEventListener("click", openModal);
+  const fromRoomDashboard = new URLSearchParams(location.search).get("room-sync") === "1";
+  if (fromRoomDashboard && !cloudSync.signedIn) openModal();
   syncBackdrop?.addEventListener("click", closeModal);
   closeSyncModal?.addEventListener("click", closeModal);
 
@@ -6259,6 +6267,7 @@ function bindCloudSync() {
     await runCloudAction(async () => {
       await cloudSync.signIn(String(form.get("email")).trim(), String(form.get("password")));
       await reconcileCloudData();
+      if (fromRoomDashboard) location.replace("./room-dashboard.html");
       loginForm.reset();
       renderCloudAccountUi();
       showSyncMessage("ログインして同期しました");
