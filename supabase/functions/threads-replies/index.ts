@@ -818,7 +818,17 @@ async function reconcileUncertainReplies() {
             match=verifiedOwnerReply(c,[{user_id:c.user_id,post_id:c.post_id,is_owner:true,parent_id:r.replied_to.id,comment_id:r.id,comment_text:r.text,commented_at:r.timestamp}]);
           }
         }
-      }catch{}
+      }catch(e){
+        if(containerStatus==='FINISHED'&&e instanceof ThreadsReadError&&[400,404].includes(e.status)){
+          try{
+            const me=await checkThreadsOwner();
+            const rows=await readRootConversation(c.post_id,c.commented_at);
+            if(rows.some((r:any)=>r.replied_to?.id===c.comment_id&&(r.is_reply_owned_by_me||r.username===me.username)))directStatus='OWNER_REPLY';
+            else if(rows.some((r:any)=>r.id===c.comment_id))directStatus='ROOT_ONLY';
+            else directStatus='UNAVAILABLE';
+          }catch{}
+        }
+      }
       if(!match)await db(`hanako_reply_comments?${filter()}&comment_id=eq.${encodeURIComponent(c.comment_id)}&status=eq.uncertain&reply_id=is.null&container_id=eq.${encodeURIComponent(c.container_id)}`,'PATCH',{reply_runtime:{...c.reply_runtime,remote_checked_at:new Date().toISOString(),container_status:containerStatus,direct_status:directStatus}});
     }
     if(!match)continue;
