@@ -815,8 +815,13 @@ test('直近2件だけを巡回し、生成前と送信直前の対象変更を�
 
 test('読み込みは最新100件とは別に順番待ち総件数を返す',async()=>{
  countResult=145;
- globalThis.fetch=async url=>{url=String(url);if(url.includes('auth/v1/user'))return response({id:'owner'});if(url.includes('hanako_reply_settings'))return response([{ai_connection:'default'}]);if(url.includes('/me/threads?'))return response({data:[{id:'p1'},{id:'p2'}]});if(url.includes('hanako_reply_comments')||url.includes('rpc/hanako_reply_fans'))return response([]);throw new Error('Unexpected request');};
- try {const result=await (await invoke({action:'load'})).json();assert.equal(result.queue_count,145);assert.equal(result.replies.length,0);assert.deepEqual(result.daily_counts,{date:'2026-10-10',automatic:12,legacy:3});}finally{countResult=0;}
+ let postReads=0,fanReads=0;
+ globalThis.fetch=async url=>{url=String(url);if(url.includes('/me/threads?'))postReads++;if(url.includes('rpc/hanako_reply_fans'))fanReads++;if(url.includes('auth/v1/user'))return response({id:'owner'});if(url.includes('hanako_reply_settings'))return response([{ai_connection:'default'}]);if(url.includes('/me/threads?'))return response({data:[{id:'p1'},{id:'p2'}]});if(url.includes('hanako_reply_comments')||url.includes('rpc/hanako_reply_fans'))return response([]);throw new Error('Unexpected request');};
+ try {const result=await (await invoke({action:'load'})).json();assert.equal(result.queue_count,145);assert.equal(result.replies.length,0);assert.deepEqual(result.daily_counts,{date:'2026-10-10',automatic:12,legacy:3});assert.equal(postReads,1);assert.equal(fanReads,1);
+   const fast=await (await invoke({action:'load',defer_fans:true})).json();
+   assert.equal(fast.fans,null);assert.equal(fast.queue_count,145);assert.equal(postReads,2);assert.equal(fanReads,1);
+   assert.deepEqual((await (await invoke({action:'load_fans'})).json()).fans,[]);assert.equal(fanReads,2);
+ }finally{countResult=0;}
 });
 
 

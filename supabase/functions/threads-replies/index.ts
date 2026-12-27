@@ -200,10 +200,8 @@ async function refreshFanProfile(username:string,current?:any,includeHistory=tru
   return profile;
 }
 async function updateComment(id: string,value: any) { if(['published','skipped','uncertain'].includes(value?.status)||(value?.status==='failed'&&value.next_attempt_at===null))value={...value,reply_retry_once:false};return db(`hanako_reply_comments?${filter()}&comment_id=eq.${encodeURIComponent(id)}`,'PATCH',value); }
-async function replyHealth(){const posts=await replyTargetPosts();return await db('rpc/hanako_reply_health','POST',{owner_id:owner(),post_ids:posts.map((p:any)=>p.id)})||{};}
-async function queueCount() {
-  if(!Deno.env.get('THREADS_ACCESS_TOKEN'))return 0;
-  const posts=await replyTargetPosts();
+async function replyHealth(posts:any[]){return await db('rpc/hanako_reply_health','POST',{owner_id:owner(),post_ids:posts.map((p:any)=>p.id)})||{};}
+async function queueCount(posts:any[]) {
   if(!posts.length)return 0;
   const query=`hanako_reply_comments?${filter()}&select=comment_id&is_owner=eq.false&container_id=is.null&reply_id=is.null&post_id=in.(${posts.map(p=>encodeURIComponent(p.id)).join(',')})&or=(status.eq.pending,and(status.eq.failed,generation_attempts.lt.3,next_attempt_at.not.is.null))`;
   const result=await fetch(`${env('SUPABASE_URL')}/rest/v1/${query}`,{method:'HEAD',headers:{apikey:env('SUPABASE_SERVICE_ROLE_KEY'),Authorization:`Bearer ${env('SUPABASE_SERVICE_ROLE_KEY')}`,Prefer:'count=exact'},signal:AbortSignal.timeout(45000)});
@@ -1226,9 +1224,22 @@ Deno.serve(async request=>{
       await db(`hanako_fan_profiles?${filter()}&username=eq.${encodeURIComponent(username)}`,'PATCH',{manual_notes:body.notes,use_notes:body.use_notes,...(body.nickname!==undefined?{manual_nickname:body.nickname}:{}),...(body.nickname_enabled!==undefined?{nickname_enabled:body.nickname_enabled}:{})});
       return respond({saved:true});
     }
-    if(body.action==='load') {const current=await settings();return respond({settings:current,effective_ai_provider:effectiveReplyProvider(current),ai_fallback_active:replyFallbackState(current)==='active',openai:{configured:await openaiConfigured(),ready:Boolean(current.openai_ready),model:OPENAI_LUNA_MODEL},profile:HANA_PROFILE,daily_activity:await db('rpc/hanako_daily_activity_get','POST',{owner_id:owner()}),daily_counts:await db('rpc/hanako_reply_daily_counts','POST',{owner_id:owner()}),queue_count:await queueCount(),health:await replyHealth(),connections:await connections(),fans:await db('rpc/hanako_reply_fans','POST',{owner_id:owner()}),
-      replies:await db(`hanako_reply_comments?${filter()}&status=neq.history&order=commented_at.desc&limit=100`),
-      connected:Boolean(Deno.env.get('THREADS_ACCESS_TOKEN')&&Deno.env.get('THREADS_USER_ID')&&await aiConfigured(current))});}
+    if(body.action==='load_fans')return respond({fans:await db('rpc/hanako_reply_fans','POST',{owner_id:owner()})});
+    if(body.action==='load') {
+      const settingsPromise=settings();
+      const targets=settingsPromise.then(current=>Deno.env.get('THREADS_ACCESS_TOKEN')?replyTargetPosts(current):[]);
+      const [current,configured,daily_activity,daily_counts,queue_count,health,keys,fans,replies]=await Promise.all([
+        settingsPromise,openaiConfigured(),db('rpc/hanako_daily_activity_get','POST',{owner_id:owner()}),
+        db('rpc/hanako_reply_daily_counts','POST',{owner_id:owner()}),targets.then(queueCount),targets.then(replyHealth),
+        connections(),body.defer_fans===true?null:db('rpc/hanako_reply_fans','POST',{owner_id:owner()}),
+        db(`hanako_reply_comments?${filter()}&status=neq.history&order=commented_at.desc&limit=100`)
+      ]);
+      const ready=aiProvider(current)==='gemini'?keys.some(k=>k.id===(current.ai_connection||'default')&&k.configured):configured;
+      return respond({settings:current,effective_ai_provider:effectiveReplyProvider(current),ai_fallback_active:replyFallbackState(current)==='active',
+        openai:{configured,ready:Boolean(current.openai_ready),model:OPENAI_LUNA_MODEL},profile:HANA_PROFILE,
+        daily_activity,daily_counts,queue_count,health,connections:keys,fans,replies,
+        connected:Boolean(Deno.env.get('THREADS_ACCESS_TOKEN')&&Deno.env.get('THREADS_USER_ID')&&ready)});
+    }
     if(body.action==='save') { const value:any=validateSettings(body.settings); const current=await settings();
       if(value.ai_provider && value.ai_provider!==aiProvider(current)) {
         if(value.ai_provider==='openai'&&(!await openaiConfigured()||!current.openai_ready))throw new Error('OpenAI APIキーを登録し、Lunaの接続テストを完了してください');
@@ -1255,7 +1266,11 @@ Deno.serve(async request=>{
         }
         if(active&&(!current.pinned_post_enabled||url!==current.pinned_post_url))value.pinned_started_at=new Date().toISOString();
       }
-      await updateSettings(value); if(value.ng_users!==undefined||value.ng_words!==undefined)await db('rpc/hanako_reply_apply_exclusions','POST',{owner_id:owner()}); return respond({saved:true}); }
+      await updateSettings(value);
+      const exclusionsChanged=['ng_users','ng_words'].some(k=>value[k]!==undefined&&JSON.stringify(value[k])!==JSON.stringify(current[k]??[]));
+      if(exclusionsChanged)await db('rpc/hanako_reply_apply_exclusions','POST',{owner_id:owner()});
+      return respond({saved:true,settings:value});
+    }
     if(body.action==='history') {
       const offset=Math.max(0,Math.min(100000,Number(body.offset)||0));
       return respond({history:await db(`hanako_reply_comments?${filter()}&username=eq.${encodeURIComponent(String(body.username))}&order=commented_at.desc&limit=50&offset=${Math.floor(offset)}`)});

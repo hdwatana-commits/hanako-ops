@@ -1,4 +1,4 @@
-const CACHE_NAME = "hanako-room-ops-v449";
+const CACHE_NAME = "hanako-room-ops-v450";
 const PERSISTENT_CACHES = new Set([CACHE_NAME, "hanako-private-photo-previews-v1"]);
 const APP_SHELL = [
   "./gif-replies.mjs?v=10", "./gif-reply-ui.mjs?v=10",
@@ -17,7 +17,7 @@ const APP_SHELL = [
   "./reel-captions.mjs?v=2", "./reel-caption-editor.mjs?v=4",
   "./reel-music.mjs?v=4",
   "./reel-maker.mjs?v=29", "./reel-engine.mjs", "./reel-maker.css?v=8",
-  "./threads-replies.js?v=70",
+  "./threads-replies.js?v=71",
   "./reply-analytics.mjs?v=2",
   "./fan-profile.mjs?v=9",
   "./fan-learning.mjs?v=2",

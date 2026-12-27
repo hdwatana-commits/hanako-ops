@@ -51,7 +51,8 @@ async function call(action,body={}) {
 }
 async function task(fn){if(busy)return;busy=true;section.setAttribute('aria-busy','true');try{await fn();}catch(e){status(e.message);}finally{busy=false;section.removeAttribute('aria-busy');}}
 async function load(){
-  const data=await call('load');loaded={...data,replies:[...new Map([...(data.replies||[]),...(data.health?.attention_replies||[]),...(data.health?.overdue_replies||[])].map(r=>[r.comment_id,r])).values()].sort((a,b)=>Date.parse(b.commented_at)-Date.parse(a.commented_at))};keyConnections=data.connections;gifPanel.load(data.settings.gif_reply);
+  status('返信設定と最新の状況を読み込んでいます…');
+  const data=await call('load',{defer_fans:true});loaded={...data,replies:[...new Map([...(data.replies||[]),...(data.health?.attention_replies||[]),...(data.health?.overdue_replies||[])].map(r=>[r.comment_id,r])).values()].sort((a,b)=>Date.parse(b.commented_at)-Date.parse(a.commented_at))};keyConnections=data.connections;gifPanel.load(data.settings.gif_reply);
   const aiSelect=form.elements.namedItem('ai_provider');aiSelect.value=data.settings.ai_provider||'gemini';aiSelect.querySelector('option[value="openai"]').disabled=!data.openai?.ready&&aiSelect.value!=='openai';
   const billingMessages={balance_empty:'OpenAIのクレジット残高がなくなりました。自動返信は待機中です。残高追加後、Lunaの接続テストで再開できます。',spend_limit:'OpenAIの利用金額上限に達しました。上限・月次リセットを確認後、Lunaの接続テストを実行してください。',billing_problem:'OpenAIの残高不足または課金・利用上限の問題を検知しました。請求画面を確認してください。',rate_limited:'OpenAIの一時的な利用制限を検知しました。自動返信中なら後で再試行します。接続テスト中なら時間をおいて再確認してください。'};
   const billingMessage=billingMessages[data.settings.openai_billing_status]||'';$('#replyBillingAlert').hidden=!billingMessage;$('#replyBillingAlert').textContent=billingMessage;
@@ -60,7 +61,7 @@ async function load(){
   $('#replyProfile').textContent=data.profile||'プロフィールを読み込めませんでした。';
   $('#replyTodayCount').textContent='今日の自動返信：'+(Number.isInteger(data.daily_counts?.automatic)?data.daily_counts.automatic+'件':'取得できませんでした')+'（日本時間・投稿完了分）';
   $('#replyTodayLegacy').hidden=!data.daily_counts?.legacy;$('#replyTodayLegacy').textContent='今日の追加前の投稿履歴：'+(data.daily_counts?.legacy||0)+'件（自動・手動の区別がないため、上の件数には含めていません）';
-  $('#replyQueueCount').textContent='順番待ち：'+(Number.isInteger(data.queue_count)?data.queue_count+'件':'取得できませんでした')+'（待機中＋自動再試行待ち。直近2件のポストが対象）';
+  $('#replyQueueCount').textContent='順番待ち：'+(Number.isInteger(data.queue_count)?data.queue_count+'件':'取得できませんでした')+'（待機中＋自動再試行待ち。読み込み時点）';
   $('#replyHealth').textContent=data.health&&Number.isInteger(data.health.overdue)?`返信予定時刻を超過：${data.health.overdue}件 · 動画準備：${data.health.preparing}件 · 要確認・保留：${data.health.attention}件`:'';
   $('#replyAiFallback').hidden=!data.ai_fallback_active;
   $('#replyAiFallback').textContent=data.ai_fallback_active?'Geminiの日次枠に達したため'+(data.openai?.ready?'OpenAI GPT-6 Lunaを使用中':'OpenAIの接続・残高の回復を待機中')+'。Geminiの再確認：'+new Date(data.settings.gemini_fallback_until).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo'}):'';
@@ -84,7 +85,26 @@ async function load(){
   $('#replyKeyFields').disabled=false;renderKeyState();
   status(`${data.settings.enabled?'有効':'停止中'} · ${data.settings.mode==='auto'?'自動投稿':'下書きのみ'} · ${data.connected?'API設定あり（接続の動作確認は今すぐ確認から）':'Threads・AIのサーバー設定が必要です'}${data.settings.last_error?' · '+data.settings.last_error:''}`);
   if(data.settings.live_scan?.last_checked)status($('#replyStatus').textContent+' · 使用中：'+((data.effective_ai_provider||data.settings.ai_provider)==='openai'?'OpenAI GPT-6 Luna':({default:'接続1',secondary:'接続2',third:'接続3'})[data.settings.ai_connection||'default'])+' · 最新コメント確認 '+new Date(data.settings.live_scan.last_checked).toLocaleTimeString('ja-JP',{timeZone:'Asia/Tokyo'}));
-  renderQueue();renderFans();
+  renderQueue();
+  if(loaded.fans===null){
+    $('#replyFans').replaceChildren();
+    if($('#replyFans').closest('details')?.open)void loadFans();
+  }else renderFans();
+}
+async function loadFans(){
+  const snapshot=loaded;
+  if(!snapshot||snapshot.fans!==null||snapshot.fetchingFans)return;
+  snapshot.fetchingFans=true;
+  const list=$('#replyFans');
+  list.textContent='順位を読み込んでいます…';
+  try{
+    const result=await call('load_fans');
+    if(snapshot!==loaded)return;
+    snapshot.fans=result.fans||[];
+    renderFans();
+  }catch(e){
+    if(snapshot===loaded)list.textContent=e.message+' 閉じて開くと再試行できます。';
+  }finally{snapshot.fetchingFans=false;}
 }
 function card(c){const article=document.createElement('article');article.className='reply-card';
   article.append(textNode('strong',c.username),textNode('small',`${new Date(c.commented_at).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo'})} · ${labels[c.status]||c.status}`),textNode('p',c.comment_text||'（テキストなし）'));
@@ -144,8 +164,29 @@ function updateDailyModeState(){
 }
 form.elements.namedItem('daily_mode').addEventListener('change',updateDailyModeState);
 setInterval(updateDailyModeState,60000);
-form.onsubmit=e=>{e.preventDefault();task(async()=>{const f=new FormData(form);await call('save',{settings:{enabled:f.has('enabled'),mode:f.get('mode'),ai_connection:f.get('ai_connection'),ai_provider:f.get('ai_provider'),start_time:f.get('start_time'),end_time:f.get('end_time'),weekdays:f.getAll('weekdays').map(Number),delay_minutes:5,delay_mode:form.elements.namedItem('delay_mode').value,daily_mode:f.has('daily_mode'),ng_users:String(f.get('ng_users')||'').split(/\r?\n/),ng_words:String(f.get('ng_words')||'').split(/\r?\n/),tones:f.getAll('tones'),adapt_tone:f.has('adapt_tone'),custom_prompt:f.get('custom_prompt'),pinned_post_enabled:f.has('pinned_post_enabled'),pinned_post_url:String(f.get('pinned_post_url')||''),post_limit:Number(f.get('post_limit')),max_chars:Number(f.get('max_chars')),use_history:f.has('use_history')}});await load();status('返信設定をクラウドに保存しました。');});};
-$('#replyFilter').onchange=renderQueue;$('#replySearch').oninput=renderFans;
+form.onsubmit=e=>{e.preventDefault();task(async()=>{
+  const f=new FormData(form);
+  const request={settings:{enabled:f.has('enabled'),mode:f.get('mode'),ai_connection:f.get('ai_connection'),ai_provider:f.get('ai_provider'),start_time:f.get('start_time'),end_time:f.get('end_time'),weekdays:f.getAll('weekdays').map(Number),delay_minutes:5,delay_mode:form.elements.namedItem('delay_mode').value,daily_mode:f.has('daily_mode'),ng_users:String(f.get('ng_users')||'').split(/\r?\n/),ng_words:String(f.get('ng_words')||'').split(/\r?\n/),tones:f.getAll('tones'),adapt_tone:f.has('adapt_tone'),custom_prompt:f.get('custom_prompt'),pinned_post_enabled:f.has('pinned_post_enabled'),pinned_post_url:String(f.get('pinned_post_url')||''),post_limit:Number(f.get('post_limit')),max_chars:Number(f.get('max_chars')),use_history:f.has('use_history')}};
+  status('返信設定を保存しています…');
+  const fields=$('#replyFields'),submit=form.querySelector('[type="submit"]');
+  fields.disabled=true;submit.disabled=true;
+  try{
+    const result=await call('save',request);
+    if(!result.saved)throw new Error('設定の保存を確認できませんでした。');
+    const saved=result.settings||request.settings;
+    Object.assign(loaded.settings,saved);
+    for(const name of ['pinned_post_url','ng_users','ng_words']){
+      const field=form.elements.namedItem(name);
+      if(field&&saved[name]!=null)field.value=Array.isArray(saved[name])?saved[name].join('\n'):saved[name];
+    }
+    const configured=saved.ai_provider==='openai'?loaded.openai?.ready:keyConnections?.some(k=>k.id===saved.ai_connection&&k.configured);
+    if(configured&&loaded.connected)$('#replyRun').disabled=false;
+    if(saved.gemini_fallback_until===null)$('#replyAiFallback').hidden=true;
+    status('返信設定をクラウドに保存しました。'+(saved.enabled?'有効':'停止中')+' · '+(saved.mode==='auto'?'自動投稿':'下書きのみ'));
+  }finally{fields.disabled=false;submit.disabled=false;updateDailyModeState();}
+});};
+$('#replyFilter').onchange=renderQueue;$('#replySearch').oninput=()=>{if(loaded?.fans)renderFans();};
+section.addEventListener('toggle',e=>{if(e.target.open&&e.target.contains($('#replyFans')))void loadFans();},true);
 $('#replyHistoryClose').onclick=()=>$('#replyHistoryPanel').hidden=true;
 $('#replyMore').onclick=()=>task(()=>showHistory(person,true));
 function renderKeyState(){
