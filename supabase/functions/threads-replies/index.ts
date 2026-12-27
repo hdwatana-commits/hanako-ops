@@ -387,6 +387,7 @@ ${INSTAGRAM_PROMPT}\nnickname_requested_nowがtrueなら、今のコメントで
       return alternatives.find(text=>!rejectionReason(text))||'';
     }
     const comment=String(c.comment_text||'');
+    if(/^(?:ところで[、, ]*)?DM(?:も|を)?(?:たまには)?見て(?:ね|よ|ほしい|欲しい)?(?:[（(]笑[）)])?[！!。\s]*$/iu.test(comment.trim()))return ['やり取りはここのコメントだけにしてるよ☺️\n声かけてくれてありがとう♡','ここでお話しするのが好きなんだ☺️ コメントで聞かせてね。'].find(text=>!rejectionReason(text))||'';
     const dreamReport=/夢.{0,25}(?:出て(?:き|くれ)|見た|見ました|来て(?:くれ|た)|愛に(?:き|来))/u.test(comment);
     const callRequest=/(?:ビデオ|音声)?(?:通話|電話)\s*(?:を|で)?\s*(?:してみ|し|でき|やっ|つな|繋).{0,12}(?:ませんか|ない[?？]|よう|たい|ほしい|欲しい|ますか|る[?？])/u.test(comment);
     if(!dreamReport&&!callRequest&&!/(?:会いたい|お会いしたい|会ってみたい|会おう|会えない|会えなく|デート|連絡先|電話したい|通話したい|DMして|LINE|L1NE|ライン|迎えに(?:行|い|来|き)|エスコート|お姫様抱っこ)/iu.test(comment))return '';
@@ -844,6 +845,7 @@ async function replyGifInScope(s:any,c:any) {
   return Boolean(posts[0]&&posts[0].id===c.post_id);
 }
 async function selectReplyGif(s:any,c:any,text:string) {
+  if(c.reply_runtime?.retry_without_gif===true)return null;
   let selected=chooseReplyGif(s.gif_reply,c,text),reason=gifReplyReason(s.gif_reply,c,text);
   if(selected&&!await replyGifInScope(s,c)){selected=null;reason='最新ポスト以外のため動画を付けません';}
   if(selected){
