@@ -38,6 +38,7 @@ export function isEmojiOnly(value) {
   const text=raw.replace(/[▓▒░█]/gu,' ').trim();
   if(!text)return false;
   // Recognize a small set of eye-mouth-eye faces, never arbitrary Latin letters.
+  if(/^[oOｏＯ][（(][＾^][oOｏＯ][＾^][)）][oOｏＯ]$/u.test(text))return true;
   const withoutFaces=text.replace(/[（(]\s*i[_＿]i\s*[)）]|T[_﹏︿.\-]T|Q[_﹏︿.\-]Q|\^[_oO\-]\^|-_-|>[_\-]<|;[_\-];/gu,'');
   if(withoutFaces!==text){
     const rest=withoutFaces.replace(/[\s()（）\[\]{}\\\/＼／|~〜…･・^*+\-=.,:;!?！？'"`´＾ー￣＿─━┌┐└┘┏┓┗┛▓▒░█]/gu,'');

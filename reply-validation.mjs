@@ -54,6 +54,9 @@ export function replyFormatIssue(text,max,nickname='',comment='',post=''){
     addressText=addressText.replace(/(^|[\s、。「『！？♡])((?:有馬)?かなちゃんのハナ(?:ちゃん)?)(?=って|を|が|も|は|の|だ|で|好き|[」』])/gu,
       (phrase,start,description)=>String(comment||'').includes(description)?start+'ハナ':phrase);
   }
+  if(/助手のくるみちゃん/u.test(post)){
+    addressText=addressText.replace(/くるみちゃん(?=も|が|は|の|を|って|との)/gu,'くるみ');
+  }
   if(/バニーちゃん/u.test(comment)&&/コーデ|衣装|コスプレ|着る服|服装|仮装/u.test(post)){
     addressText=addressText.replace(/バニーちゃん(?=も|の|が|は|を|にする|って)/gu,'バニー');
   }
