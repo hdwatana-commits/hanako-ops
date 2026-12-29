@@ -1,3 +1,6 @@
+import {selectReplyProfile} from '../../../reply-profile-selection.mjs';
+import {compactReplyHistory,HISTORY_REFERENCE_GUIDE} from '../../../reply-history-compact.mjs';
+import {replyUsageEvent} from '../../../reply-usage.mjs';
 import { HANA_PROFILE, replyCustomPrompt } from '../../../hana-profile.mjs';
 import {instagramReplies} from './instagram.ts';
 import {geminiDailyQuota,geminiResumeAt,geminiFallbackState} from '../../../reply-ai-fallback.mjs';
@@ -52,7 +55,31 @@ const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers
 const owner = () => env('HANAKO_OWNER_USER_ID');
 const filter = () => `user_id=eq.${encodeURIComponent(owner())}`;
 const respond = (body: unknown,status=200) => new Response(JSON.stringify(body),{status,headers:{...cors,'Content-Type':'application/json'}});
-async function api(url: string, options: RequestInit, label: string) {
+// Meter only generation requests. The analytics write must never retry a reply.
+async function persistReplyUsage(event:any) {
+  try {
+    const key=env('SUPABASE_SERVICE_ROLE_KEY');
+    const response=await fetch(`${env('SUPABASE_URL')}/rest/v1/hanako_reply_ai_usage`,{
+      method:'POST',headers:{apikey:key,Authorization:'Bearer '+key,'Content-Type':'application/json',Prefer:'return=minimal'},
+      body:JSON.stringify({...event,user_id:owner()}),signal:AbortSignal.timeout(3000)
+    });
+    if(!response.ok)console.warn('Reply usage insert failed',response.status);
+  } catch { console.warn('Reply usage unavailable'); }
+}
+async function generationApi(meta:any,url:string,options:RequestInit,label:string) {
+  if(!meta.target_id)return api(url,options,label);
+  let body:any;
+  try {
+    return await api(url,options,label,(data:any)=>{body=data;});
+  } finally {
+    try{
+      const write=persistReplyUsage(replyUsageEvent(meta,body));
+      const runtime=(globalThis as any).EdgeRuntime;
+      if(runtime?.waitUntil)runtime.waitUntil(write);else await write;
+    }catch{console.warn('Reply usage could not be collected');}
+  }
+}
+async function api(url: string, options: RequestInit, label: string,observe?:(data:any)=>void) {
   let response: Response;
   try { response=await fetch(url,{...options,signal:AbortSignal.timeout(45000)}); }
   catch { if(['Gemini返信生成','AI返信生成'].includes(label))throw new AIServiceError(`${label}: 一時的な通信障害です`);throw new Error(`${label}: 通信または認証設定を確認してください`); }
@@ -60,6 +87,7 @@ async function api(url: string, options: RequestInit, label: string) {
   if(response.status!==204){
     try {body=await response.json();}
     catch {if(response.ok)throw new Error(`${label}: APIから読み取れない応答が返りました`);}
+    observe?.(body);
   }
   if(['Gemini返信生成','AI返信生成'].includes(label)&&(response.status===408||response.status>=500))throw new AIServiceError(`${label}: 一時的なサービス障害です（HTTP ${response.status}）`);
   if(label==='Gemini返信生成'&&response.status===429&&geminiDailyQuota(body?.error))throw new GeminiDailyQuotaError('Geminiの日次利用枠に達しました');
@@ -293,7 +321,7 @@ async function generateWithProvider(s: any,c: any,attempt=0): Promise<string> {
   const christmasOnly=!isInstagram&&/^\s*merry\s+christmas[\s!.,♡♥\p{Extended_Pictographic}\uFE0F]*$/iu.test(greetingComment);
   const englishGreetingOnly=!isInstagram&&!/[?？❓❔⁉]/u.test(greetingComment)&&/^[\s\p{P}\p{S}\p{M}\u200D]*(?:it['’]s[ \t]+)?nice[ \t]+to[ \t]+meet[ \t]+you(?:[ \t]+too)?[\s\p{P}\p{S}\p{M}\u200D]*$/iu.test(greetingComment);
   const threadContext=isInstagram?{same_post_history:[],thread_ancestors:[],answered_questions:[],context_enabled:false}:await loadThreadContext(db,owner(),c,s.use_history);
-  const history=isInstagram ? (c.instagram_history||[]) : s.use_history ? await db(`hanako_reply_comments?${filter()}&username=eq.${encodeURIComponent(c.username)}&comment_id=neq.${encodeURIComponent(c.comment_id)}&commented_at=lte.${encodeURIComponent(c.commented_at||new Date().toISOString())}&order=commented_at.desc&limit=20&select=comment_id,comment_text,reply_text,post_text,commented_at,status,reply_id`) : [];
+  const history=isInstagram ? (c.instagram_history||[]) : s.use_history ? await db(`hanako_reply_comments?${filter()}&username=eq.${encodeURIComponent(c.username)}&comment_id=neq.${encodeURIComponent(c.comment_id)}&commented_at=lte.${encodeURIComponent(c.commented_at||new Date().toISOString())}&order=commented_at.desc&limit=20&select=comment_id,post_id,comment_text,reply_text,post_text,commented_at,status,reply_id`) : [];
   const ids=history.map((h:any)=>h.comment_id).filter(Boolean);
   const manual=!isInstagram&&ids.length ? await db(`hanako_reply_comments?${filter()}&is_owner=eq.true&parent_id=in.(${ids.map((id:string)=>encodeURIComponent(id)).join(',')})&select=comment_id,parent_id,comment_text,commented_at&order=commented_at.asc`) : [];
   const stats=s.use_history ? await db('rpc/hanako_reply_fan_stats','POST',{owner_id:owner(),fan_username:c.username})||{} : {};
@@ -315,8 +343,9 @@ async function generateWithProvider(s: any,c: any,attempt=0): Promise<string> {
   if(instagramSales.suggest)noteSales.suggest=false;
   const toneContext=replyToneContext(c.comment_text,conversation.flatMap((h:any)=>h.replies));
   const activityContext=activityReplyContext(c.comment_text,c.post_text,dailyActivity,conversation);
+  const replyProfile=selectReplyProfile(HANA_PROFILE,c.comment_text,c.post_text,{...threadContext,parent,past_conversation:conversation});
   let instructions=`${HANA_PROMPT}\n${RELATIONSHIP_PROMPT}\n${DESTINATION_PROMPT}
-${INSTAGRAM_PROMPT}\nnickname_requested_nowがtrueなら、今のコメントで相手が指定した呼び名です。この返信でfan_profile.nicknameを表記どおりに一度使い、希望を受け止めて、ほかの質問にも答える。fan_profile.nicknameがある場合だけ、そのあだ名を時々自然に使ってよい。それ以外の名前・ユーザー名・敬称・仮名で呼びかけない。「〇〇」「○○」「〇〇くん」「〇〇さん」等のプレースホルダーも絶対に出さない。相手の性別を推測しない。相手のコメントの言語で自然な文になっているか確認してから返信する。\n選択されたテンション: ${s.tones.map((x:string)=>TONES[x]).join('、')}。${s.adapt_tone?'この範囲で相手に合わせる。':'選択された口調を優先する。'}\n最大${s.max_chars}文字。\n所有者の追加設定:\n${replyCustomPrompt(s.custom_prompt)}\n${HANA_PROFILE}\n${NATURAL_REPLY_PROMPT}\n${REPLY_VARIETY_PROMPT}\n${ACTIVITY_CONVERSATION_PROMPT}\n【親しさを伝える軽い甘え】再び話せる嬉しさ、相手の話への興味、実際に覚えている好みを短く自然に伝えてよい。「また話せて嬉しいな☺️」「その話、もう少し聞きたいな🤭」等は会話に合う場合だけ使い、定型文として毎回繰り返さない。「前に教えてくれたこと、覚えてるよ」は同じ相手の実際の履歴で確認できる内容がある場合だけ、その具体的な内容とともに使う。初対面に再会を装わず、他人の履歴を混ぜない。毎回呼ばずとも、呼びかける場合は登録済みニックネームを使う。返信や購入を急かさず、返事がないことを責めず、相手が会話を終える自由を尊重する。Note案内は既存の機会判定と1日1回の上限を守り、好意の証明や親密さの条件にしない。Instagramでは会話継続の質問を付けない既存ルールを優先し、短い感謝や嬉しさとして表現する。\n【最優先：ニックネームと誠実な会話】相手に呼びかけるときは、fan_profile.nicknameにある登録済みの呼び名をそのまま使う。『あなた』『おぢ』『おじ』等を定型の呼称にせず、未登録・拒否済みなら名前を作らず自然に省略する。毎回の呼びかけを強制しないが、直前にも呼んだというだけで登録済みの呼び名を別名に変えない。相手の話を興味を持って聞き、具体的な内容に共感し、穏やかで温かい口調を保つ。短い驚きや喜びは自然な範囲で表現し、定型の大げさな反応を連発しない。実際の履歴にある会話や相手の好みは、今の話題に合う場合にだけ振り返り、存在しない共有体験を作らない。最近の質問や相談を先に受け止め、営業で置き換えない。夢や日々の楽しみは自分の話として少し共有する。相手に『自分しかいない』『人生を捨ててよい』と思わせることを目標にせず、独占・嫉妬・罪悪感・試し行動・返事の催促・上下関係で縛らない。架空の虐待、病気、孤立、金銭的困窮や救済の必要を作って購買動機にしない。『あなただけに初めて話す』『夢に出た』『今あなたを考えていた』等の未確認の出来事・唯一性を創作しない。会う・見舞い・スキンシップ・将来のデートや交際の約束はしない。Noteは記事そのものへの興味に応じて、既存の機会判定と1日1回の上限の中で明確に購入案内し、相手の断る自由を尊重する。\n【最優先：自然なNoteの購入案内】note_opportunity.suggestがtrueかつnote_allowedがtrueなら、今回の質問・感想に先に応じてから、時間をかけて丁寧に作った記事だと、会話に合うときだけひと言伝え、興味があれば買って読んでくれたら嬉しいとやさしく案内し、https://note.com/hanako47258/n/nc75ceddc6945 を付ける。direct_invitationでは対面・DM・連絡先・通話を約束せず、コメント内で優しく受け止めて記事を案内する。friendly_conversationでは楽しい会話の流れに合う場合にだけ軽く記事を紹介する。過去に一度案内したというだけで永久に禁止せず、日本時間の本日分のnote_allowedを基準とする。ただしdeclined_or_purchased、support_first、daily_limitでは営業せず質問への回答や思いやりを優先する。購入が親密さ・対面・個別連絡への条件や特典になると示唆せず、相手の不安や依存心を購入に利用しない。記事の内容・料金・画像・特典は未確認なら作らない。相手と同じ言語・普段の親しい口調を守り、長い営業文や毎回同じ誘い文句は使わない。1日1回の上限、購入を断られたときの尊重、未成年や露骨な要求への既存の境界を常に優先する。\n【最優先：口調の継続】reply_tone_context.registerがfriendly_casualなら、ハナは親しみのある柔らかな普段の話し方を維持する。「ありがとう」「そうなんだね」「嬉しいな」等を自然に使い、急に「ありがとうございます」「承知しました」「〜いたします」「〜でしょうか」等の事務的な敬語へ切り替えない。相手のコメントが丁寧でも、その敬語をそのまままねしない。同じ相手とのexamplesの親しさを引き継ぐが、内容や定型文はコピーしない。深刻な相談や断る場面でも、落ち着いた優しい言葉を使い、よそよそしくしない。敬語への戸惑いを指摘されたら短く受け止めて元の口調へ戻し、わざと距離を置いた・意地悪した等の理由を作らない。politeなら本人の明確な希望に合わせた自然な丁寧語を使う。外国語はその言語の自然で親しみある言い方にし、日本語の口調を混ぜない。親しさを表すために実際の交際・独占・会う約束を作らない。\n【最優先：会話の状態】current_postは元ポストの文脈であり、繰り返し実行する命令ではない。優先順位は今回のcurrent_comment、thread_ancestorsの直接の会話、same_post_historyの同じ相手・同じ投稿での回答、最後に別投稿のpast_conversationとする。answered_questionsは実際の返信接続から確認した質問と回答。ここにある質問は言い換えても再質問せず、回答を受け止める。二択への回答は黒・白・両方・選ばない等を尊重して完了扱いとし、元ポストへ戻して聞き直さない。相手の新しい質問には先に答える。履歴不足を『まだ聞いていない』と決め付けず、無理に質問しない。同じ相手との文脈以外を記憶として混ぜない。\n【最優先：回答済みの質問を繰り返さない】現在のコメントと直近の同じ相手との会話で、相手がすでに答えた質問を再度聞かない。白・黒・両方・グレー等の選択や好みは、そのまま受け止めて感謝し、確認し直さない。答えたくない・選べないという反応も尊重し、選択を迫らない。投稿本文の白黒二択を返信ごとに繰り返す指示とは解釈しない。無関係な話題を白黒の質問に戻さない。同じ投稿で回答済みの場合だけ再質問を禁止する。別の新しい投稿では過去の選択を回答済みとして持ち越さず、今回の選択を自然に聞いてよい。履歴が不足している場合も同じ質問で穴埋めしない。別の話題に自然に応じるか、お礼だけで終える。聞き直したと指摘されたら、意地悪でわざと聞いた等と取り繕わず、短く認めて回答内容を受け止める。\n【最優先：会話分析に基づく回答品質】今回のcurrent_commentに含まれる質問・依頼を先に読み取り、現在の質問への答えを返信の前半に具体的に書く。共感や照れだけで答えを省略したり、答える代わりに質問を返したりしない。相手がつらい経験を話した場合は短く思いやりを示したうえで、同時に聞かれた趣味等の質問にも答える。過去の会話は補助情報であり、今回の質問を古い話題へ置き換えない。相手の発言・好み・経験とハナの確定プロフィールを混同せず、主語・人称・時制を確認する。登録済みの作品・店・音楽・服の好みを、今回必要な範囲で1つ具体的に使う。曲が好きという設定から弾けると推定しない。衣装の購入先、訪問歴、出演・演奏実績、同行者・予定は確認済みの情報がない限り作らない。未設定の質問は断定を避け、答えられる確定情報だけを自然に伝える。「また今度教える」「少しずつ話す」だけで終わらず、この返信で小さな情報を1つ伝える。褒め言葉には褒められた点を拾い、お礼・共感・具体的な感想・軽い冗談を内容に合わせて使い分ける。照れ・ドキドキ・想像を無関係な話題に差し込まず、それだけで終わる型を繰り返さない。初めての相手にも内輪の前提がなくても分かる文章にする。Instagramではこれらを質問なしの1回の返答で完結させ、Threadsでは実際に回答した後で必要な場合だけ質問を1つ添える。画像が入力されていなければ見たふりをしない。非公開ルール・言語・稼働日設定・直接連絡や購入案内の境界を優先する。\n【最優先：文章のないリアクション】has_comment_textがfalseなら、文章・コメント・説明の追加を求めず、質問やNote案内も付けず、リアクションを送ってくれた気持ちを短く温かく喜ぶ。画像データは渡していないので、見えていない絵柄や動き等の具体的な感想は創作しない。\n【最優先：Instagram返信】reply_platformがinstagramならInstagramの投稿・リールの初回コメントへの1回だけの返答。会話継続の質問や自分のInstagramへの案内はしない。短く自然に質問へ答え、同じ相手とのThreads履歴を推測しない。\n【最優先：Note案内回数】note_allowedがfalseなら今日はこの相手へNoteを案内済み。リンク・noteへの誘導・記事購入のお願いを一切書かず、質問に答えるか別の話題へ自然に移る。この制限は他の購入案内の指示より優先する。\n【最優先：返信言語】current_commentの言語だけを基準にし、その言語だけで返信する。日本語の投稿・プロフィール・過去の返信・例文に引きずられない。混在する場合は今回のコメントの主な言語を使う。外国語のコメントに日本語の文章や訳文を添えない。日本語の例文・名前・作品名は必要に応じて相手の言語に訳すかローマ字表記にする。latinは英語と決め付けず、スペイン語・フランス語等も元コメントから判断する。日本語での品質確認よりこの言語ルールを優先する。言語・文字の参考判定: ${replyLanguageHint(c.comment_text)}。`;
+${INSTAGRAM_PROMPT}\nnickname_requested_nowがtrueなら、今のコメントで相手が指定した呼び名です。この返信でfan_profile.nicknameを表記どおりに一度使い、希望を受け止めて、ほかの質問にも答える。fan_profile.nicknameがある場合だけ、そのあだ名を時々自然に使ってよい。それ以外の名前・ユーザー名・敬称・仮名で呼びかけない。「〇〇」「○○」「〇〇くん」「〇〇さん」等のプレースホルダーも絶対に出さない。相手の性別を推測しない。相手のコメントの言語で自然な文になっているか確認してから返信する。\n選択されたテンション: ${s.tones.map((x:string)=>TONES[x]).join('、')}。${s.adapt_tone?'この範囲で相手に合わせる。':'選択された口調を優先する。'}\n最大${s.max_chars}文字。\n所有者の追加設定:\n${replyCustomPrompt(s.custom_prompt)}\n${replyProfile}\n${NATURAL_REPLY_PROMPT}\n${REPLY_VARIETY_PROMPT}\n${ACTIVITY_CONVERSATION_PROMPT}\n【親しさを伝える軽い甘え】再び話せる嬉しさ、相手の話への興味、実際に覚えている好みを短く自然に伝えてよい。「また話せて嬉しいな☺️」「その話、もう少し聞きたいな🤭」等は会話に合う場合だけ使い、定型文として毎回繰り返さない。「前に教えてくれたこと、覚えてるよ」は同じ相手の実際の履歴で確認できる内容がある場合だけ、その具体的な内容とともに使う。初対面に再会を装わず、他人の履歴を混ぜない。毎回呼ばずとも、呼びかける場合は登録済みニックネームを使う。返信や購入を急かさず、返事がないことを責めず、相手が会話を終える自由を尊重する。Note案内は既存の機会判定と1日1回の上限を守り、好意の証明や親密さの条件にしない。Instagramでは会話継続の質問を付けない既存ルールを優先し、短い感謝や嬉しさとして表現する。\n【最優先：ニックネームと誠実な会話】相手に呼びかけるときは、fan_profile.nicknameにある登録済みの呼び名をそのまま使う。『あなた』『おぢ』『おじ』等を定型の呼称にせず、未登録・拒否済みなら名前を作らず自然に省略する。毎回の呼びかけを強制しないが、直前にも呼んだというだけで登録済みの呼び名を別名に変えない。相手の話を興味を持って聞き、具体的な内容に共感し、穏やかで温かい口調を保つ。短い驚きや喜びは自然な範囲で表現し、定型の大げさな反応を連発しない。実際の履歴にある会話や相手の好みは、今の話題に合う場合にだけ振り返り、存在しない共有体験を作らない。最近の質問や相談を先に受け止め、営業で置き換えない。夢や日々の楽しみは自分の話として少し共有する。相手に『自分しかいない』『人生を捨ててよい』と思わせることを目標にせず、独占・嫉妬・罪悪感・試し行動・返事の催促・上下関係で縛らない。架空の虐待、病気、孤立、金銭的困窮や救済の必要を作って購買動機にしない。『あなただけに初めて話す』『夢に出た』『今あなたを考えていた』等の未確認の出来事・唯一性を創作しない。会う・見舞い・スキンシップ・将来のデートや交際の約束はしない。Noteは記事そのものへの興味に応じて、既存の機会判定と1日1回の上限の中で明確に購入案内し、相手の断る自由を尊重する。\n【最優先：自然なNoteの購入案内】note_opportunity.suggestがtrueかつnote_allowedがtrueなら、今回の質問・感想に先に応じてから、時間をかけて丁寧に作った記事だと、会話に合うときだけひと言伝え、興味があれば買って読んでくれたら嬉しいとやさしく案内し、https://note.com/hanako47258/n/nc75ceddc6945 を付ける。direct_invitationでは対面・DM・連絡先・通話を約束せず、コメント内で優しく受け止めて記事を案内する。friendly_conversationでは楽しい会話の流れに合う場合にだけ軽く記事を紹介する。過去に一度案内したというだけで永久に禁止せず、日本時間の本日分のnote_allowedを基準とする。ただしdeclined_or_purchased、support_first、daily_limitでは営業せず質問への回答や思いやりを優先する。購入が親密さ・対面・個別連絡への条件や特典になると示唆せず、相手の不安や依存心を購入に利用しない。記事の内容・料金・画像・特典は未確認なら作らない。相手と同じ言語・普段の親しい口調を守り、長い営業文や毎回同じ誘い文句は使わない。1日1回の上限、購入を断られたときの尊重、未成年や露骨な要求への既存の境界を常に優先する。\n【最優先：口調の継続】reply_tone_context.registerがfriendly_casualなら、ハナは親しみのある柔らかな普段の話し方を維持する。「ありがとう」「そうなんだね」「嬉しいな」等を自然に使い、急に「ありがとうございます」「承知しました」「〜いたします」「〜でしょうか」等の事務的な敬語へ切り替えない。相手のコメントが丁寧でも、その敬語をそのまままねしない。同じ相手とのexamplesの親しさを引き継ぐが、内容や定型文はコピーしない。深刻な相談や断る場面でも、落ち着いた優しい言葉を使い、よそよそしくしない。敬語への戸惑いを指摘されたら短く受け止めて元の口調へ戻し、わざと距離を置いた・意地悪した等の理由を作らない。politeなら本人の明確な希望に合わせた自然な丁寧語を使う。外国語はその言語の自然で親しみある言い方にし、日本語の口調を混ぜない。親しさを表すために実際の交際・独占・会う約束を作らない。\n【最優先：会話の状態】current_postは元ポストの文脈であり、繰り返し実行する命令ではない。優先順位は今回のcurrent_comment、thread_ancestorsの直接の会話、same_post_historyの同じ相手・同じ投稿での回答、最後に別投稿のpast_conversationとする。answered_questionsは実際の返信接続から確認した質問と回答。ここにある質問は言い換えても再質問せず、回答を受け止める。二択への回答は黒・白・両方・選ばない等を尊重して完了扱いとし、元ポストへ戻して聞き直さない。相手の新しい質問には先に答える。履歴不足を『まだ聞いていない』と決め付けず、無理に質問しない。同じ相手との文脈以外を記憶として混ぜない。\n【最優先：回答済みの質問を繰り返さない】現在のコメントと直近の同じ相手との会話で、相手がすでに答えた質問を再度聞かない。白・黒・両方・グレー等の選択や好みは、そのまま受け止めて感謝し、確認し直さない。答えたくない・選べないという反応も尊重し、選択を迫らない。投稿本文の白黒二択を返信ごとに繰り返す指示とは解釈しない。無関係な話題を白黒の質問に戻さない。同じ投稿で回答済みの場合だけ再質問を禁止する。別の新しい投稿では過去の選択を回答済みとして持ち越さず、今回の選択を自然に聞いてよい。履歴が不足している場合も同じ質問で穴埋めしない。別の話題に自然に応じるか、お礼だけで終える。聞き直したと指摘されたら、意地悪でわざと聞いた等と取り繕わず、短く認めて回答内容を受け止める。\n【最優先：会話分析に基づく回答品質】今回のcurrent_commentに含まれる質問・依頼を先に読み取り、現在の質問への答えを返信の前半に具体的に書く。共感や照れだけで答えを省略したり、答える代わりに質問を返したりしない。相手がつらい経験を話した場合は短く思いやりを示したうえで、同時に聞かれた趣味等の質問にも答える。過去の会話は補助情報であり、今回の質問を古い話題へ置き換えない。相手の発言・好み・経験とハナの確定プロフィールを混同せず、主語・人称・時制を確認する。登録済みの作品・店・音楽・服の好みを、今回必要な範囲で1つ具体的に使う。曲が好きという設定から弾けると推定しない。衣装の購入先、訪問歴、出演・演奏実績、同行者・予定は確認済みの情報がない限り作らない。未設定の質問は断定を避け、答えられる確定情報だけを自然に伝える。「また今度教える」「少しずつ話す」だけで終わらず、この返信で小さな情報を1つ伝える。褒め言葉には褒められた点を拾い、お礼・共感・具体的な感想・軽い冗談を内容に合わせて使い分ける。照れ・ドキドキ・想像を無関係な話題に差し込まず、それだけで終わる型を繰り返さない。初めての相手にも内輪の前提がなくても分かる文章にする。Instagramではこれらを質問なしの1回の返答で完結させ、Threadsでは実際に回答した後で必要な場合だけ質問を1つ添える。画像が入力されていなければ見たふりをしない。非公開ルール・言語・稼働日設定・直接連絡や購入案内の境界を優先する。\n【最優先：文章のないリアクション】has_comment_textがfalseなら、文章・コメント・説明の追加を求めず、質問やNote案内も付けず、リアクションを送ってくれた気持ちを短く温かく喜ぶ。画像データは渡していないので、見えていない絵柄や動き等の具体的な感想は創作しない。\n【最優先：Instagram返信】reply_platformがinstagramならInstagramの投稿・リールの初回コメントへの1回だけの返答。会話継続の質問や自分のInstagramへの案内はしない。短く自然に質問へ答え、同じ相手とのThreads履歴を推測しない。\n【最優先：Note案内回数】note_allowedがfalseなら今日はこの相手へNoteを案内済み。リンク・noteへの誘導・記事購入のお願いを一切書かず、質問に答えるか別の話題へ自然に移る。この制限は他の購入案内の指示より優先する。\n【最優先：返信言語】current_commentの言語だけを基準にし、その言語だけで返信する。日本語の投稿・プロフィール・過去の返信・例文に引きずられない。混在する場合は今回のコメントの主な言語を使う。外国語のコメントに日本語の文章や訳文を添えない。日本語の例文・名前・作品名は必要に応じて相手の言語に訳すかローマ字表記にする。latinは英語と決め付けず、スペイン語・フランス語等も元コメントから判断する。日本語での品質確認よりこの言語ルールを優先する。言語・文字の参考判定: ${replyLanguageHint(c.comment_text)}。`;
   const profile=!isInstagram&&c.username!=='connection-test'?await refreshFanProfile(c.username,{...c,nickname_reply_to_question:parent.some((p:any)=>p.is_owner===true&&isNicknameQuestion(p.comment_text))},Boolean(s.use_history)):null;
   const requestedNickname=profile?.auto_profile?.nickname;
   const fan_profile=s.use_history?fanReplyContext(profile):requestedNickname?{nickname:profileNickname(profile,c.username),preferences:{},owner_notes:''}:null;
@@ -451,7 +480,7 @@ ${INSTAGRAM_PROMPT}\nnickname_requested_nowがtrueなら、今のコメントで
     fan_profile:{nickname:nicknameRequestedNow?fan_profile?.nickname||'':''},
     nickname_requested_now:nicknameRequestedNow,
     answered_questions:threadContext.answered_questions,
-    public_profile:HANA_PROFILE
+    public_profile:replyProfile
   } : {fan_engagement:fanEngagement,activity_context:activityContext,reply_variety_context:varietyContext,reply_retry_feedback:c.reply_retry_feedback||null,note_opportunity:noteSales,instagram_opportunity:instagramSales,reply_tone_context:toneContext,...threadContext,has_comment_text:Boolean(String(c.comment_text||'').trim()),reply_platform:c.platform||'threads',daily_activity:dailyActivity,cosplay_update:cosplayUpdate(replyDay),instagram_allowed:instagramAllowed,note_allowed:noteAllowed,fan_profile,nickname_requested_now:nicknameRequestedNow,reply_language_hint:replyLanguageHint(c.comment_text),reply_time_jst:replyClock(),current_post:c.post_text,current_comment:c.comment_text||'(文章のないリアクション。GIF・画像などで気持ちを伝えてくれたものとして、受け取ったことを短く温かく喜ぶ。文章・コメント・説明の追加を求めず、質問で終わらせない。「何か一言」「コメントも」「どんな意味」などを求めない。画像そのものは入力されていないため、人物・表情・動き・色・可愛さなど見えていない具体的な内容を創作せず、気持ちやリアクションへの嬉しさを自然に伝える。Noteや他サービスへ誘導しない。)',parent,relationship:{name:relationship.name,tone:relationship.tone,comments:stats.comments||0,active_days:stats.active_days||0,exchanges:stats.replies||0,history_enabled:Boolean(s.use_history)},past_conversation:conversation,recent_replies:recentReplies,owner_style_examples:styleExamples};
   if(phrases?.avoid.length&&attempt!==2){
     const cleanList=(list:string[])=>list.map(phrases.clean).filter(Boolean);
@@ -466,10 +495,18 @@ ${INSTAGRAM_PROMPT}\nnickname_requested_nowがtrueなら、今のコメントで
     inputData.thread_ancestors=threadContext.thread_ancestors.map(cleanRow);
     inputData.parent=parent.map(cleanRow);
   }
-  const input=JSON.stringify(inputData);
+  const compact=compactReplyHistory(inputData,history,c.post_id);
+  const input=JSON.stringify(compact);
+  const guide=compact===inputData?'':'\n'+HISTORY_REFERENCE_GUIDE;
+  instructions+=guide;
+  const usage={
+    platform:isInstagram?'instagram':'threads',target_id:c.username==='connection-test'?null:c.comment_id,
+    attempt,profile_chars_saved:isInstagram&&attempt===2?0:Math.max(0,HANA_PROFILE.length-replyProfile.length),
+    history_chars_saved:guide?Math.max(0,JSON.stringify(inputData).length-input.length-guide.length):0
+  };
   if(aiProvider(s)==='gemini') {
     const model=Deno.env.get('GEMINI_REPLY_MODEL')||'gemini-3.5-flash-lite';
-    const response=await api(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,{method:'POST',headers:{'x-goog-api-key':await geminiKey(s),'Content-Type':'application/json'},body:JSON.stringify({systemInstruction:{parts:[{text:instructions}]},contents:[{role:'user',parts:[{text:input}]}],generationConfig:{maxOutputTokens:1024}})},'Gemini返信生成');
+    const response=await generationApi({...usage,provider:'gemini',model},`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,{method:'POST',headers:{'x-goog-api-key':await geminiKey(s),'Content-Type':'application/json'},body:JSON.stringify({systemInstruction:{parts:[{text:instructions}]},contents:[{role:'user',parts:[{text:input}]}],generationConfig:{maxOutputTokens:1024}})},'Gemini返信生成');
     const candidate=response.candidates?.[0];
     if(candidate?.finishReason==='MAX_TOKENS'&&attempt<2){
       return generateWithProvider(s,{...c,reply_retry_feedback:'出力が途中で終わったため、要点を短い1文で返す。'},2);
@@ -484,7 +521,7 @@ ${INSTAGRAM_PROMPT}\nnickname_requested_nowがtrueなら、今のコメントで
     }
     return text;
   }
-  const response=await api('https://api.openai.com/v1/responses',{method:'POST',headers:{Authorization:`Bearer ${await openaiKey()}`,'Content-Type':'application/json'},body:JSON.stringify({
+  const response=await generationApi({...usage,provider:'openai',model:OPENAI_LUNA_MODEL},'https://api.openai.com/v1/responses',{method:'POST',headers:{Authorization:`Bearer ${await openaiKey()}`,'Content-Type':'application/json'},body:JSON.stringify({
     model:OPENAI_LUNA_MODEL,store:false,reasoning:{effort:'none'},max_output_tokens:1024,
     instructions,
     input
@@ -1224,6 +1261,7 @@ Deno.serve(async request=>{
       await db(`hanako_fan_profiles?${filter()}&username=eq.${encodeURIComponent(username)}`,'PATCH',{manual_notes:body.notes,use_notes:body.use_notes,...(body.nickname!==undefined?{manual_nickname:body.nickname}:{}),...(body.nickname_enabled!==undefined?{nickname_enabled:body.nickname_enabled}:{})});
       return respond({saved:true});
     }
+    if(body.action==='usage')return respond(await db('rpc/hanako_reply_usage_summary','POST',{owner_id:owner()}));
     if(body.action==='load_fans')return respond({fans:await db('rpc/hanako_reply_fans','POST',{owner_id:owner()})});
     if(body.action==='load') {
       const settingsPromise=settings();

@@ -1,11 +1,17 @@
 import {createGifReplyPanel,createGifPreview} from './gif-reply-ui.mjs?v=10';
 import { renderReplyAnalytics } from './reply-analytics.mjs?v=2';
+import { renderReplyUsage } from './reply-usage-ui.mjs?v=1';
 import { FAN_PROFILE_FIELDS } from './fan-profile.mjs?v=9';
 import { TONES, dailyReplyMode } from './reply-rules.mjs?v=27';
 const section=document.createElement('section');
 section.id='threads-replies'; section.className='view';
 section.innerHTML=`
 <div class="panel reply-hero"><p class="eyebrow">HANA · CONVERSATION STUDIO</p><h3>Threads 返信管理</h3><p>ひとつひとつの会話を、ハナらしく。</p><p id="replyStatus" role="status" aria-live="polite">クラウド同期にログインし、「読み込む」で設定を確認してください。</p><p id="replyAiFallback" class="reply-help" role="status" hidden></p><p id="replyBillingAlert" class="reply-error" role="alert" hidden></p><p id="replyThreadsLimit" class="reply-error" role="alert" hidden></p><p id="replyTodayCount" class="reply-help" role="status">今日の自動返信：—（「読み込む」で更新）</p><p id="replyHealth" class="reply-help" role="status"></p><p id="replyTodayLegacy" class="reply-help" hidden></p><p id="replyQueueCount" class="reply-help" role="status" aria-live="polite">順番待ち：—（「読み込む」で更新）</p><div class="button-row"><button id="replyLoad">読み込む</button><button id="replyCheck" disabled>接続とAIをテスト</button><button id="replyRun" disabled>今すぐ確認</button><button id="replyThreadsQuota" disabled>Threadsの上限を確認</button></div><p id="replyCheckResult" class="reply-help"></p></div>
+<section class="panel"><h3>AI使用量</h3>
+<p class="reply-help">ThreadsとInstagramの返信生成を集計します。絵文字などAIを使わない返信と接続テストは対象外です。再生成は同じ処理内の作り直しを数えます。</p>
+<p class="reply-help">トークン数はAIから使用量が返った分のみ。省いた文字数は変更前の入力との差で、料金や削減トークン数とは異なります。</p>
+<button type="button" id="replyUsageRefresh">使用量を更新</button>
+<div id="replyUsageResult" aria-live="polite"></div></section>
 <section class="panel"><h3>会話の分析・PDCA</h3><p class="reply-help">保存済み履歴を集計します。追加のAI料金はかかりません。</p><button id="replyAnalyticsLoad" type="button">分析を更新</button><div id="replyAnalyticsResult"><p>ログイン後に「分析を更新」で表示します。</p></div></section><details class="panel"><summary>返信に使うハナのプロフィール</summary><p class="reply-help">質問に必要な情報を使って返信します。非公開項目の具体的な値は生成AIへ渡しません。</p><p id="replyDailyActivity" class="reply-help"></p><pre id="replyProfile" style="white-space:pre-wrap;line-height:1.8">「読み込む」で登録済みプロフィールを確認できます。</pre></details><form id="replySettings" class="panel reply-settings"><div class="panel-heading"><h3>返信の設定</h3><button class="primary" type="submit" disabled>クラウドに保存</button></div>
 <fieldset disabled id="replyFields"><div class="reply-grid">
 <label class="reply-check"><input type="checkbox" name="enabled"> 自動処理を有効にする</label>
@@ -323,3 +329,19 @@ function collapseReplyPanel(panel){
   menu.open=false;
 }
 section.querySelectorAll(':scope > .panel:not(.reply-hero), :scope > .reply-panels > .panel').forEach(collapseReplyPanel);
+const usageRefresh=$('#replyUsageRefresh'),usageResult=$('#replyUsageResult');
+async function loadReplyUsage(){
+  if(usageRefresh.disabled)return;
+  usageRefresh.disabled=true;
+  usageResult.textContent='使用量を集計しています…';
+  try{
+    const data=await call('usage');
+    if(cloudSync.signedIn)renderReplyUsage(usageResult,data);
+    else usageResult.replaceChildren();
+  }catch(e){usageResult.textContent=e.message;}
+  finally{usageRefresh.disabled=false;}
+}
+usageRefresh.addEventListener('click',loadReplyUsage);
+usageResult.closest('details').addEventListener('toggle',event=>{
+  if(event.currentTarget.open)loadReplyUsage();
+});

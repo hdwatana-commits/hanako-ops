@@ -2,7 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 let handler; let dailyPlanReads=0; let directReplies=null; let countResult=0;let noteAllowed=true;let noteClaimed=true;
 let vault={}, vaultWrites=0, vaultReads=0, fetchMock;let openaiVault=null,fanProfileFixture=null,fanHistoryFixture=null;
+const usageEvents=[];
 Object.defineProperty(globalThis,'fetch',{configurable:true,get:()=>fetchMock,set:fn=>{fetchMock=async(url,opts={})=>{
+  if(String(url).endsWith('/rest/v1/hanako_reply_ai_usage')){
+    assert.equal(opts.method,'POST');assert.equal(opts.headers.Authorization,'Bearer service');
+    usageEvents.push(JSON.parse(opts.body));
+    return new Response(null,{status:201});
+  }
   if(String(url).includes('/rpc/hanako_reply_fan_stats')){
    const input=JSON.parse(opts.body);assert.equal(input.owner_id,'owner');assert.ok(input.fan_username);
    const result=await fn(String(url).replace('/hanako_reply_fan_stats','/hanako_reply_fans'),opts);
@@ -43,17 +49,40 @@ const invoke=(body,headers={})=>handler(new Request('https://function.test',{met
 test('両AIの初回対応で自動候補の呼び名を確定扱いせず、名前の確認と営業を重ねない',async()=>{
  for(const provider of ['openai','gemini']){
   let c={post_id:'test-post',comment_id:'first-name',username:'taka',comment_text:'今日の服似合うね',commented_at:new Date().toISOString(),status:'generating'};
+  usageEvents.length=0;
   const s={enabled:true,mode:'draft',start_time:'00:00',end_time:'00:00',weekdays:[0,1,2,3,4,5,6],use_history:true,tones:['cute'],max_chars:180,custom_prompt:'',ai_provider:provider,openai_ready:true};
   fanProfileFixture={username:'taka',auto_profile:{nickname_language:{value:'ja'}},note_purchases:[]};secrets.GEMINI_API_KEY='test-engagement';let generated=0;
   globalThis.fetch=async(url,opts={})=>{url=String(url);const b=typeof opts.body==='string'?JSON.parse(opts.body):{};
    if(url.includes('auth/v1/user'))return response({id:'owner'});if(url.includes('rpc/hanako_reply_lock'))return response(true);if(url.includes('rpc/hanako_reply_claim'))return response(c);if(url.includes('hanako_reply_settings'))return response([s]);
    if(url.includes('rpc/hanako_reply_fans'))return response([{username:'taka',comments:1,active_days:1,replies:0}]);
    if(url.includes('hanako_reply_comments')){if(opts.method==='PATCH')c={...c,...b};return response([]);}if(url.includes('/me?'))return response({id:'threads-owner',username:'hana'});if(url.includes('/me/threads?'))return response({data:[{id:'test-post'}]});
-   if(url.includes('generativelanguage.googleapis.com')||url.includes('api.openai.com')){generated++;const input=JSON.parse(provider==='gemini'?b.contents[0].parts[0].text:b.input);assert.equal(input.fan_engagement.ask_nickname,true);assert.equal(input.fan_profile.nickname,'');assert.equal(input.note_opportunity.suggest,false);assert.equal(input.instagram_opportunity.suggest,false);const instructions=provider==='gemini'?b.systemInstruction.parts[0].text:b.instructions;assert.match(instructions,/控えめな弱さ/);const text='ありがとう☺️\nなんて呼んだらうれしい？';return provider==='gemini'?response({candidates:[{finishReason:'STOP',content:{parts:[{text}]}}]}):response({status:'completed',output:[{type:'message',content:[{type:'output_text',text}]}]});}
+   if(url.includes('generativelanguage.googleapis.com')||url.includes('api.openai.com')){generated++;const input=JSON.parse(provider==='gemini'?b.contents[0].parts[0].text:b.input);assert.equal(input.fan_engagement.ask_nickname,true);assert.equal(input.fan_profile.nickname,'');assert.equal(input.note_opportunity.suggest,false);assert.equal(input.instagram_opportunity.suggest,false);const instructions=provider==='gemini'?b.systemInstruction.parts[0].text:b.instructions;assert.match(instructions,/控えめな弱さ/);const text='ありがとう☺️\nなんて呼んだらうれしい？';return provider==='gemini'?response({usageMetadata:{promptTokenCount:90,candidatesTokenCount:10,totalTokenCount:100},candidates:[{finishReason:'STOP',content:{parts:[{text}]}}]}):response({usage:{input_tokens:90,output_tokens:10,total_tokens:100},status:'completed',output:[{type:'message',content:[{type:'output_text',text}]}]});}
    throw Error('Unexpected request '+url);
   };
-  try{const r=await invoke({action:'run'});assert.equal(r.status,200,JSON.stringify(await r.json()));assert.equal(generated,1);assert.equal(c.status,'draft');}finally{fanProfileFixture=null;delete secrets.GEMINI_API_KEY;}
+  try{const r=await invoke({action:'run'});assert.equal(r.status,200,JSON.stringify(await r.json()));assert.equal(generated,1);assert.equal(c.status,'draft');
+    assert.equal(usageEvents.length,1);
+    const event=usageEvents[0];
+    assert.equal(event.user_id,'owner');assert.equal(event.provider,provider);assert.equal(event.platform,'threads');
+    assert.equal(event.target_id,'first-name');assert.equal(event.total_tokens,100);
+    assert.equal(event.attempt,0);assert.ok(event.profile_chars_saved>0);
+    assert.doesNotMatch(JSON.stringify(event),/taka|服似合うね|呼んだら/);
+  }finally{fanProfileFixture=null;delete secrets.GEMINI_API_KEY;}
  }
+});
+
+test('使用量の集計はログインした所有者に限定し、定期実行からは取得できない',async()=>{
+  let reads=0;
+  globalThis.fetch=async(url,opts={})=>{
+    if(String(url).includes('auth/v1/user'))return response({id:'owner'});
+    assert.match(String(url),/rpc\/hanako_reply_usage_summary$/);
+    assert.deepEqual(JSON.parse(opts.body),{owner_id:'owner'});
+    reads++;
+    return response({rows:[],start_at:null});
+  };
+  assert.equal((await invoke({action:'usage'},{'x-cron-secret':'cron'})).status,403);
+  const r=await invoke({action:'usage',owner_id:'another'});
+  assert.equal(r.status,200);assert.equal(reads,1);
+  assert.deepEqual(await r.json(),{rows:[],start_at:null});
 });
 
 test('購入履歴は所有者だけ保存し、手動備考を保ち、削除した自己申告を再表示しない',async()=>{
@@ -1186,9 +1215,12 @@ test('両AIが別投稿の同じ相手への決まり文句を言い換えても
 test('両AIの最終候補まで短い決まり文句だけなら下書きにも公開にも進めない',async()=>{
  for(const provider of ['openai','gemini']){
   const h=mockRepeatedClosingReplies(provider,['ずるい人だな♡','ズルい人だね🤭','ずる人だな💕']);
+  usageEvents.length=0;
   try{
    const r=await invoke({action:'run'});assert.equal(r.status,400);assert.match((await r.json()).error,/決まり文句/);
    assert.equal(h.generations,3);assert.equal(h.current.status,'failed');assert.match(h.current.reply_runtime.validation_issue,/決まり文句/);
+   assert.deepEqual(usageEvents.map(e=>e.attempt),[0,1,2]);
+   assert.ok(usageEvents.every(e=>e.provider===provider&&!e.measured));
    assert.equal(h.current.next_attempt_at,null);assert.ok(!h.current.reply_text);assert.deepEqual(h.savedReplies,[]);assert.equal(h.publicationRequests,0);
   }finally{delete secrets.GEMINI_API_KEY;}
  }
