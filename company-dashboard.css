@@ -71,11 +71,11 @@ nav{position:fixed;z-index:5;bottom:0;left:0;right:0;display:flex;background:#ff
 .live-props .arm-left{left:1px;transform:rotate(24deg)}.live-props .arm-right{right:1px;transform:rotate(-24deg)}
 .live-signal{position:absolute;bottom:-1px;right:-1px;z-index:3;width:15px;height:15px;border-radius:50%;background:#887b94;color:#fff;font-weight:900;font-size:10px;line-height:13px;text-align:center;border:1px solid #fff;box-shadow:0 1px 3px #5c416b35}
 .live-card.running .live-signal{background:#378457}.live-card.completed .live-signal{background:#437ca7}.live-card.pending .live-signal{background:#d2b684;color:#453524}.live-card.blocked .live-signal{background:#c85664}
-.live-card.running.live-animated .robot-icon{animation:live-bob 1.3s ease-in-out infinite}
-.live-card.running.live-animated .arm-left{animation:live-type .65s ease-in-out infinite alternate}
-.live-card.running.live-animated .arm-right{animation:live-type .65s .3s ease-in-out infinite alternate-reverse}
-.live-card.running.live-animated .live-signal{animation:live-signal 1.5s ease-in-out infinite}
-.live-card.pending.live-animated .face b{animation:live-rest 6s ease-in-out infinite}
+.live-card.motion-work .robot-icon{animation:live-bob var(--work-cycle,1.3s) var(--phase,0s) ease-in-out infinite}
+.live-card.motion-work .arm-left{animation:live-type .65s var(--phase,0s) ease-in-out infinite alternate}
+.live-card.motion-work .arm-right{animation:live-type .65s calc(var(--phase,0s) - .3s) ease-in-out infinite alternate-reverse}
+.live-card.motion-work .live-signal{animation:live-signal 1.5s var(--phase,0s) ease-in-out infinite}
+.live-card.motion-ready .face b{animation:live-rest 6s var(--phase,0s) ease-in-out infinite}
 @keyframes live-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-2px)}}
 @keyframes live-type{from{transform:rotate(20deg) translateY(0)}to{transform:rotate(-20deg) translateY(-4px)}}
 @keyframes live-signal{0%,100%{box-shadow:0 0 0 0 #45a76466}50%{box-shadow:0 0 0 5px #45a76400}}
@@ -107,4 +107,47 @@ nav{position:fixed;z-index:5;bottom:0;left:0;right:0;display:flex;background:#ff
   .command-wing{width:min(150px,100%)}.command-wing .live-card{min-height:48px}
   #jump a,#jump button{font-size:11px;padding:10px 3px}
 }
+@media(prefers-reduced-motion:reduce){.live-room .live-card *{animation:none!important}}
+
+/* Motion is a presentation layer. The badge remains the sole state indicator. */
+.live-card{--phase:0s;--work-cycle:1.3s;--calm-cycle:5.8s;--cheer-cycle:3.6s;--lean:3deg;position:relative}
+.live-card.phase-1{--phase:-.9s}.live-card.phase-2{--phase:-1.8s}.live-card.phase-3{--phase:-2.7s}.live-card.phase-4{--phase:-3.6s}.live-card.phase-5{--phase:-4.2s}.live-card.phase-6{--phase:-5.1s}
+.live-card.personality-1{--work-cycle:1.1s;--calm-cycle:6.8s;--cheer-cycle:4.3s;--lean:-4deg}
+.live-card.personality-2{--work-cycle:1.6s;--calm-cycle:4.8s;--cheer-cycle:4.9s;--lean:5deg}
+.live-card.motion-work .antenna{animation:antenna-bounce 1.9s var(--phase) ease-in-out infinite;transform-origin:bottom center}
+.live-card.motion-cheer .robot-icon{animation:cheer-hop var(--cheer-cycle) var(--phase) ease-in-out infinite}
+.live-card.motion-cheer .face .smile{height:5px;border-width:2px}
+.live-card.motion-cheer .arm-left{animation:cheer-left var(--cheer-cycle) var(--phase) ease-in-out infinite;transform-origin:right center}
+.live-card.motion-cheer .arm-right{animation:cheer-right var(--cheer-cycle) var(--phase) ease-in-out infinite;transform-origin:left center}
+.live-card.motion-ready .robot-icon{animation:ready-turn var(--calm-cycle) var(--phase) ease-in-out infinite}
+.live-card.motion-ready .arm-left{animation:ready-arm var(--calm-cycle) var(--phase) ease-in-out infinite;transform-origin:right center}
+.live-card.motion-check .robot-icon{animation:check-nod var(--calm-cycle) var(--phase) ease-in-out infinite}
+.live-card.motion-check .face b{animation:live-rest var(--calm-cycle) calc(var(--phase) - .9s) ease-in-out infinite}
+.live-card.motion-check .arm-right{animation:check-arm var(--calm-cycle) var(--phase) ease-in-out infinite;transform-origin:left center}
+.live-card.motion-halt .robot-icon{transform:translateY(1px) rotate(-5deg);filter:saturate(.65)}
+.live-card.motion-halt .arm-left{transform:rotate(52deg)}.live-card.motion-halt .arm-right{transform:rotate(-52deg)}
+.live-card.motion-halt .face .smile{border-bottom:none;border-top:1.5px solid #bc7b8b;border-radius:5px 5px 0 0}
+.motion-spark{position:absolute;opacity:0;width:6px;height:6px;border-radius:1px;transform:rotate(45deg);background:#edb75f;z-index:4;pointer-events:none}
+.spark-left{left:1px;top:1px}.spark-right{right:1px;top:0}
+.live-card.motion-cheer .spark-left{animation:cheer-spark var(--cheer-cycle) var(--phase) ease-in-out infinite}
+.live-card.motion-cheer .spark-right{animation:cheer-spark var(--cheer-cycle) calc(var(--phase) - .12s) ease-in-out infinite;background:#f493b6}
+.live-card.motion-check .desk{background:#ded8e7;border-color:#c1b7cc}
+.live-card.motion-ready .desk{background:#ece4d1;border-color:#ccba93}
+@keyframes antenna-bounce{0%,75%,100%{transform:rotate(0)}82%{transform:rotate(15deg)}90%{transform:rotate(-10deg)}}
+@keyframes cheer-hop{0%,16%,43%,100%{transform:translateY(0) rotate(0)}25%{transform:translateY(-4px) rotate(var(--lean))}34%{transform:translateY(-2px) rotate(0)}}
+@keyframes cheer-left{0%,12%,48%,100%{transform:rotate(24deg)}25%,35%{transform:rotate(118deg)}}
+@keyframes cheer-right{0%,12%,48%,100%{transform:rotate(-24deg)}25%,35%{transform:rotate(-118deg)}}
+@keyframes cheer-spark{0%,14%,60%,100%{opacity:0;transform:translate(0,3px) rotate(45deg) scale(.3)}25%{opacity:1;transform:translate(0,-3px) rotate(45deg) scale(1)}40%{opacity:.7;transform:translate(0,-7px) rotate(45deg) scale(.75)}}
+@keyframes ready-turn{0%,24%,68%,100%{transform:rotate(0) translateY(0)}35%{transform:rotate(var(--lean)) translateY(-1px)}52%{transform:rotate(calc(-1 * var(--lean))) translateY(-1px)}}
+@keyframes ready-arm{0%,28%,60%,100%{transform:rotate(24deg)}35%,45%{transform:rotate(62deg)}}
+@keyframes check-nod{0%,38%,70%,100%{transform:rotate(0)}46%,59%{transform:rotate(var(--lean)) translateY(1px)}}
+@keyframes check-arm{0%,40%,68%,100%{transform:rotate(-24deg)}48%,59%{transform:rotate(-64deg)}}
+.live-map{box-shadow:inset 0 0 0 2px #fdf7ff,0 4px 14px #5a376510}
+.live-wing{position:relative}.wing-heading h3::before{content:"◈ ";font-size:9px;color:#b17b9a;vertical-align:1px}
+.command-wing .wing-heading h3::before{content:"★ ";color:#c48154}
+.hq-wing .wing-heading h3::before{content:"◆ ";color:#8865aa}
+.live-hud .running{box-shadow:inset 0 2px 0 #8fcca7}.live-hud .completed{box-shadow:inset 0 2px 0 #9ac2dc}
+.live-hud .pending{box-shadow:inset 0 2px 0 #dcc097}.live-hud .blocked{box-shadow:inset 0 2px 0 #dd9da9}.live-hud .unknown{box-shadow:inset 0 2px 0 #b7adca}
+@media(max-width:600px){.motion-spark{width:4px;height:4px}.wing-heading h3::before{font-size:8px}}
+/* Keep all character motions static for users who request reduced motion. */
 @media(prefers-reduced-motion:reduce){.live-room .live-card *{animation:none!important}}

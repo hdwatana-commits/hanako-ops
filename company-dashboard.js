@@ -149,7 +149,9 @@
     const valid=Number.isFinite(stamp)&&age>=-60000;
     const fresh=today&&valid&&age<=LIVE_MAX_AGE;
     const evidence=valid?jst(role.liveUpdatedAt):"時刻未確認";
-    const out=(key,label,animate=false,reason="")=>({key,label,animate,evidence,reason});
+    // Presentation motion is independent of the evidence-backed state.
+    const out=(key,label,animate=false,reason="")=>({key,label,animate,evidence,reason,
+      motion:({running:"work",completed:"cheer",pending:"ready",unknown:"check",blocked:"halt"})[key]});
     if(!valid||!today)return out("unknown",today?"未確認":"過去記録",false,today?"現在の確認時刻がありません":"選択した日付の記録です。現在稼働とは別です");
     if(raw==="running")return fresh?out("running","作業中",true):out("unknown","要再確認",false,"最後の作業中記録が15分より古いため、現在は未確認");
     if(["pending","scheduled","upcoming","idle"].includes(raw))return out("pending",fresh?"待機":"待機記録",fresh);
@@ -179,11 +181,15 @@
     $("live-detail").hidden=true;$("live-detail-body").replaceChildren();
   }
   function liveCard(role) {
-    const x=liveState(role), card=el("button","","live-card "+x.key+(x.animate?" live-animated":""));
+    const x=liveState(role);
+    const hash=Array.from(roleKey(role)).reduce((acc,c)=>(Math.imul(acc,31)+c.codePointAt(0))>>>0,0);
+    const motion=x.motion, phase=hash%7, personality=(hash>>>4)%3;
+    const card=el("button","","live-card "+x.key+" motion-"+motion+" phase-"+phase+" personality-"+personality+(x.animate?" live-animated":""));
     card.type="button";
     card.setAttribute("aria-label",text(role.name)+"、"+text(role.role)+"、"+x.label+"。詳細を表示");
     const avatar=robotFor(role,"span"), props=el("span","","live-props");
-    props.append(el("i","","desk"),el("i","","arm arm-left"),el("i","","arm arm-right"));
+    props.append(el("i","","desk"),el("i","","arm arm-left"),el("i","","arm arm-right"),
+      el("i","","motion-spark spark-left"),el("i","","motion-spark spark-right"));
     const char=el("span","","live-character");
     char.append(props,avatar,el("span",x.key==="completed"?"✓":x.key==="blocked"?"!":x.key==="pending"?"☕":x.key==="unknown"?"?":"•","live-signal"));
     const task=x.key==="running"&&typeof role.liveTask==="string"&&role.liveTask.trim()?role.liveTask
@@ -207,8 +213,8 @@
     }));
     $("live-clock").textContent=when(dateValue)+" · 日報更新 "+jst(reportUpdatedAt);
     $("live-legend").textContent=dateValue!==tokyoDay()?"過去・将来の日報です。現在稼働として表示せず、記録を参照します。"
-      : n("running")||n("pending")||n("completed")||n("blocked")?"最終確認時刻つきの状態を表示。15分を超える作業中記録は要再確認。"
-      : "現在の稼働は未確認。担当をタップすると日報上の業務記録を確認できます。";
+      : n("running")||n("pending")||n("completed")||n("blocked")?"最終確認時刻つきの状態を表示。15分を超える作業中記録は要再確認。アニメは演出です。"
+      : "現在の稼働は未確認。確認ポーズは演出です。担当タップで日報上の業務記録を確認。";
     const map=$("live-map"), commander=el("div","","live-upper"), hq=el("div","","live-upper hq"), branches=el("div","","live-branches");
     const ranked=[...groups.entries()].sort(([a],[b])=>{
       const ar=teamOrder.indexOf(a),br=teamOrder.indexOf(b);

@@ -154,11 +154,18 @@ test("control room: all 27 role buttons, grouped hierarchy, fresh work only and 
   assert.equal(cards.length,27);
   assert.equal(all.filter(node=>node.className.includes("command-wing")).length,1);
   assert.equal(all.filter(node=>node.className.includes("hq-wing")).length,1);
-  assert.equal(cards.filter(node=>node.className.includes("live-card running live-animated")).length,1);
-  assert.equal(cards.filter(node=>node.className.includes("live-card pending live-animated")).length,1);
+  assert.equal(cards.filter(node=>node.className.includes("live-card running motion-work")&&node.className.includes("live-animated")).length,1);
+  assert.equal(cards.filter(node=>node.className.includes("live-card pending motion-ready")&&node.className.includes("live-animated")).length,1);
   assert.equal(cards.filter(node=>node.className.includes("live-card completed")).length,1);
   assert.equal(cards.filter(node=>node.className.includes("live-card blocked")).length,1);
   assert.equal(cards.filter(node=>node.className.includes("live-card unknown")).length,23);
+  assert.equal(cards.filter(node=>node.className.includes("motion-check")).length,23);
+  assert.equal(cards.filter(node=>node.className.includes("motion-cheer")).length,1);
+  assert.equal(cards.filter(node=>node.className.includes("motion-ready")).length,1);
+  assert.equal(cards.filter(node=>node.className.includes("motion-work")).length,1);
+  assert.equal(cards.filter(node=>node.className.includes("motion-halt")).length,1);
+  assert.ok(new Set(cards.map(node=>node.className.match(/phase-(\d)/)?.[0])).size>2);
+  assert.ok(cards.filter(node=>node.className.includes("motion-check")).every(node=>!node.className.includes("live-animated")));
   assert.match(allText(nodes.get("live-map")),/要再確認/);
   assert.doesNotMatch(cards.find(x=>allText(x).includes("作業記録が古い")).className,/live-animated/);
   assert.doesNotMatch(cards.find(x=>allText(x).includes("ファッション合成0")).className,/live-animated/);
@@ -178,7 +185,9 @@ test("control room: all 27 role buttons, grouped hierarchy, fresh work only and 
 test("historical and future selected dates cannot look like current running",async()=>{
   const {nodes}=await boot({signedIn:true,responder:date=>[makeLiveReport(date)]});
   nodes.get("next").onclick();await flush();nodes.get("show-live").onclick();
-  assert.doesNotMatch(allNodes(nodes.get("live-map")).map(x=>x.className).join(" "),/live-animated/);
+  const classes=allNodes(nodes.get("live-map")).map(x=>x.className).join(" ");
+  assert.doesNotMatch(classes,/live-animated|motion-work|motion-cheer|motion-ready/);
+  assert.match(classes,/motion-check/);
   assert.match(allText(nodes.get("live-legend")),/現在稼働として表示せず/);
 });
 test("live details and role nodes removed on account logout",async()=>{
@@ -190,14 +199,16 @@ test("live details and role nodes removed on account logout",async()=>{
   assert.equal(nodes.get("live-detail-body").children.length,0);
   assert.equal(nodes.get("report").hidden,true);
 });
-test("animation uses live-animated class and reduced motion, SW versioned assets",()=>{
+test("role motion differs by observed state; blocked stays stopped and reduced-motion supported",()=>{
   const css=read("company-dashboard.css"),sw=read("sw.js");
-  assert.match(css,/\.live-card\.running\.live-animated \.arm-left\{animation:/);
-  assert.match(css,/\.live-card\.pending\.live-animated \.face b\{animation:/);
-  assert.doesNotMatch(css,/\.live-card\.unknown[^{}]*\{[^{}]*animation:/);
+  assert.match(css,/\.live-card\.motion-work \.arm-left\{animation:/);
+  assert.match(css,/\.live-card\.motion-ready \.robot-icon\{animation:/);
+  assert.match(css,/\.live-card\.motion-cheer \.arm-left\{animation:/);
+  assert.match(css,/\.live-card\.motion-check \.robot-icon\{animation:/);
+  assert.doesNotMatch(css,/\.live-card\.motion-halt[^{}]*\{[^{}]*animation:/);
   assert.match(css,/prefers-reduced-motion:reduce/);
-  assert.match(markup,/company-dashboard\.js\?v=2/);
-  assert.match(markup,/company-dashboard\.css\?v=2/);
-  assert.match(sw,/company-dashboard\.js\?v=2/);
-  assert.match(sw,/company-dashboard\.css\?v=2/);
+  assert.match(markup,/company-dashboard\.js\?v=3/);
+  assert.match(markup,/company-dashboard\.css\?v=3/);
+  assert.match(sw,/company-dashboard\.js\?v=3/);
+  assert.match(sw,/company-dashboard\.css\?v=3/);
 });
