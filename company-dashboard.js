@@ -48,7 +48,7 @@
     } catch { return null; }
   }
   const empty = message => el("p",message,"empty");
-  let report=null, serial=0, owner="", dateValue=tokyoDay();
+  let report=null, serial=0, owner="", dateValue=tokyoDay(), mode="daily", selectedRole="", reportUpdatedAt="";
   $("day").value=dateValue;
 
   function summaries(id, value) {
@@ -106,11 +106,11 @@
       return card;
     }):[empty("タスク実行記録が未登録です。")]));
   }
-  function robotFor(role) {
+  function robotFor(role, tag="div") {
     const colors=["rose","lavender","peach","mint","blue","gold"];
     const source=text(role.team)+text(role.name);
     const pick=Array.from(source).reduce((n,c)=>n+c.codePointAt(0),0)%colors.length;
-    const icon=el("div","","robot-icon "+colors[pick]);
+    const icon=el(tag,"","robot-icon "+colors[pick]);
     icon.setAttribute("aria-hidden","true");
     const antenna=el("i","","antenna"), face=el("span","","face");
     face.append(el("b"),el("b"),el("i","","smile"));
@@ -138,6 +138,115 @@
     }
     $("roles").replaceChildren(...(children.length?children:[empty("担当記録が未登録です。")]));
   }
+  // The daily role status is a historical work record, never a live activity signal.
+  // Live observations expire after 15 minutes; missing/invalid/future timestamps
+  // cannot be promoted to a verified running state.
+  const LIVE_MAX_AGE=15*60*1000;
+  function liveState(role, now=Date.now()) {
+    const raw=typeof role.liveStatus==="string"?role.liveStatus.toLowerCase():"";
+    const stamp=typeof role.liveUpdatedAt==="string"&&/T.*(?:Z|[+-]\d{2}:\d{2})$/i.test(role.liveUpdatedAt)?Date.parse(role.liveUpdatedAt):NaN;
+    const age=now-stamp, today=dateValue===tokyoDay();
+    const valid=Number.isFinite(stamp)&&age>=-60000;
+    const fresh=today&&valid&&age<=LIVE_MAX_AGE;
+    const evidence=valid?jst(role.liveUpdatedAt):"時刻未確認";
+    const out=(key,label,animate=false,reason="")=>({key,label,animate,evidence,reason});
+    if(!valid||!today)return out("unknown",today?"未確認":"過去記録",false,today?"現在の確認時刻がありません":"選択した日付の記録です。現在稼働とは別です");
+    if(raw==="running")return fresh?out("running","作業中",true):out("unknown","要再確認",false,"最後の作業中記録が15分より古いため、現在は未確認");
+    if(["pending","scheduled","upcoming","idle"].includes(raw))return out("pending",fresh?"待機":"待機記録",fresh);
+    if(["completed","complete","done"].includes(raw))return out("completed",fresh?"完了":"完了記録");
+    if(["blocked","error","failed","needs_attention"].includes(raw))return out("blocked",fresh?"要対応":"要対応記録");
+    return out("unknown","未確認",false,"現在の稼働状態が未取得です");
+  }
+  const roleKey=role=>JSON.stringify([role.team,role.name,role.role]);
+  const teamOrder=["統括","本部","ファッション","キッチン","子育て","美容","カレーうどん"];
+  const roleOrder=role=>role.role==="リーダー"||role.role==="統括責任者"?0:role.role==="リサーチ"?1:2;
+  function showRoleDetail(role) {
+    const x=liveState(role), body=$("live-detail-body");
+    selectedRole=roleKey(role);
+    const head=el("div","","live-detail-head");
+    head.append(robotFor(role),el("div",text(role.name)+"  /  "+text(role.team)+"・"+text(role.role)));
+    const stateRow=el("p",x.label+"　"+x.evidence,"live-detail-state");
+    const liveTask=el("p",typeof role.liveTask==="string"&&role.liveTask.trim()?"確認済み作業記録： "+role.liveTask:"確認済みの現在作業：未取得");
+    const daily=el("p","日報上の業務記録： "+state(role.status)[0]+(role.note?" ／ "+role.note:""),"live-detail-daily");
+    const children=[head,stateRow,liveTask,daily];
+    if(x.reason)children.push(el("p",x.reason,"minor"));
+    if(role.verifiedAt||role.asOf)children.push(el("p","日報確認 "+jst(role.verifiedAt||role.asOf),"minor"));
+    body.replaceChildren(...children);
+    $("live-detail").hidden=false;
+  }
+  function closeRoleDetail() {
+    selectedRole="";
+    $("live-detail").hidden=true;$("live-detail-body").replaceChildren();
+  }
+  function liveCard(role) {
+    const x=liveState(role), card=el("button","","live-card "+x.key+(x.animate?" live-animated":""));
+    card.type="button";
+    card.setAttribute("aria-label",text(role.name)+"、"+text(role.role)+"、"+x.label+"。詳細を表示");
+    const avatar=robotFor(role,"span"), props=el("span","","live-props");
+    props.append(el("i","","desk"),el("i","","arm arm-left"),el("i","","arm arm-right"));
+    const char=el("span","","live-character");
+    char.append(props,avatar,el("span",x.key==="completed"?"✓":x.key==="blocked"?"!":x.key==="pending"?"☕":x.key==="unknown"?"?":"•","live-signal"));
+    const task=x.key==="running"&&typeof role.liveTask==="string"&&role.liveTask.trim()?role.liveTask
+      : x.key!=="unknown"&&typeof role.liveTask==="string"&&role.liveTask.trim()?role.liveTask
+      : x.key==="unknown"?"現在の作業は未確認":state(role.status)[0];
+    card.append(char,el("strong",text(role.name),"live-name"),el("span",text(role.role),"live-role-title"),el("span",x.label,"live-state"),el("small",task,"live-task"));
+    card.onclick=()=>{
+      showRoleDetail(role);
+      if(typeof $("live-detail").scrollIntoView==="function")$("live-detail").scrollIntoView({block:"nearest",behavior:"auto"});
+    };
+    return card;
+  }
+  function renderLive() {
+    if(!report)return;
+    const rows=list(report.roles), groups=new Map(), now=Date.now();
+    for(const role of rows){const team=text(role.team);if(!groups.has(team))groups.set(team,[]);groups.get(team).push(role);}
+    const stat=rows.map(role=>liveState(role,now));
+    const n=key=>stat.filter(x=>x.key===key).length;
+    $("live-hud").replaceChildren(...[["担当",rows.length,"total"],["作業中",n("running"),"running"],["完了",n("completed"),"completed"],["待機",n("pending"),"pending"],["要対応",n("blocked"),"blocked"],["未確認",n("unknown"),"unknown"]].map(([label,value,key])=>{
+      const cell=el("div","","hud-cell "+key);cell.append(el("strong",rows.length?value:"—"),el("span",label));return cell;
+    }));
+    $("live-clock").textContent=when(dateValue)+" · 日報更新 "+jst(reportUpdatedAt);
+    $("live-legend").textContent=dateValue!==tokyoDay()?"過去・将来の日報です。現在稼働として表示せず、記録を参照します。"
+      : n("running")||n("pending")||n("completed")||n("blocked")?"最終確認時刻つきの状態を表示。15分を超える作業中記録は要再確認。"
+      : "現在の稼働は未確認。担当をタップすると日報上の業務記録を確認できます。";
+    const map=$("live-map"), commander=el("div","","live-upper"), hq=el("div","","live-upper hq"), branches=el("div","","live-branches");
+    const ranked=[...groups.entries()].sort(([a],[b])=>{
+      const ar=teamOrder.indexOf(a),br=teamOrder.indexOf(b);
+      return (ar<0?99:ar)-(br<0?99:br)||a.localeCompare(b,"ja");
+    });
+    for(const [team,staff] of ranked){
+      const wing=el("section","","live-wing");
+      if(team==="統括")wing.className+=" command-wing";
+      else if(team==="本部")wing.className+=" hq-wing";
+      const heading=el("div","","wing-heading"), active=staff.filter(role=>liveState(role,now).key==="running").length;
+      heading.append(el("h3",team),el("small",active?active+"名 作業中":staff.length+"担当"));
+      const grid=el("div","","wing-grid");
+      for(const role of staff.slice().sort((a,b)=>roleOrder(a)-roleOrder(b)))grid.append(liveCard(role));
+      wing.append(heading,grid);
+      (team==="統括"?commander:team==="本部"?hq:branches).append(wing);
+    }
+    const contents=[];
+    if(commander.children.length)contents.push(commander);
+    if(hq.children.length)contents.push(hq);
+    if(branches.children.length)contents.push(branches);
+    map.replaceChildren(...(contents.length?contents:[empty("担当記録が未登録です。")]));
+    if(selectedRole){const found=rows.find(x=>roleKey(x)===selectedRole);if(found)showRoleDetail(found);else closeRoleDetail();}
+  }
+  function applyMode() {
+    const live=mode==="live";
+    for(const id of ["overview","schedule","execution","performance"])$(id).hidden=live;
+    $("live-room").hidden=!live;
+    $("show-live").setAttribute("aria-pressed",String(live));
+    $("show-daily").setAttribute("aria-pressed",String(!live));
+    $("jump-live").setAttribute("aria-pressed",String(live));
+    if(document.body)document.body.classList.toggle("live-mode",live);
+    if(!live)closeRoleDetail();
+  }
+  function chooseMode(value) {
+    mode=value;
+    applyMode();
+    if(report&&value==="live")renderLive();
+  }
   function renderKpis() {
     const rows=list(report.kpis);
     const fields=[["views","閲覧（比較用は指標確認）"],["likes","いいね"],["comments","コメント"],["saves","保存"],["linkClicks","リンククリック"],["profileVisits","プロフィール訪問"],["roomClicks","ROOMクリック"],["sales","売上件数"]];
@@ -156,13 +265,13 @@
     $("kpis").replaceChildren(rows.length?grid:empty("成果データが未登録です。"));
   }
   function clear(message, login=false) {
-    report=null;
+    report=null;reportUpdatedAt="";closeRoleDetail();
     $("report").hidden=true;$("jump").hidden=true;
-    for(const id of ["tiles","summary-today","summary-tomorrow","summary-today-date","summary-tomorrow-date","posts","tasks","roles","role-count","kpis"])$(id).replaceChildren();
+    for(const id of ["tiles","summary-today","summary-tomorrow","summary-today-date","summary-tomorrow-date","posts","tasks","roles","role-count","kpis","live-hud","live-map","live-clock","live-legend"])$(id).replaceChildren();
     $("notice").textContent=message;$("login").hidden=!login;
   }
   function render(row) {
-    report=row.payload;
+    report=row.payload;reportUpdatedAt=row.updated_at;
     $("report").hidden=false;$("jump").hidden=false;$("login").hidden=true;
     const updated=Date.parse(row.updated_at || "");
     const stale=!Number.isFinite(updated)||Date.now()-updated>24*60*60*1000;
@@ -170,7 +279,7 @@
     renderTiles();summaries("summary-today",report.summaryToday);summaries("summary-tomorrow",report.summaryTomorrow);
     $("summary-today-date").textContent=when(report.summaryTodayDate || dateValue);
     $("summary-tomorrow-date").textContent=when(report.summaryTomorrowDate || shiftDay(dateValue,1));
-    filters();renderPosts();renderTasks();renderRoles();renderKpis();
+    filters();renderPosts();renderTasks();renderRoles();renderKpis();renderLive();applyMode();
   }
   async function refresh({clearFirst=false}={}) {
     const n=++serial, requestedDay=dateValue;
@@ -201,6 +310,11 @@
     if(!isDay(value)){$("day").value=dateValue;return;}
     if(value!==dateValue){dateValue=value;$("day").value=value;refresh({clearFirst:true});}
   };
+  $("show-daily").onclick=()=>chooseMode("daily");
+  $("show-live").onclick=()=>chooseMode("live");
+  $("jump-live").onclick=()=>{chooseMode("live");if(typeof window.scrollTo==="function")window.scrollTo({top:0,behavior:"auto"});};
+  for(const id of ["jump-overview","jump-schedule","jump-execution","jump-performance"])$(id).onclick=()=>chooseMode("daily");
+  $("close-live-detail").onclick=closeRoleDetail;
   $("previous").onclick=()=>choose(shiftDay(dateValue,-1));$("next").onclick=()=>choose(shiftDay(dateValue,1));
   $("today").onclick=()=>choose(tokyoDay());$("day").onchange=()=>choose($("day").value);
   $("refresh").onclick=()=>refresh({clearFirst:true});

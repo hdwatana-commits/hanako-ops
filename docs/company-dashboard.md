@@ -18,3 +18,13 @@ OPSホームの「ハナコカンパニーの日報・投稿予定・タスク�
 ## 検証
 `node --test tests/company-dashboard.test.mjs tests/app-version-consistency.test.mjs`（外部通信・実際のアカウント不要）
 ブラウザ検証: Playwright と Chromium が利用可能な環境で、`node --test tests/company-dashboard-browser.test.mjs`。必要に応じて CHROMIUM_PATH に実行ファイルを指定できます。ブラウザテストは合成データで、外部通信を遮断しています。
+
+## 稼働状況（司令室）
+日報上部の「稼働状況」または下部メニューから切り替えます。統括・本部・各ジャンルの所属は roles[].team、名前・役割は roles[].name/role から表示します。担当タップで業務と確認時点を参照できます。
+
+現在状態の更新を行う管理側は、次の項目を必要なときに追加してください。
+- roles[].liveStatus: running / pending / completed / blocked / error / unknown
+- roles[].liveUpdatedAt: タイムゾーン付き ISO 8601 観測時刻
+- roles[].liveTask: 確認できた短い業務内容
+
+現在の日本時間の日報で、15分以内の作業中確認のみ作業中アニメーションを表示します。待機の瞬きも確認済みの新しい記録だけ。動作は状況を分かりやすく示す演出であり、現在稼働の証拠ではありません。古い作業中記録は要再確認、未来または過去の日付・未取得時刻は未確認の静止表示となり、従来の status、note の日報記録とは区別します。

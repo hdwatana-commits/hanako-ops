@@ -128,3 +128,76 @@ test("daily report is available from the persistent bottom/desktop menu without 
   assert.ok(index.includes("styles.css?v="+version));
   assert.equal((read("sw.js").match(new RegExp("styles\\.css\\?v="+version,"g"))||[]).length,2);
 });
+
+function makeLiveReport(date){
+  const row=report(date),now=new Date().toISOString(),old=new Date(Date.now()-16*60*1000).toISOString(),future=new Date(Date.now()+12*60*1000).toISOString();
+  const fixture=[
+    {name:"統括テスト",team:"統括",role:"統括責任者",status:"running",liveStatus:"running",liveUpdatedAt:now,liveTask:"テストの作業"},
+    {name:"作業記録が古い",team:"本部",role:"分析",status:"running",liveStatus:"running",liveUpdatedAt:old,liveTask:"古い業務"},
+    {name:"待機テスト",team:"本部",role:"企画",status:"pending",liveStatus:"pending",liveUpdatedAt:now},
+    {name:"完了テスト",team:"本部",role:"販促",status:"completed",liveStatus:"completed",liveUpdatedAt:now},
+    {name:"要対応テスト",team:"本部",role:"運営",status:"blocked",liveStatus:"error",liveUpdatedAt:now},
+  ];
+  for(const [team,count] of [["ファッション",4],["キッチン",5],["子育て",5],["美容",5],["カレーうどん",3]])
+    for(let i=0;i<count;i++)fixture.push({name:team+"合成"+i,team,role:i===0?"リーダー":"SNS",status:"running",note:"<b>過去の日報業務</b>"});
+  fixture[5].liveStatus="running"; // Missing timestamp must never animate.
+  fixture[6].liveStatus="running";fixture[6].liveUpdatedAt=future;
+  row.payload.roles=fixture;
+  return row;
+}
+test("control room: all 27 role buttons, grouped hierarchy, fresh work only and verified pending rest",async()=>{
+  const {nodes}=await boot({signedIn:true,responder:date=>[makeLiveReport(date)]});
+  nodes.get("show-live").onclick();
+  assert.equal(nodes.get("live-room").hidden,false);
+  assert.equal(nodes.get("overview").hidden,true);
+  const all=allNodes(nodes.get("live-map")),cards=all.filter(node=>/^live-card /.test(node.className));
+  assert.equal(cards.length,27);
+  assert.equal(all.filter(node=>node.className.includes("command-wing")).length,1);
+  assert.equal(all.filter(node=>node.className.includes("hq-wing")).length,1);
+  assert.equal(cards.filter(node=>node.className.includes("live-card running live-animated")).length,1);
+  assert.equal(cards.filter(node=>node.className.includes("live-card pending live-animated")).length,1);
+  assert.equal(cards.filter(node=>node.className.includes("live-card completed")).length,1);
+  assert.equal(cards.filter(node=>node.className.includes("live-card blocked")).length,1);
+  assert.equal(cards.filter(node=>node.className.includes("live-card unknown")).length,23);
+  assert.match(allText(nodes.get("live-map")),/要再確認/);
+  assert.doesNotMatch(cards.find(x=>allText(x).includes("作業記録が古い")).className,/live-animated/);
+  assert.doesNotMatch(cards.find(x=>allText(x).includes("ファッション合成0")).className,/live-animated/);
+  assert.doesNotMatch(cards.find(x=>allText(x).includes("ファッション合成1")).className,/live-animated/);
+  cards[0].onclick();
+  assert.equal(nodes.get("live-detail").hidden,false);
+  assert.match(allText(nodes.get("live-detail-body")),/確認済み作業記録： テストの作業/);
+  cards[5].onclick();
+  assert.match(allText(nodes.get("live-detail-body")),/現在作業：未取得/);
+  assert.match(allText(nodes.get("live-detail-body")),/<b>過去の日報業務<\/b>/);
+  nodes.get("close-live-detail").onclick();
+  assert.equal(nodes.get("live-detail").hidden,true);
+  nodes.get("jump-overview").onclick();
+  assert.equal(nodes.get("overview").hidden,false);
+  assert.equal(nodes.get("live-room").hidden,true);
+});
+test("historical and future selected dates cannot look like current running",async()=>{
+  const {nodes}=await boot({signedIn:true,responder:date=>[makeLiveReport(date)]});
+  nodes.get("next").onclick();await flush();nodes.get("show-live").onclick();
+  assert.doesNotMatch(allNodes(nodes.get("live-map")).map(x=>x.className).join(" "),/live-animated/);
+  assert.match(allText(nodes.get("live-legend")),/現在稼働として表示せず/);
+});
+test("live details and role nodes removed on account logout",async()=>{
+  const {nodes,events,setAuth}=await boot({signedIn:true,responder:date=>[makeLiveReport(date)]});
+  nodes.get("show-live").onclick();
+  allNodes(nodes.get("live-map")).find(x=>/^live-card /.test(x.className)).onclick();
+  setAuth(false);events.storage({key:"hanako-cloud-session"});await flush();
+  assert.equal(nodes.get("live-map").children.length,0);
+  assert.equal(nodes.get("live-detail-body").children.length,0);
+  assert.equal(nodes.get("report").hidden,true);
+});
+test("animation uses live-animated class and reduced motion, SW versioned assets",()=>{
+  const css=read("company-dashboard.css"),sw=read("sw.js");
+  assert.match(css,/\.live-card\.running\.live-animated \.arm-left\{animation:/);
+  assert.match(css,/\.live-card\.pending\.live-animated \.face b\{animation:/);
+  assert.doesNotMatch(css,/\.live-card\.unknown[^{}]*\{[^{}]*animation:/);
+  assert.match(css,/prefers-reduced-motion:reduce/);
+  assert.match(markup,/company-dashboard\.js\?v=2/);
+  assert.match(markup,/company-dashboard\.css\?v=2/);
+  assert.match(sw,/company-dashboard\.js\?v=2/);
+  assert.match(sw,/company-dashboard\.css\?v=2/);
+});
