@@ -1740,7 +1740,8 @@ function activateView(viewName) {
   nextTab.setAttribute("aria-current", "page");
   nextView.classList.add("active");
   document.querySelector("#viewTitle").textContent = views[viewName];
-  window.scrollTo({ top: 0, behavior: "smooth" });
+  const instant = window.matchMedia("(max-width: 820px), (prefers-reduced-motion: reduce)").matches;
+  window.scrollTo({ top: 0, behavior: instant ? "instant" : "smooth" });
   if (viewName === "generator" && cloudSync.signedIn) refreshHanakoDaily();
 }
 
