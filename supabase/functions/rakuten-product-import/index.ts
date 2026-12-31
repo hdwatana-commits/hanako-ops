@@ -23,16 +23,29 @@ Deno.serve(async (request) => {
 
   if (request.method !== "POST") return json({ error: "POSTのみ利用できます" }, 405);
 
+  let operation = "request";
   try {
     const body = await request.json();
     const originalUrl = String(body?.url || "").trim();
     const query = String(body?.query || "").trim();
     const imageUrl = String(body?.imageUrl || "").trim();
+    operation = imageUrl ? "image" : query ? "search" : "product";
     if (imageUrl) return await proxyRakutenImage(imageUrl);
     if (query) return json({ results: await searchRakutenProducts(query, body.coordinateBudget === true) });
     if (!originalUrl) return json({ error: "URLまたは検索キーワードを入力してください" }, 400);
 
-    let { html, finalUrl } = await fetchRakutenPage(originalUrl);
+    let page;
+    try {
+      page = await fetchRakutenPage(originalUrl);
+    } catch (error) {
+      if (!(error instanceof RakutenImportError) || ![403, 500, 502, 503, 504].includes(error.upstreamStatus || 0)) throw error;
+      const market = normalizeMarketProductUrl(originalUrl);
+      if (!market) throw error;
+      const item = await fetchRakutenItemByUrl(market);
+      if (!item) throw error;
+      return json({ ...item, sourceUrl: originalUrl, resolvedUrl: market });
+    }
+    let { html, finalUrl } = page;
     const initialFinalUrl = finalUrl;
     const initialProduct = extractProduct(html);
     const roomUrl = isRakutenRoomUrl(originalUrl) ? originalUrl : isRakutenRoomUrl(finalUrl) ? finalUrl : "";
@@ -115,22 +128,56 @@ Deno.serve(async (request) => {
       resolvedUrl: roomEmbeddedProduct?.sourceUrl || finalUrl || initialFinalUrl,
     });
   } catch (error) {
-    if (error instanceof RakutenImportError) return json({ error: error.message, code: error.code, ...(error.upstreamStatus ? { upstreamStatus: error.upstreamStatus } : {}) }, error.status);
-    return json({ error: error instanceof Error ? error.message : "商品情報を取得できませんでした" }, 400);
+    // Never log search terms, product URLs, credentials or raw upstream errors.
+    const failure = error instanceof RakutenImportError ? error :
+      new RakutenImportError(error instanceof Error && !(error instanceof TypeError) && !(error instanceof SyntaxError)
+        ? error.message : "入力した楽天URLまたはリクエストの形式を確認してください", 400, "RAKUTEN_INVALID_INPUT");
+    console.warn(JSON.stringify({ operation, code: failure.code, status: failure.status, upstreamStatus: failure.upstreamStatus }));
+    return json({ error: failure.message, code: failure.code, ...(failure.upstreamStatus ? { upstreamStatus: failure.upstreamStatus } : {}) }, failure.status);
   }
 });
 
+async function fetchUpstream(url: URL | string, options: RequestInit, timeout = 12500) {
+  try {
+    return await fetch(url, { ...options, redirect: "manual", signal: AbortSignal.timeout(timeout) });
+  } catch {
+    throw new RakutenImportError("楽天との通信が完了しませんでした。少し待ってお試しください", 503, "RAKUTEN_CONNECTION");
+  }
+}
+
+// The shop and cabinet path must be identical on both Rakuten image hosts.
+function sameProductImage(url: URL) {
+  const path = url.pathname;
+  const thumb = url.hostname === "thumbnail.image.rakuten.co.jp" && path.startsWith("/@0_mall/");
+  if (!thumb && url.hostname !== "tshop.r10s.jp") return null;
+  const key = thumb ? path.slice("/@0_mall/".length) : path.slice(1);
+  if (!/^[a-z0-9_-]+\/cabinet\/.+\.(?:jpe?g|png|webp|gif)$/i.test(key)) return null;
+  if ([...url.searchParams.keys()].some((key) => key !== "_ex")) return null;
+  return new URL(thumb ? "https://tshop.r10s.jp/" + key : "https://thumbnail.image.rakuten.co.jp/@0_mall/" + key);
+}
+
 async function proxyRakutenImage(input: string) {
-  let current = new URL(input);
-  assertAllowedImageUrl(current);
+  const original = new URL(input);
+  assertAllowedImageUrl(original);
+  try {
+    return await readProductImage(original);
+  } catch (error) {
+    const alternate = sameProductImage(original);
+    if (!alternate || !(error instanceof RakutenImportError) ||
+        !["RAKUTEN_IMAGE_UNAVAILABLE", "RAKUTEN_CONNECTION"].includes(error.code)) throw error;
+    return await readProductImage(alternate);
+  }
+}
+
+async function readProductImage(current: URL) {
   for (let index = 0; index < 5; index += 1) {
-    let response = await fetch(current, {
-      redirect: "manual",
+    assertAllowedImageUrl(current);
+    const response = await fetchUpstream(current, {
       headers: {
         "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Version/17.0 Mobile/15E148 Safari/604.1",
-        Accept: "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8",
+        Accept: "image/webp,image/jpeg,image/png,image/*;q=0.9,*/*;q=0.8",
       },
-    });
+    }, 6000);
     if ([301, 302, 303, 307, 308].includes(response.status)) {
       const location = response.headers.get("location");
       if (!location) throw new Error("商品画像の転送先を確認できませんでした");
@@ -138,10 +185,14 @@ async function proxyRakutenImage(input: string) {
       assertAllowedImageUrl(current);
       continue;
     }
-    if (!response.ok) throw new Error(`商品画像を開けませんでした (${response.status})`);
+    if (response.status === 429) throwRakutenPageError(429);
     const contentType = response.headers.get("content-type") || "";
-    if (!contentType.toLowerCase().startsWith("image/")) throw new Error("商品画像として読み込めない形式です");
+    if (!response.ok || !contentType.toLowerCase().startsWith("image/")) {
+      throw new RakutenImportError("楽天の商品画像を取得できませんでした", 502, "RAKUTEN_IMAGE_UNAVAILABLE", response.status);
+    }
+    if (Number(response.headers.get("content-length")) > 8 * 1024 * 1024) throw new Error("商品画像のサイズが大きすぎます");
     const bytes = await response.arrayBuffer();
+    if (!bytes.byteLength) throw new RakutenImportError("商品画像が空です", 502, "RAKUTEN_IMAGE_UNAVAILABLE", response.status);
     if (bytes.byteLength > 8 * 1024 * 1024) throw new Error("商品画像のサイズが大きすぎます");
     return new Response(bytes, {
       status: 200,
@@ -160,7 +211,7 @@ async function fetchRakutenPage(input: string) {
   assertAllowedUrl(current);
 
   for (let index = 0; index < 8; index += 1) {
-    let response = await fetch(current, {
+    let response = await fetchUpstream(current, {
       redirect: "manual",
       headers: {
         "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Version/17.0 Mobile/15E148 Safari/604.1",
@@ -168,8 +219,8 @@ async function fetchRakutenPage(input: string) {
         Accept: "text/html,application/xhtml+xml",
       },
     });
-    if ([403, 429].includes(response.status) && isRakutenRoomUrl(current.toString())) {
-      response = await fetch(current, {
+    if (response.status === 403 && isRakutenRoomUrl(current.toString())) {
+      response = await fetchUpstream(current, {
         redirect: "manual",
         headers: {
           "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126.0.0.0 Safari/537.36",
@@ -213,7 +264,7 @@ function assertAllowedImageUrl(url: URL) {
 
 function throwRakutenPageError(status: number): never {
   if (status === 429) throw new RakutenImportError("楽天の取得上限に達しました。時間をおいて再度お試しください (429)", 429, "RAKUTEN_RATE_LIMIT", status);
-  throw new RakutenImportError(`楽天ページを開けませんでした (${status})`, 400, "RAKUTEN_PAGE_ERROR", status);
+  throw new RakutenImportError(`楽天ページを開けませんでした (${status})`, status === 404 ? 422 : 502, "RAKUTEN_PAGE_ERROR", status);
 }
 
 function isRakutenRoomUrl(value: string) {
@@ -369,58 +420,58 @@ async function searchRakutenProducts(query: string, coordinateBudget = false): P
 
   const params = coordinateBudget ? "min=4000&max=6000" : "s=2";
   const url = `https://search.rakuten.co.jp/search/mall/${encodeURIComponent(keyword)}/?${params}`;
-  const response = await fetch(url, {
+  const response = await fetchUpstream(url, {
     headers: {
       "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Version/17.0 Mobile/15E148 Safari/604.1",
       "Accept-Language": "ja-JP,ja;q=0.9",
       Accept: "text/html,application/xhtml+xml",
     },
   });
-  if (!response.ok) throwRakutenPageError(response.status);
+  if (response.status === 429) throwRakutenPageError(429);
+  if (!response.ok) {
+    throw new RakutenImportError("楽天の外部検索が利用できません。楽天市場で商品を開き、商品URLから登録できます。", 503, "RAKUTEN_SEARCH_UNAVAILABLE", response.status);
+  }
   const html = await response.text();
   const results = extractSearchResults(html, keyword);
   return coordinateBudget && !results.length ? searchRakutenProducts(keyword) : results;
 }
 
-async function searchRakutenApi(keyword: string, coordinateBudget = false) {
+async function rakutenItems(params: Record<string, string>) {
   const applicationId = Deno.env.get("RAKUTEN_APP_ID") || Deno.env.get("RAKUTEN_APPLICATION_ID") || "";
-  if (!applicationId) return [];
-
-  const apiUrl = new URL("https://app.rakuten.co.jp/services/api/IchibaItem/Search/20170706");
-  apiUrl.searchParams.set("applicationId", applicationId);
-  apiUrl.searchParams.set("keyword", keyword);
-  apiUrl.searchParams.set("hits", "12");
-  if (coordinateBudget) {
-    apiUrl.searchParams.set("minPrice", "4000");
-    apiUrl.searchParams.set("maxPrice", "6000");
+  const accessKey = Deno.env.get("RAKUTEN_ACCESS_KEY") || "";
+  if (!applicationId || !accessKey) {
+    console.warn(JSON.stringify({ operation: "rakuten_api", code: "RAKUTEN_API_NOT_CONFIGURED" }));
+    return [];
   }
-  apiUrl.searchParams.set("sort", "-reviewAverage");
-  apiUrl.searchParams.set("imageFlag", "1");
+  const apiUrl = new URL("https://openapi.rakuten.co.jp/ichibams/api/IchibaItem/Search/20260701");
+  apiUrl.searchParams.set("applicationId", applicationId);
+  for (const [key, value] of Object.entries(params)) apiUrl.searchParams.set(key, value);
+  const response = await fetchUpstream(apiUrl, { headers: { accessKey, Accept: "application/json" } }, 6500)
+    .catch(() => null);
+  if (response?.status === 429) throwRakutenPageError(429);
+  if (!response?.ok) {
+    console.warn(JSON.stringify({ operation: "rakuten_api", code: "RAKUTEN_API_UNAVAILABLE", upstreamStatus: response?.status }));
+    return [];
+  }
+  const body = await response.json().catch(() => null);
+  return (Array.isArray(body?.Items) ? body.Items : []).map((entry: Record<string, any>) => entry?.Item || entry);
+}
 
-  const response = await fetch(apiUrl);
-  if (!response.ok) return [];
-  const body = await response.json().catch(() => ({}));
-  const items = Array.isArray(body?.Items) ? body.Items : [];
-  return items.map((entry: Record<string, any>) => normalizeSearchItem(entry?.Item || entry)).filter(Boolean).slice(0, 12);
+async function searchRakutenApi(keyword: string, coordinateBudget = false) {
+  const params: Record<string, string> = { keyword, hits: "12", sort: "-reviewAverage", imageFlag: "1" };
+  if (coordinateBudget) Object.assign(params, { minPrice: "4000", maxPrice: "6000" });
+  const items = await rakutenItems(params);
+  return items.map(normalizeSearchItem).filter(Boolean).slice(0, 12);
 }
 
 async function fetchRakutenItemByUrl(value: string) {
-  const applicationId = Deno.env.get("RAKUTEN_APP_ID") || Deno.env.get("RAKUTEN_APPLICATION_ID") || "";
-  if (!applicationId) return null;
   const url = new URL(value);
   if (url.hostname.toLowerCase() !== "item.rakuten.co.jp") return null;
   const [shopCode, itemCode] = url.pathname.split("/").filter(Boolean);
   if (!shopCode || !itemCode) return null;
-  const apiUrl = new URL("https://app.rakuten.co.jp/services/api/IchibaItem/Search/20170706");
-  apiUrl.searchParams.set("applicationId", applicationId);
-  apiUrl.searchParams.set("itemCode", `${shopCode}:${itemCode}`);
-  apiUrl.searchParams.set("hits", "1");
-  apiUrl.searchParams.set("imageFlag", "1");
-  const response = await fetch(apiUrl);
-  if (response.status === 429) throwRakutenPageError(response.status);
-  if (!response.ok) return null;
-  const body = await response.json().catch(() => ({}));
-  const item = body?.Items?.[0]?.Item || body?.Items?.[0];
+  const [item] = await rakutenItems({ itemCode: `${shopCode}:${itemCode}`, hits: "1", imageFlag: "1" });
+  if (!item || normalizeMarketProductUrl(item.itemUrl).split("?")[0].replace(/\/$/, "") !==
+      "https://item.rakuten.co.jp/" + shopCode + "/" + itemCode) return null;
   return item ? normalizeSearchItem(item) : null;
 }
 

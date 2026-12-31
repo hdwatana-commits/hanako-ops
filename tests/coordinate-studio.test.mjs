@@ -7,7 +7,7 @@ const source = fs.readFileSync(new URL("../app.js", import.meta.url), "utf8");
 const names = `normalizeComparableUrl currentSeason coordinateProductForSelection detectFashionCategory
   coordinateProductKey coordinateCompanionType coordinateLookFor coordinateLookKeyword coordinateRecentUse
   coordinateItemColor coordinateCompanionSlots coordinateSelectionContext chooseCoordinateCompanion
-  usesCoordinateBudget coordinateBudgetScore
+  usesCoordinateBudget coordinateBudgetScore loadCoordinateProductImage readCoordinateProductImage
   buildCoordinateRakutenQuery rememberCoordinateSelection autoSelectCoordinateItems generateCoordinateFromControls
   fillCoordinateSlotsFromRakuten addRakutenSearchProductToPipeline setCoordinateCompanion clearCoordinateCompanionSelects
   getSelectedCoordinate renderCoordinateOptions generateCoordinate recommendCoordinateSettings
@@ -132,6 +132,48 @@ test("same ROOM URL, tracking parameters and its shop URL update one hero and su
     assert.equal(co.mainProduct.details.brand, "test");
   }
   assert.equal(c.state.products.find(p => p.id === "main").name, "ボア ジャケット ループシャギー ブルゾン 秋冬");
+});
+
+test("a Rakuten-wide block stops repeated calls, keeps registered choices, and recovers after cooldown", async () => {
+  const c = studio();
+  c.cloudSync.configured = true;
+  let calls = 0;
+  c.fetchRakutenProductSearch = async () => {
+    calls++;
+    throw Object.assign(new Error("unavailable"), { rakutenCode: "RAKUTEN_SEARCH_UNAVAILABLE" });
+  };
+  await c.autoSelectCoordinateItems(true, true);
+  await c.autoSelectCoordinateItems(true, true);
+  assert.equal(calls, 1);
+  assert.equal(c.boards.length, 2);
+  assert.ok(c.boards.every(board => board.products.length === 6 && board.mainProduct.id === "main"));
+  assert.match(c.messages.at(-1), /登録済み/);
+  c.fetchRakutenProductSearch.resumeAt = Date.now() - 1;
+  await c.autoSelectCoordinateItems(true, true);
+  assert.equal(calls, 2);
+});
+
+test("coordinate redraws share one image request and only pause the failed image", async () => {
+  const c = studio();
+  c.coordinateImageCache = new Map();
+  c.coordinateImageRequests = new Map();
+  c.coordinateImageRetryAt = new Map();
+  c.cloudSync.configured = true;
+  c.loadImage = async src => src === "data:test" ? {width: 100} : null;
+  let calls = 0;
+  c.fetchRakutenImageDataUrl = async () => {
+    calls++;
+    if (calls === 1) throw new Error("failed");
+    return "data:test";
+  };
+  const url = "https://tshop.r10s.jp/test/cabinet/1.jpg";
+  await Promise.all([c.loadCoordinateProductImage(url), c.loadCoordinateProductImage(url)]);
+  assert.equal(await c.loadCoordinateProductImage(url), null);
+  assert.equal(calls, 1);
+  assert.equal((await c.loadCoordinateProductImage(url+"?other")).width, 100);
+  c.coordinateImageRetryAt.set(url, Date.now()-1);
+  assert.equal((await c.loadCoordinateProductImage(url)).width, 100);
+  assert.equal(calls, 3);
 });
 
 test("a failed slot search does not block the following slots or turn a missing mini into pants", async () => {

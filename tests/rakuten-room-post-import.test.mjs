@@ -83,7 +83,46 @@ test('検索結果はアフィリエイトURLとは別に市場の商品URLを�
   appId='test-application';
   try{
     const affiliate='https://hb.afl.rakuten.co.jp/test-link/';
-    const result=await invoke({query:'ニット'},url=>{assert.match(url,/IchibaItem\/Search/);return new Response(JSON.stringify({Items:[{Item:{itemName:'テストのニット',itemUrl:productUrl,affiliateUrl:affiliate,itemPrice:2990,mediumImageUrls:[{imageUrl:image}]}}]}));});
+    const result=await invoke({query:'ニット',coordinateBudget:true},(url,options)=>{
+      const api=new URL(url);
+      assert.equal(api.origin+api.pathname,'https://openapi.rakuten.co.jp/ichibams/api/IchibaItem/Search/20260701');
+      assert.equal(api.searchParams.get('minPrice'),'4000');assert.equal(api.searchParams.get('maxPrice'),'6000');
+      assert.equal(api.searchParams.has('accessKey'),false);assert.equal(options.headers.accessKey,appId);assert.equal(options.redirect,'manual');
+      return new Response(JSON.stringify({Items:[{Item:{itemName:'テストのニット',itemUrl:productUrl,affiliateUrl:affiliate,itemPrice:2990,mediumImageUrls:[{imageUrl:image}]}}]}));});
     assert.equal(result.status,200);assert.equal(result.body.results[0].sourceUrl,affiliate);assert.equal(result.body.results[0].resolvedUrl,productUrl);
   }finally{appId='';}
+});
+
+test('楽天の検索拒否と入力エラーを区別し、上限時は別経路を試さない',async()=>{
+  const blocked=await invoke({query:'レディース ミニスカート'},()=>new Response('blocked',{status:403}));
+  assert.equal(blocked.status,503);assert.equal(blocked.body.code,'RAKUTEN_SEARCH_UNAVAILABLE');assert.equal(blocked.body.upstreamStatus,403);
+  const invalid=await invoke({url:'https://example.com/'},{});assert.equal(invalid.status,400);assert.equal(invalid.calls.length,0);
+  appId='test-app';
+  try{
+    const quota=await invoke({query:'ニット'},()=>new Response('limited',{status:429}));
+    assert.equal(quota.status,429);assert.equal(quota.calls.length,1);
+    const fallback=await invoke({url:productUrl},url=>url===productUrl?new Response('blocked',{status:403}):
+      Response.json({Items:[{Item:{itemName:'テストのニット',itemUrl:productUrl}}]}));
+    assert.equal(fallback.status,200);assert.equal(fallback.body.resolvedUrl,productUrl);
+    const mismatch=await invoke({url:productUrl},url=>url===productUrl?new Response('blocked',{status:403}):
+      Response.json({Items:[{Item:{itemName:'別商品',itemUrl:productUrl+'other/'}}]}));
+    assert.equal(mismatch.status,502);assert.equal(mismatch.body.upstreamStatus,403);
+  }finally{appId='';}
+});
+
+test('画像の406・404は同じ店舗とファイルの楽天配信先で補い、外部転送と429では停止する',async()=>{
+  const thumbnail='https://thumbnail.image.rakuten.co.jp/@0_mall/example/cabinet/test-knit.jpg';
+  for(const [src,dest,status] of [[image,thumbnail,406],[thumbnail+'?_ex=600x600',image,404]]){
+    const calls=[];
+    globalThis.fetch=async value=>{
+      calls.push(String(value));
+      return calls.length===1?new Response('unavailable',{status}):new Response('image-data',{headers:{'Content-Type':'image/jpeg'}});
+    };
+    const r=await handler(new Request('https://function.test',{method:'POST',body:JSON.stringify({imageUrl:src})}));
+    assert.equal(r.status,200);assert.equal(await r.text(),'image-data');assert.deepEqual(calls,[src,dest]);
+  }
+  const redirect=await invoke({imageUrl:image},()=>new Response(null,{status:302,headers:{Location:'https://example.com/a.jpg'}}));
+  assert.equal(redirect.status,400);assert.equal(redirect.calls.length,1);
+  const quota=await invoke({imageUrl:image},()=>new Response(null,{status:429}));
+  assert.equal(quota.status,429);assert.equal(quota.calls.length,1);
 });

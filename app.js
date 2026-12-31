@@ -314,6 +314,8 @@ let roomReferenceBoardDataUrl = "";
 let roomReferenceBoardHasPerson = false;
 let socialReferenceBoardDataUrl = "";
 const coordinateImageCache = new Map();
+const coordinateImageRequests = new Map();
+const coordinateImageRetryAt = new Map();
 const coordinateProductHydration = new Map();
 let currentHanakoComment = "";
 let currentHanakoCommentConcern = "";
@@ -5529,7 +5531,7 @@ function bindProductImporter() {
   if (!importUrl || !importBtn) return;
 
   const importProduct = async () => {
-    const url = importUrl.value.trim();
+    const url = normalizeRakutenImportUrl(importUrl.value);
     if (!url) {
       showProductImportStatus("楽天ROOM、楽天市場、楽天トラベルのURLを入力してください", true);
       importUrl.focus();
@@ -5606,6 +5608,15 @@ function bindProductImporter() {
     } catch (error) {
       showProductImportStatus(error.message || "商品検索に失敗しました", true);
       renderProductSearchResults([]);
+      if (error.rakutenCode === "RAKUTEN_SEARCH_UNAVAILABLE" || isRakutenQuotaError(error) || isRakutenImportNetworkError(error)) {
+        const link = document.createElement("a");
+        link.href = "https://search.rakuten.co.jp/search/mall/" + encodeURIComponent(query) + "/";
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        link.textContent = "楽天市場でこのキーワードを検索 ↗";
+        link.style.cssText = "display:inline-flex;align-items:center;min-height:44px;text-decoration:underline";
+        document.querySelector("#productImportStatus")?.append(document.createElement("br"), link);
+      }
     } finally {
       searchBtn.disabled = false;
       searchBtn.textContent = originalLabel;
@@ -5672,7 +5683,8 @@ async function fetchRakutenProduct(url, signal) {
       signal,
     });
   } catch (error) {
-    throw createRakutenImportError("商品取得サーバーに接続できませんでした。新Supabaseでrakuten-product-importをDeployしてください。", "SYNC_CORS", error);
+    if (signal?.aborted) throw error;
+    throw createRakutenImportError("商品取得サーバーに接続できませんでした。通信環境を確認してください。", "SYNC_CORS", error);
   }
 
   const body = await response.json().catch(() => ({}));
@@ -5698,14 +5710,18 @@ async function fetchRakutenProductSearch(query, signal, coordinateBudget = false
       signal,
     });
   } catch (error) {
-    throw createRakutenImportError("商品検索サーバーに接続できませんでした。新Supabaseでrakuten-product-importをDeployしてください。", "SYNC_CORS", error);
+    if (signal?.aborted) throw error;
+    throw createRakutenImportError("商品検索サーバーに接続できませんでした。通信環境を確認してください。", "SYNC_CORS", error);
   }
 
   const body = await response.json().catch(() => ({}));
   if (!response.ok) {
     const code = response.status === 404 ? "SYNC_API_404" : `SYNC_HTTP_${response.status}`;
-    throw createRakutenImportError(body.error || "楽天の商品検索に失敗しました", code);
+    const failure = createRakutenImportError(body.error || "楽天の商品検索に失敗しました", code);
+    failure.rakutenCode = body.code;
+    throw failure;
   }
+  fetchRakutenProductSearch.resumeAt = 0;
   return Array.isArray(body.results) ? body.results : [];
 }
 
@@ -7926,7 +7942,7 @@ async function importProductForCoordinate(urlInput, signal) {
     } catch (error) {
       if (signal.aborted) return;
       const saved = state.products.find((item) => item.url && item.image && coordinateProductKey({ url: item.url }) === coordinateProductKey({ url }));
-      if (!isRakutenQuotaError(error) && !isRakutenImportNetworkError(error) && !(saved && error.syncCode === "SYNC_HTTP_422")) throw error;
+      if (!isRakutenQuotaError(error) && !isRakutenImportNetworkError(error) && !(saved && ["SYNC_HTTP_422","SYNC_HTTP_502","SYNC_HTTP_503"].includes(error.syncCode))) throw error;
       usedFallback = true;
       imported = saved || normalizeCoordinateImportedProduct(buildRoomImportFallbackProduct(url, error), url);
       showCoordinateImportStatus(saved ? "商品情報を更新できなかったため、登録済みの商品を使います。" : isRakutenQuotaError(error)
@@ -7994,7 +8010,8 @@ async function importProductForCoordinate(urlInput, signal) {
     }
     await generateCoordinate();
     if (signal.aborted) return;
-    showCoordinateImportStatus(`「${name}」のコーデ文・画像ボードを作りました。${usedFallback ? source + "。時間をおいて再読込すると商品情報を更新できます。" : ""}`);
+    const cached = fetchRakutenProductSearch.resumeAt > Date.now() ? "外部検索を一時停止中のため、候補は登録済みの商品から選んでいます。" : "";
+    showCoordinateImportStatus(`「${name}」のコーデ文・画像ボードを作りました。${usedFallback ? source + "。時間をおいて再読込すると商品情報を更新できます。" : ""}${cached}`);
   } catch (error) {
     if (!signal.aborted) showCoordinateImportStatus(registered
       ? `「${shortCoordinateProductName(registered.name)}」は登録済みです。コーデ作成をやり直してください。${error.message || ""}`
@@ -8312,7 +8329,9 @@ async function autoSelectCoordinateItems(generateAfter = true, notify = true, pr
     }
   }
 
-  if (searchSlots.length && cloudSync.configured && cloudSync.signedIn) {
+  if (searchSlots.length && cloudSync.configured && cloudSync.signedIn && fetchRakutenProductSearch.resumeAt > Date.now()) {
+    if (notify) showCoordinateImportStatus("外部検索を一時停止中です。登録済みの商品から選びました。");
+  } else if (searchSlots.length && cloudSync.configured && cloudSync.signedIn) {
     const controller = new AbortController();
     coordinateSelectionController = controller;
     const fixed = selected.filter((item) => !searchSlots.some((slot) => slot.categories.includes(item.category)));
@@ -8394,7 +8413,12 @@ async function fillCoordinateSlotsFromRakuten(fixed, slots, context, controller,
           results = await fetchRakutenProductSearch("レディース ミニスカート", signal, true);
         }
       } catch (error) {
-        if (signal.aborted || isRakutenQuotaError(error) || isRakutenImportNetworkError(error)) throw error;
+        if (signal.aborted) throw error;
+        if (error.rakutenCode === "RAKUTEN_SEARCH_UNAVAILABLE" || isRakutenQuotaError(error) || isRakutenImportNetworkError(error)) {
+          // All slots share the same search endpoint. Keep the local picks made above.
+          fetchRakutenProductSearch.resumeAt = Date.now() + 5 * 60 * 1000;
+          throw error;
+        }
         unavailable = true;
         continue;
       }
@@ -8419,7 +8443,9 @@ async function fillCoordinateSlotsFromRakuten(fixed, slots, context, controller,
     if (signal.aborted) return;
     console.warn("[Coordinate Rakuten search fallback]", error);
     if (!notify) return;
-    if (isRakutenQuotaError(error)) {
+    if (error.rakutenCode === "RAKUTEN_SEARCH_UNAVAILABLE") {
+      showCoordinateImportStatus("楽天検索が利用できないため、登録済みの商品から選びました。5分後のコーデ作成から検索を再開します。");
+    } else if (isRakutenQuotaError(error)) {
       showCoordinateImportStatus("楽天APIの取得上限中です。登録済みの商品だけでコーデを作ります。時間をおいて再読込すると追加候補も探せます。");
     } else if (isRakutenImportNetworkError(error)) {
       showCoordinateImportStatus("楽天検索サーバーに接続できませんでした。登録済みの商品だけでコーデを作ります。");
@@ -10186,6 +10212,14 @@ function drawProductImagePlaceholder(ctx, category, x, y, width, height) {
 async function loadCoordinateProductImage(src) {
   if (!src) return null;
   if (coordinateImageCache.has(src)) return coordinateImageCache.get(src);
+  if (coordinateImageRetryAt.get(src) > Date.now()) return null;
+  if (coordinateImageRequests.has(src)) return coordinateImageRequests.get(src);
+  const task = readCoordinateProductImage(src).finally(() => coordinateImageRequests.delete(src));
+  coordinateImageRequests.set(src, task);
+  return task;
+}
+
+async function readCoordinateProductImage(src) {
   let image = await loadImage(src).catch(() => null);
   if (!image && cloudSync.configured && cloudSync.signedIn && /^https?:\/\//i.test(src)) {
     try {
@@ -10195,7 +10229,12 @@ async function loadCoordinateProductImage(src) {
       image = null;
     }
   }
-  if (image) coordinateImageCache.set(src, image);
+  if (image) {
+    coordinateImageCache.set(src, image);
+    coordinateImageRetryAt.delete(src);
+  } else if (cloudSync.signedIn && /^https?:\/\//i.test(src)) {
+    coordinateImageRetryAt.set(src, Date.now() + 60000);
+  }
   return image;
 }
 
