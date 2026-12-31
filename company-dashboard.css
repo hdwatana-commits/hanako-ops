@@ -107,7 +107,7 @@ nav{position:fixed;z-index:5;bottom:0;left:0;right:0;display:flex;background:#ff
   .command-wing{width:min(150px,100%)}.command-wing .live-card{min-height:48px}
   #jump a,#jump button{font-size:11px;padding:10px 3px}
 }
-@media(prefers-reduced-motion:reduce){.live-room .live-card *{animation:none!important}}
+@media(prefers-reduced-motion:reduce){body:not(.motion-override) .live-room .live-card *{animation:none!important}}
 
 /* Motion is a presentation layer. The badge remains the sole state indicator. */
 .live-card{--phase:0s;--work-cycle:1.3s;--calm-cycle:5.8s;--cheer-cycle:3.6s;--lean:3deg;position:relative}
@@ -150,4 +150,47 @@ nav{position:fixed;z-index:5;bottom:0;left:0;right:0;display:flex;background:#ff
 .live-hud .pending{box-shadow:inset 0 2px 0 #dcc097}.live-hud .blocked{box-shadow:inset 0 2px 0 #dd9da9}.live-hud .unknown{box-shadow:inset 0 2px 0 #b7adca}
 @media(max-width:600px){.motion-spark{width:4px;height:4px}.wing-heading h3::before{font-size:8px}}
 /* Keep all character motions static for users who request reduced motion. */
-@media(prefers-reduced-motion:reduce){.live-room .live-card *{animation:none!important}}
+@media(prefers-reduced-motion:reduce){body:not(.motion-override) .live-room .live-card *{animation:none!important}}
+
+/* A continuous, low-amplitude parent loop runs beneath each character's action.
+   Even between cheers, glances, or checking gestures no non-error character
+   is motionless for a multi-second keyframe plateau. Keep badges factual. */
+.live-card.motion-work .live-character,
+.live-card.motion-cheer .live-character,
+.live-card.motion-ready .live-character,
+.live-card.motion-check .live-character{
+  animation:ongoing-breath var(--breath-cycle,2.4s) var(--phase,0s) ease-in-out infinite;
+  transform-origin:center 75%;
+}
+.live-card.motion-work{--breath-cycle:1.8s}
+.live-card.motion-cheer{--breath-cycle:2.2s}
+.live-card.motion-ready{--breath-cycle:2.7s}
+.live-card.motion-check{--breath-cycle:3.1s}
+.live-card.personality-1 .live-character{animation-duration:calc(var(--breath-cycle,2.4s) + .35s)}
+.live-card.personality-2 .live-character{animation-duration:calc(var(--breath-cycle,2.4s) - .25s)}
+@keyframes ongoing-breath{
+  0%{transform:translate(-.8px,0) scale(1,.99)}
+  25%{transform:translate(0,-1.7px) scale(1.015,1.025)}
+  50%{transform:translate(.8px,-.25px) scale(.99,1)}
+  75%{transform:translate(.1px,.55px) scale(1.01,.985)}
+  100%{transform:translate(-.8px,0) scale(1,.99)}
+}
+/* Gesture loops also have a different transform at each neighboring phase. */
+@keyframes cheer-hop{
+  0%{transform:translateY(-.6px) rotate(-1deg)} 16%{transform:translateY(-1.7px) rotate(1deg)}
+  26%{transform:translateY(-4px) rotate(var(--lean))} 36%{transform:translateY(-2px) rotate(-1deg)}
+  53%{transform:translateY(.3px) rotate(2deg)} 76%{transform:translateY(-1.5px) rotate(-2deg)}
+  100%{transform:translateY(-.6px) rotate(-1deg)}
+}
+@keyframes cheer-left{0%{transform:rotate(24deg)}16%{transform:rotate(42deg)}28%{transform:rotate(118deg)}37%{transform:rotate(97deg)}52%{transform:rotate(34deg)}76%{transform:rotate(18deg)}100%{transform:rotate(24deg)}}
+@keyframes cheer-right{0%{transform:rotate(-24deg)}16%{transform:rotate(-42deg)}28%{transform:rotate(-118deg)}37%{transform:rotate(-97deg)}52%{transform:rotate(-34deg)}76%{transform:rotate(-18deg)}100%{transform:rotate(-24deg)}}
+@keyframes ready-turn{0%{transform:rotate(-2deg) translateY(0)}25%{transform:rotate(var(--lean)) translateY(-1px)}50%{transform:rotate(2deg) translateY(-.5px)}75%{transform:rotate(calc(-1 * var(--lean))) translateY(-1.2px)}100%{transform:rotate(-2deg) translateY(0)}}
+@keyframes ready-arm{0%{transform:rotate(24deg)}22%{transform:rotate(38deg)}44%{transform:rotate(62deg)}66%{transform:rotate(43deg)}83%{transform:rotate(19deg)}100%{transform:rotate(24deg)}}
+@keyframes check-nod{0%{transform:rotate(-1deg) translateY(-.5px)}25%{transform:rotate(var(--lean)) translateY(1px)}50%{transform:rotate(2deg) translateY(-.2px)}75%{transform:rotate(calc(-1 * var(--lean))) translateY(.8px)}100%{transform:rotate(-1deg) translateY(-.5px)}}
+@keyframes check-arm{0%{transform:rotate(-24deg)}25%{transform:rotate(-35deg)}50%{transform:rotate(-64deg)}75%{transform:rotate(-39deg)}100%{transform:rotate(-24deg)}}
+.live-card.motion-halt .live-character,.live-card.motion-halt .live-character *{animation:none!important}
+@media(prefers-reduced-motion:reduce){
+  body:not(.motion-override) .live-room .live-card *{animation:none!important}
+}
+
+.motion-opt-in{font-size:11px;min-height:34px;padding:5px 8px;color:#775078;background:#fff8fd;margin:3px 0;border:1px solid #d6bcd5}.motion-opt-in[aria-pressed="true"]{background:#8b3f60;color:#fff}

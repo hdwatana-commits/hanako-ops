@@ -28,9 +28,9 @@ function report(date) {return {report_date:date,updated_at:new Date().toISOStrin
   roles:[{name:"担当 test",team:"部署 test",role:"分析",status:"completed",note:"完了"}],
   kpis:[{brand:"A",platform:"X",views:0,likes:null,comments:5,saves:"非提供",linkClicks:"未確認"}]
 }};}
-async function boot({signedIn=false, responder}={}) {
+async function boot({signedIn=false, responder, reducedMotion=false}={}) {
   const nodes=new Map([...markup.matchAll(/id="([^"]+)"/g)].map(x=>[x[1],new Element("div")]));
-  const events={}, requests=[];
+  const events={}, requests=[], timers=[];
   const session={user:{id:"fixture-owner"}};
   let auth=signedIn;
   class Sync {
@@ -46,11 +46,13 @@ async function boot({signedIn=false, responder}={}) {
       return {json:async()=>responder?responder(date):[report(date)]};
     }
   }
-  const document={getElementById:id=>nodes.get(id),createElement:tag=>new Element(tag),addEventListener:()=>{},hidden:false};
-  const window={HanakoCloudSync:Sync,HANAKO_CLOUD_CONFIG:{},addEventListener:(name,fn)=>{events[name]=fn;},setInterval:()=>{}};
+  const classes=new Set();
+  const body={classList:{toggle:(key,on)=>on?classes.add(key):classes.delete(key)}};
+  const document={getElementById:id=>nodes.get(id),createElement:tag=>new Element(tag),addEventListener:()=>{},hidden:false,body};
+  const window={HanakoCloudSync:Sync,HANAKO_CLOUD_CONFIG:{},addEventListener:(name,fn)=>{events[name]=fn;},setInterval:fn=>timers.push(fn),matchMedia:()=>({matches:reducedMotion,addEventListener:()=>{}})};
   runInNewContext(script,{window,document,Option,URL,Intl,Date,Number,Map,Object,Array,console});
   await flush();
-  return {nodes,requests,events,setAuth:value=>{auth=value;}};
+  return {nodes,requests,events,timers,classes,setAuth:value=>{auth=value;}};
 }
 test("homepage and private page use the shared cloud implementation",()=>{
   assert.match(index,/id="brief"[\s\S]*?href="\.\/company-dashboard\.html"/);
@@ -205,10 +207,64 @@ test("role motion differs by observed state; blocked stays stopped and reduced-m
   assert.match(css,/\.live-card\.motion-ready \.robot-icon\{animation:/);
   assert.match(css,/\.live-card\.motion-cheer \.arm-left\{animation:/);
   assert.match(css,/\.live-card\.motion-check \.robot-icon\{animation:/);
-  assert.doesNotMatch(css,/\.live-card\.motion-halt[^{}]*\{[^{}]*animation:/);
+  assert.doesNotMatch(css,/\.live-card\.motion-halt[^{}]*\{[^{}]*animation:(?!none)/);
   assert.match(css,/prefers-reduced-motion:reduce/);
-  assert.match(markup,/company-dashboard\.js\?v=3/);
-  assert.match(markup,/company-dashboard\.css\?v=3/);
-  assert.match(sw,/company-dashboard\.js\?v=3/);
-  assert.match(sw,/company-dashboard\.css\?v=3/);
+  assert.match(markup,/company-dashboard\.js\?v=4/);
+  assert.match(markup,/company-dashboard\.css\?v=4/);
+  assert.match(sw,/company-dashboard\.js\?v=4/);
+  assert.match(sw,/company-dashboard\.css\?v=4/);
+});
+
+
+// A refresh changes status data without replacing any still-present character.
+test("manual and timed refresh preserve all 27 card / avatar DOM identities even when status changes",async()=>{
+  let tick=0;
+  const {nodes,timers}=await boot({signedIn:true,responder:date=>{
+    const row=makeLiveReport(date);
+    if(tick++){row.payload.roles[0].liveStatus="completed";row.payload.roles[0].liveTask="更新後の完了記録";}
+    return [row];
+  }});
+  const collect=()=>allNodes(nodes.get("live-map")).filter(x=>/^live-card /.test(x.className));
+  nodes.get("show-live").onclick();
+  const original=collect(), avatars=original.map(card=>card.children[0]);
+  assert.equal(original.length,27);
+  // The real periodic entrypoint uses the recorded setInterval callback.
+  timers[0]();await flush();
+  assert.equal(collect().length,27);
+  for(let i=0;i<27;i++){assert.equal(collect()[i],original[i]);assert.equal(collect()[i].children[0],avatars[i]);}
+  assert.match(original[0].className,/motion-cheer/);
+  assert.match(allText(original[0]),/更新後の完了記録/);
+  nodes.get("refresh").onclick();await flush();
+  for(let i=0;i<27;i++){assert.equal(collect()[i],original[i]);assert.equal(collect()[i].children[0],avatars[i]);}
+  original[0].onclick();
+  assert.match(allText(nodes.get("live-detail-body")),/更新後の完了記録/);
+});
+test("continuous non-error breathing has no repeated neighboring transform phase",()=>{
+  const css=read("company-dashboard.css");
+  for(const motion of ["work","cheer","ready","check"])assert.match(css,new RegExp("\\.live-card\\.motion-"+motion+" \\.live-character"));
+  assert.match(css,/animation:ongoing-breath[^{}]*infinite/);
+  assert.match(css,/\.live-card\.motion-halt \.live-character[^{}]*\{animation:none!important/);
+  // Parse the effective last keyframe definition; intermediate phases must
+  // differ, with only the wraparound seam allowed to repeat.
+  for(const name of ["ongoing-breath","cheer-hop","cheer-left","cheer-right","ready-turn","ready-arm","check-nod","check-arm"]){
+    const start=css.lastIndexOf("@keyframes "+name+"{");
+    assert.ok(start>=0,name);
+    const tail=css.slice(start).split("@keyframes ")[1].split(/\n(?=\.live-card|@media|\/\*)/)[0];
+    const phases=[...tail.matchAll(/(\d+)%\{transform:([^{}]+)\}/g)].map(x=>[Number(x[1]),x[2]]);
+    assert.ok(phases.length>=5,name);
+    assert.equal(phases[0][0],0,name);assert.equal(phases.at(-1)[0],100,name);
+    for(let i=1;i<phases.length;i++)assert.notEqual(phases[i][1],phases[i-1][1],name+" adjacent phase "+i);
+  }
+});
+
+test("OS reduced motion respected by default; temporary app-only opt-in and revoke",async()=>{
+  const {nodes,classes}=await boot({signedIn:true,reducedMotion:true});
+  nodes.get("show-live").onclick();
+  assert.equal(nodes.get("motion-opt-in").hidden,false);
+  assert.equal(classes.has("motion-override"),false);
+  nodes.get("motion-opt-in").onclick();
+  assert.equal(classes.has("motion-override"),true);
+  nodes.get("motion-opt-in").onclick();
+  assert.equal(classes.has("motion-override"),false);
+  assert.match(read("company-dashboard.css"),/body:not\(\.motion-override\) \.live-room \.live-card \*\{animation:none!important/);
 });

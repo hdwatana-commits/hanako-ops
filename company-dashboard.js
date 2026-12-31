@@ -49,6 +49,9 @@
   }
   const empty = message => el("p",message,"empty");
   let report=null, serial=0, owner="", dateValue=tokyoDay(), mode="daily", selectedRole="", reportUpdatedAt="";
+  // Keep character nodes attached between same-layout refreshes. Replacing the
+  // map every minute restarts CSS animations and loses keyboard focus.
+  let liveLayoutKey=null, liveCards=[], liveHeadings=new Map();
   $("day").value=dateValue;
 
   function summaries(id, value) {
@@ -180,27 +183,36 @@
     selectedRole="";
     $("live-detail").hidden=true;$("live-detail-body").replaceChildren();
   }
-  function liveCard(role) {
-    const x=liveState(role);
+  function updateLiveCard(card,role,now=Date.now()) {
+    const x=liveState(role,now);
     const hash=Array.from(roleKey(role)).reduce((acc,c)=>(Math.imul(acc,31)+c.codePointAt(0))>>>0,0);
-    const motion=x.motion, phase=hash%7, personality=(hash>>>4)%3;
-    const card=el("button","","live-card "+x.key+" motion-"+motion+" phase-"+phase+" personality-"+personality+(x.animate?" live-animated":""));
-    card.type="button";
-    card.setAttribute("aria-label",text(role.name)+"、"+text(role.role)+"、"+x.label+"。詳細を表示");
-    const avatar=robotFor(role,"span"), props=el("span","","live-props");
-    props.append(el("i","","desk"),el("i","","arm arm-left"),el("i","","arm arm-right"),
-      el("i","","motion-spark spark-left"),el("i","","motion-spark spark-right"));
-    const char=el("span","","live-character");
-    char.append(props,avatar,el("span",x.key==="completed"?"✓":x.key==="blocked"?"!":x.key==="pending"?"☕":x.key==="unknown"?"?":"•","live-signal"));
+    const motion=x.motion,phase=hash%7,personality=(hash>>>4)%3;
+    const cls="live-card "+x.key+" motion-"+motion+" phase-"+phase+" personality-"+personality+(x.animate?" live-animated":"");
+    if(card.className!==cls)card.className=cls;
+    const label=text(role.name)+"、"+text(role.role)+"、"+x.label+"。詳細を表示";
+    card.setAttribute("aria-label",label);
+    const signal=x.key==="completed"?"✓":x.key==="blocked"?"!":x.key==="pending"?"☕":x.key==="unknown"?"?":"•";
     const task=x.key==="running"&&typeof role.liveTask==="string"&&role.liveTask.trim()?role.liveTask
       : x.key!=="unknown"&&typeof role.liveTask==="string"&&role.liveTask.trim()?role.liveTask
       : x.key==="unknown"?"現在の作業は未確認":state(role.status)[0];
-    card.append(char,el("strong",text(role.name),"live-name"),el("span",text(role.role),"live-role-title"),el("span",x.label,"live-state"),el("small",task,"live-task"));
+    const change=(node,value)=>{if(node.textContent!==value)node.textContent=value;};
+    change(card.children[0].children[2],signal);
+    change(card.children[1],text(role.name));change(card.children[2],text(role.role));change(card.children[3],x.label);change(card.children[4],task);
     card.onclick=()=>{
       showRoleDetail(role);
       if(typeof $("live-detail").scrollIntoView==="function")$("live-detail").scrollIntoView({block:"nearest",behavior:"auto"});
     };
     return card;
+  }
+  function liveCard(role,now) {
+    const card=el("button");card.type="button";
+    const avatar=robotFor(role,"span"),props=el("span","","live-props");
+    props.append(el("i","","desk"),el("i","","arm arm-left"),el("i","","arm arm-right"),
+      el("i","","motion-spark spark-left"),el("i","","motion-spark spark-right"));
+    const char=el("span","","live-character");
+    char.append(props,avatar,el("span","","live-signal"));
+    card.append(char,el("strong","","live-name"),el("span","","live-role-title"),el("span","","live-state"),el("small","","live-task"));
+    return updateLiveCard(card,role,now);
   }
   function renderLive() {
     if(!report)return;
@@ -215,27 +227,45 @@
     $("live-legend").textContent=dateValue!==tokyoDay()?"過去・将来の日報です。現在稼働として表示せず、記録を参照します。"
       : n("running")||n("pending")||n("completed")||n("blocked")?"最終確認時刻つきの状態を表示。15分を超える作業中記録は要再確認。アニメは演出です。"
       : "現在の稼働は未確認。確認ポーズは演出です。担当タップで日報上の業務記録を確認。";
-    const map=$("live-map"), commander=el("div","","live-upper"), hq=el("div","","live-upper hq"), branches=el("div","","live-branches");
     const ranked=[...groups.entries()].sort(([a],[b])=>{
       const ar=teamOrder.indexOf(a),br=teamOrder.indexOf(b);
       return (ar<0?99:ar)-(br<0?99:br)||a.localeCompare(b,"ja");
-    });
-    for(const [team,staff] of ranked){
-      const wing=el("section","","live-wing");
-      if(team==="統括")wing.className+=" command-wing";
-      else if(team==="本部")wing.className+=" hq-wing";
-      const heading=el("div","","wing-heading"), active=staff.filter(role=>liveState(role,now).key==="running").length;
-      heading.append(el("h3",team),el("small",active?active+"名 作業中":staff.length+"担当"));
-      const grid=el("div","","wing-grid");
-      for(const role of staff.slice().sort((a,b)=>roleOrder(a)-roleOrder(b)))grid.append(liveCard(role));
-      wing.append(heading,grid);
-      (team==="統括"?commander:team==="本部"?hq:branches).append(wing);
+    }).map(([team,staff])=>[team,staff.slice().sort((a,b)=>roleOrder(a)-roleOrder(b))]);
+    const layoutKey=JSON.stringify(ranked.map(([team,staff])=>[team,staff.map(roleKey)]));
+    const headingText=staff=>{
+      const active=staff.filter(role=>liveState(role,now).key==="running").length;
+      return active?active+"名 作業中":staff.length+"担当";
+    };
+    if(layoutKey===liveLayoutKey){
+      // Never detach a character from the document just to refresh its data.
+      // Assigning the same class name would also disturb some browser animations.
+      let pos=0;
+      for(const [team,staff] of ranked){
+        const heading=liveHeadings.get(team),label=headingText(staff);
+        if(heading.textContent!==label)heading.textContent=label;
+        for(const role of staff)updateLiveCard(liveCards[pos++],role,now);
+      }
+    }else{
+      const map=$("live-map"), commander=el("div","","live-upper"), hq=el("div","","live-upper hq"), branches=el("div","","live-branches");
+      liveCards=[];liveHeadings=new Map();
+      for(const [team,staff] of ranked){
+        const wing=el("section","","live-wing");
+        if(team==="統括")wing.className+=" command-wing";
+        else if(team==="本部")wing.className+=" hq-wing";
+        const heading=el("div","","wing-heading"), count=el("small",headingText(staff));
+        heading.append(el("h3",team),count);liveHeadings.set(team,count);
+        const grid=el("div","","wing-grid");
+        for(const role of staff){const card=liveCard(role,now);grid.append(card);liveCards.push(card);}
+        wing.append(heading,grid);
+        (team==="統括"?commander:team==="本部"?hq:branches).append(wing);
+      }
+      const contents=[];
+      if(commander.children.length)contents.push(commander);
+      if(hq.children.length)contents.push(hq);
+      if(branches.children.length)contents.push(branches);
+      map.replaceChildren(...(contents.length?contents:[empty("担当記録が未登録です。")]));
+      liveLayoutKey=layoutKey;
     }
-    const contents=[];
-    if(commander.children.length)contents.push(commander);
-    if(hq.children.length)contents.push(hq);
-    if(branches.children.length)contents.push(branches);
-    map.replaceChildren(...(contents.length?contents:[empty("担当記録が未登録です。")]));
     if(selectedRole){const found=rows.find(x=>roleKey(x)===selectedRole);if(found)showRoleDetail(found);else closeRoleDetail();}
   }
   function applyMode() {
@@ -271,7 +301,7 @@
     $("kpis").replaceChildren(rows.length?grid:empty("成果データが未登録です。"));
   }
   function clear(message, login=false) {
-    report=null;reportUpdatedAt="";closeRoleDetail();
+    report=null;reportUpdatedAt="";closeRoleDetail();liveLayoutKey=null;liveCards=[];liveHeadings=new Map();
     $("report").hidden=true;$("jump").hidden=true;
     for(const id of ["tiles","summary-today","summary-tomorrow","summary-today-date","summary-tomorrow-date","posts","tasks","roles","role-count","kpis","live-hud","live-map","live-clock","live-legend"])$(id).replaceChildren();
     $("notice").textContent=message;$("login").hidden=!login;
@@ -295,7 +325,7 @@
       const cloud=new window.HanakoCloudSync(window.HANAKO_CLOUD_CONFIG||{});
       if(!cloud.configured) {owner="";return clear("クラウド同期設定が必要です。OPSの同期設定を確認してください。",true);}
       if(!cloud.signedIn) {owner="";return clear("ご本人の日報を見るにはOPSで同期ログインしてください。",true);}
-      const user=cloud.user.id;owner=user;
+      const user=cloud.user.id;if(owner&&owner!==user)clear("同期アカウントを確認中…");owner=user;
       const response=await cloud.authorizedFetch("/rest/v1/hanako_company_daily_reports?select=report_date,payload,updated_at&user_id=eq."+encodeURIComponent(user)+"&report_date=eq."+encodeURIComponent(requestedDay)+"&limit=1",{cache:"no-store"});
       const rows=await response.json();
       if(n!==serial||requestedDay!==dateValue)return;
@@ -321,9 +351,25 @@
   $("jump-live").onclick=()=>{chooseMode("live");if(typeof window.scrollTo==="function")window.scrollTo({top:0,behavior:"auto"});};
   for(const id of ["jump-overview","jump-schedule","jump-execution","jump-performance"])$(id).onclick=()=>chooseMode("daily");
   $("close-live-detail").onclick=closeRoleDetail;
+  // The OS preference is the default. Only an explicit, temporary choice on
+  // this page can show animations when reduced motion is requested.
+  const motionPreference=typeof window.matchMedia==="function"?window.matchMedia("(prefers-reduced-motion: reduce)"):null;
+  let motionOverride=false;
+  function syncMotionPreference(){
+    if(!motionPreference?.matches)motionOverride=false;
+    if(document.body)document.body.classList.toggle("motion-override",motionOverride);
+    const btn=$("motion-opt-in");
+    btn.hidden=!motionPreference?.matches;
+    btn.setAttribute("aria-pressed",String(motionOverride));
+    btn.textContent=motionOverride?"端末の動き軽減設定に戻す":"この画面のアニメを表示";
+  }
+  $("motion-opt-in").onclick=()=>{if(motionPreference?.matches){motionOverride=!motionOverride;syncMotionPreference();}};
+  if(typeof motionPreference?.addEventListener==="function")motionPreference.addEventListener("change",syncMotionPreference);
+  else if(typeof motionPreference?.addListener==="function")motionPreference.addListener(syncMotionPreference);
+  syncMotionPreference();
   $("previous").onclick=()=>choose(shiftDay(dateValue,-1));$("next").onclick=()=>choose(shiftDay(dateValue,1));
   $("today").onclick=()=>choose(tokyoDay());$("day").onchange=()=>choose($("day").value);
-  $("refresh").onclick=()=>refresh({clearFirst:true});
+  $("refresh").onclick=()=>refresh();
   for(const id of ["brand","platform","filter-status"])$(id).onchange=renderPosts;
   window.addEventListener("storage",event=>{
     if(event.key&&event.key!=="hanako-cloud-session")return;
