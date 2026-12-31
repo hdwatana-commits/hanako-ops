@@ -86,6 +86,7 @@ const { chooseCoordinateCompanion, coordinateSelectionContext, buildCoordinateRa
   loadFunctions([
     "chooseCoordinateCompanion", "coordinateSelectionContext", "buildCoordinateRakutenQuery",
     "coordinateProductKey", "coordinateCompanionType", "coordinateRecentUse", "coordinateItemColor",
+    "usesCoordinateBudget", "coordinateBudgetScore",
     "normalizeComparableUrl", "currentSeason", "coordinateLookFor", "coordinateLookKeyword",
   ]);
 
@@ -95,6 +96,19 @@ const bottom = { selector: "#coordBottom", categories: ["スカート", "パン�
 const bag = { selector: "#coordBag", categories: ["バッグ"], keyword: "レディース バッグ" };
 const shoes = { selector: "#coordShoes", categories: ["シューズ"], keyword: "レディース シューズ" };
 const cafe = { occasion: "友達とカフェ", style: "大人ガーリー", season: "春" };
+test("coordinated pieces favor the 5000 yen band without overriding season or color", () => {
+  const context = coordinateSelectionContext(cafe, []);
+  for (const [slot, name] of [[bottom, "台形ミニスカート"], [bag, "ミニバッグ"], [shoes, "パンプス"]]) {
+    const items = ["980円", "12,800円", "", "￥４，９８０", 5000].map((price, i) =>
+      ({ ...product(String(i), slot.categories[0], name, i === 4 ? "赤" : "白"), price }));
+    assert.equal(chooseCoordinateCompanion(items, slot, context, [top]).id, "3");
+    assert.equal(chooseCoordinateCompanion(items.slice(0, 1), slot, context, [top]).id, "0");
+  }
+  const winter = coordinateSelectionContext({ ...cafe, season: "冬" }, []);
+  const sandals = { ...product("summer", "シューズ", "サンダル", "白"), price: "5,000円" };
+  assert.equal(chooseCoordinateCompanion([sandals], shoes, winter, [top]), null);
+});
+
 
 test("mini skirts stay preferred for cafe looks while recent items rotate", () => {
   const products = [

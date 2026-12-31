@@ -5682,7 +5682,7 @@ async function fetchRakutenProduct(url, signal) {
   return body;
 }
 
-async function fetchRakutenProductSearch(query, signal) {
+async function fetchRakutenProductSearch(query, signal, coordinateBudget = false) {
   const token = await cloudSync.getAccessToken();
   let response;
   try {
@@ -5693,7 +5693,7 @@ async function fetchRakutenProductSearch(query, signal) {
         Authorization: `Bearer ${token}`,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ query }),
+      body: JSON.stringify(coordinateBudget ? { query, coordinateBudget } : { query }),
       signal,
     });
   } catch (error) {
@@ -8387,10 +8387,10 @@ async function fillCoordinateSlotsFromRakuten(fixed, slots, context, controller,
       const query = buildCoordinateRakutenQuery(slot, context);
       let results;
       try {
-        results = await fetchRakutenProductSearch(query, signal);
+        results = await fetchRakutenProductSearch(query, signal, usesCoordinateBudget(slot));
         if (!signal.aborted && slot.selector === "#coordBottom" && context.miniPreferred
             && !chooseCoordinateCompanion(results, slot, context, selected) && !document.querySelector(slot.selector)?.value) {
-          results = await fetchRakutenProductSearch("レディース ミニスカート", signal);
+          results = await fetchRakutenProductSearch("レディース ミニスカート", signal, true);
         }
       } catch (error) {
         if (signal.aborted || isRakutenQuotaError(error) || isRakutenImportNetworkError(error)) throw error;
@@ -8771,6 +8771,19 @@ function coordinateItemColor(product) {
     .filter(({ index }) => index >= 0).sort((a, b) => a.index - b.index)[0]?.color || "";
 }
 
+function usesCoordinateBudget(slot) {
+  return ["#coordBottom", "#coordBag", "#coordShoes"].includes(slot.selector);
+}
+
+function coordinateBudgetScore(price) {
+  const amount = Number(String(price ?? "").normalize("NFKC").replace(/[,\s]/g, "").match(/\d+/)?.[0]);
+  if (!amount) return 0;
+  const distance = Math.abs(amount - 5000);
+  // Within the target band, let color, silhouette and recent use decide.
+  if (distance <= 1000) return 7 - distance / 1000;
+  return Math.max(-5, 6 - (distance - 1000) / 200);
+}
+
 function chooseCoordinateCompanion(products, slot, context, selected) {
   const types = context.types[slot.selector] || [];
   const keyword = coordinateLookKeyword(slot.selector, context);
@@ -8820,6 +8833,7 @@ function chooseCoordinateCompanion(products, slot, context, selected) {
     if (context.colorMood === "白ベースで明るく" && color === "白") fit += 3;
     if (context.colorMood === "黒・濃色で引き締め" && ["黒", "紺"].includes(color)) fit += 3;
     // 直前の同じ品は代替がある限り避ける。形違い・同じ主役で未使用の品も優先。
+    if (usesCoordinateBudget(slot)) fit += coordinateBudgetScore(product.price);
     const previous = context.history[0]?.[slot.selector];
     const imageKey = product.image && normalizeComparableUrl(product.image);
     const reused = (entry) => entry && (entry.key === key || (product.id && entry.id === product.id)

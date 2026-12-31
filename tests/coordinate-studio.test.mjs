@@ -7,6 +7,7 @@ const source = fs.readFileSync(new URL("../app.js", import.meta.url), "utf8");
 const names = `normalizeComparableUrl currentSeason coordinateProductForSelection detectFashionCategory
   coordinateProductKey coordinateCompanionType coordinateLookFor coordinateLookKeyword coordinateRecentUse
   coordinateItemColor coordinateCompanionSlots coordinateSelectionContext chooseCoordinateCompanion
+  usesCoordinateBudget coordinateBudgetScore
   buildCoordinateRakutenQuery rememberCoordinateSelection autoSelectCoordinateItems generateCoordinateFromControls
   fillCoordinateSlotsFromRakuten addRakutenSearchProductToPipeline setCoordinateCompanion clearCoordinateCompanionSelects
   getSelectedCoordinate renderCoordinateOptions generateCoordinate recommendCoordinateSettings

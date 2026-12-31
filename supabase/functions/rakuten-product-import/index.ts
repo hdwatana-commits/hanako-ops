@@ -29,7 +29,7 @@ Deno.serve(async (request) => {
     const query = String(body?.query || "").trim();
     const imageUrl = String(body?.imageUrl || "").trim();
     if (imageUrl) return await proxyRakutenImage(imageUrl);
-    if (query) return json({ results: await searchRakutenProducts(query) });
+    if (query) return json({ results: await searchRakutenProducts(query, body.coordinateBudget === true) });
     if (!originalUrl) return json({ error: "URLまたは検索キーワードを入力してください" }, 400);
 
     let { html, finalUrl } = await fetchRakutenPage(originalUrl);
@@ -360,14 +360,15 @@ function hasUsableProductName(value: unknown) {
     && !/(?:さん)?のROOM(?:へようこそ)?$/i.test(name);
 }
 
-async function searchRakutenProducts(query: string) {
+async function searchRakutenProducts(query: string, coordinateBudget = false): Promise<ReturnType<typeof extractSearchResults>> {
   const keyword = cleanTitle(query).slice(0, 80);
   if (!keyword) throw new Error("検索キーワードを入力してください");
 
-  const fromApi = await searchRakutenApi(keyword);
+  const fromApi = await searchRakutenApi(keyword, coordinateBudget);
   if (fromApi.length) return fromApi;
 
-  const url = `https://search.rakuten.co.jp/search/mall/${encodeURIComponent(keyword)}/?s=2`;
+  const params = coordinateBudget ? "min=4000&max=6000" : "s=2";
+  const url = `https://search.rakuten.co.jp/search/mall/${encodeURIComponent(keyword)}/?${params}`;
   const response = await fetch(url, {
     headers: {
       "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Version/17.0 Mobile/15E148 Safari/604.1",
@@ -377,10 +378,11 @@ async function searchRakutenProducts(query: string) {
   });
   if (!response.ok) throwRakutenPageError(response.status);
   const html = await response.text();
-  return extractSearchResults(html, keyword);
+  const results = extractSearchResults(html, keyword);
+  return coordinateBudget && !results.length ? searchRakutenProducts(keyword) : results;
 }
 
-async function searchRakutenApi(keyword: string) {
+async function searchRakutenApi(keyword: string, coordinateBudget = false) {
   const applicationId = Deno.env.get("RAKUTEN_APP_ID") || Deno.env.get("RAKUTEN_APPLICATION_ID") || "";
   if (!applicationId) return [];
 
@@ -388,6 +390,10 @@ async function searchRakutenApi(keyword: string) {
   apiUrl.searchParams.set("applicationId", applicationId);
   apiUrl.searchParams.set("keyword", keyword);
   apiUrl.searchParams.set("hits", "12");
+  if (coordinateBudget) {
+    apiUrl.searchParams.set("minPrice", "4000");
+    apiUrl.searchParams.set("maxPrice", "6000");
+  }
   apiUrl.searchParams.set("sort", "-reviewAverage");
   apiUrl.searchParams.set("imageFlag", "1");
 
