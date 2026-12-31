@@ -1,4 +1,4 @@
-const CACHE_NAME = "hanako-room-ops-v453";
+const CACHE_NAME = "hanako-room-ops-v454";
 const PERSISTENT_CACHES = new Set([CACHE_NAME, "hanako-private-photo-previews-v1"]);
 const APP_SHELL = [
   "./gif-replies.mjs?v=11", "./gif-reply-ui.mjs?v=11",
@@ -26,12 +26,15 @@ const APP_SHELL = [
   "./reply-rules.mjs?v=27",
   "./",
   "./index.html",
+  "./company-dashboard.html",
+  "./company-dashboard.js?v=1",
+  "./company-dashboard.css?v=1",
   "./room-dashboard.html",
   "./room-dashboard.js?v=449",
   "./room-dashboard.css?v=449",
   "./styles.css?v=449",
   "./hanako-four-shot-plans.js?v=1",
-    "./app.js?v=453",
+    "./app.js?v=454",
     "./room-morning-ui.js?v=1",
   "./cloud-sync.js?v=307",
   "./ops-engine.js?v=222",
@@ -439,7 +442,7 @@ const CORE_SHELL = [
   "./index.html",
     "./styles.css?v=449",
     "./hanako-four-shot-plans.js?v=1",
-    "./app.js?v=453",
+    "./app.js?v=454",
     "./room-morning-ui.js?v=1",
     "./cloud-sync.js?v=307",
     "./ops-engine.js?v=222",
@@ -485,7 +488,7 @@ self.addEventListener("fetch", (event) => {
     event.request.mode === "navigate"
     || url.pathname.endsWith("/index.html")
     || url.pathname.endsWith("/app.js")
-    || /\/room-dashboard\.(html|js|css)$/.test(url.pathname)
+    || /\/(room-dashboard|company-dashboard)\.(html|js|css)$/.test(url.pathname)
     || url.pathname.endsWith("/styles.css")
     || url.pathname.endsWith("/sns-studio.mjs")
     || url.pathname.endsWith("/sns-studio.css")

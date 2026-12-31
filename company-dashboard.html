@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#fff8f8">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex,nofollow">
+  <title>ハナコカンパニー | Hanako Style Studio</title>
+  <link rel="stylesheet" href="company-dashboard.css?v=1">
+  <script src="config.js?v=222"></script>
+  <script src="cloud-sync.js?v=307"></script>
+  <script defer src="company-dashboard.js?v=1"></script>
+</head>
+<body>
+  <header><a href="./index.html">‹ OPSに戻る</a><span>閲覧専用</span></header>
+  <main>
+    <section class="hero">
+      <p class="eyebrow">HANAKO COMPANY / OPERATIONS</p>
+      <h1>今日の運用を、ひと目で。</h1>
+      <p>ハナコカンパニーの日報・投稿予定・スタッフの業務状況</p>
+      <div class="date-control">
+        <button id="previous" aria-label="前の日">‹</button>
+        <label class="date-label">日報の日付 <input type="date" id="day"></label>
+        <button id="next" aria-label="次の日">›</button>
+        <button id="today">今日</button>
+        <button id="refresh" class="refresh">更新</button>
+      </div>
+      <p id="notice" role="status">同期状況を確認中…</p>
+      <a href="./index.html?room-sync=1" id="login" hidden>OPSで同期ログインする →</a>
+    </section>
+    <div id="report" hidden>
+      <section id="overview" class="section">
+        <div class="section-title"><div><p class="eyebrow">01 / DAILY REPORT</p><h2>日報・予定の要点</h2></div></div>
+        <div id="tiles" class="tiles" aria-label="投稿状況の集計"></div>
+        <div class="summary-grid">
+          <article class="panel"><h3>☀️ 当日の要点 <span class="summary-date" id="summary-today-date"></span></h3><ul id="summary-today"></ul></article>
+          <article class="panel"><h3>🌙 翌日の予定 <span class="summary-date" id="summary-tomorrow-date"></span></h3><ul id="summary-tomorrow"></ul></article>
+        </div>
+      </section>
+      <section id="schedule" class="section">
+        <div class="section-title"><div><p class="eyebrow">02 / SCHEDULE</p><h2>投稿予定・実行結果</h2></div></div>
+        <div class="filters">
+          <label>ブランド<select id="brand"><option value="">すべて</option></select></label>
+          <label>SNS<select id="platform"><option value="">すべて</option></select></label>
+          <label>状態<select id="filter-status"><option value="">すべて</option></select></label>
+        </div>
+        <div id="posts"></div>
+      </section>
+      <section id="execution" class="section">
+        <div class="section-title"><div><p class="eyebrow">03 / WORKFLOW</p><h2>タスク実行状況</h2></div></div>
+        <div id="tasks"></div>
+        <div class="section-title"><div><p class="eyebrow">04 / TEAM</p><h2>担当スタッフの状況</h2></div><span id="role-count" class="minor"></span></div>
+        <div id="roles"></div>
+        <p class="minor">担当ロールの業務記録です。常時稼働中のプロセス一覧ではありません。</p>
+      </section>
+      <section id="performance" class="section">
+        <div class="section-title"><div><p class="eyebrow">05 / PERFORMANCE</p><h2>成果・KPI</h2></div></div>
+        <p class="minor">取得時点の値。閲覧・表示・再生は指標が異なるため、媒体間で合算しません。「未取得」「非提供」「未確認」「0」を区別します。</p>
+        <div id="kpis"></div>
+      </section>
+      <footer>日本時間（JST）で表示 · 認証済みの同期データのみ閲覧</footer>
+    </div>
+  </main>
+  <nav id="jump" hidden aria-label="日報の各項目">
+    <a href="#overview">日報</a><a href="#schedule">投稿予定</a><a href="#execution">タスク</a><a href="#performance">KPI</a>
+  </nav>
+</body>
+</html>
