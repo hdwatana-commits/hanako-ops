@@ -84,10 +84,66 @@ test('手動返信した相手は飛ばして次の人へ進む',async()=>{
 test('場面の単語がない普通の文章にも、100%設定ならその他リアクションの動画を添える',async()=>{
  const f=fixture([row('a',{comment_text:'好きな果物は？'})]);const r=await invoke({action:'run'});assert.equal(r.status,200,JSON.stringify(await r.json()));assert.equal(f.containers[0].media_type,'VIDEO');assert.equal(f.rows[0].reply_gif.scene,'reaction');assert.ok(f.rows[0].reply_runtime.media_expected);
 });
-test('動画400では文章だけを公開せず、別の素材で再試行し、失敗上限を画面に残す',async()=>{
- const f=fixture([row('a')],{rejectVideo:true});let r=await invoke({action:'run'});assert.equal(r.status,200,JSON.stringify(await r.json()));assert.equal(f.rows[0].status,'draft');assert.equal(f.published.length,0);
- for(let n=0;n<2;n++){f.rows[0].next_attempt_at=ago(1000);r=await invoke({action:'run'});assert.equal(r.status,200,JSON.stringify(await r.json()));}
- assert.equal(f.rows[0].status,'failed');assert.equal(f.rows[0].next_attempt_at,null);assert.equal(f.containers.length,3);assert.ok(f.containers.every(c=>c.media_type==='VIDEO'));assert.equal(new Set(f.containers.map(c=>c.video_url)).size,3);assert.equal(f.published.length,0);assert.equal(f.aiCalls,0);
+test('GIF動画の作成が拒否されたら同じ本文を添付なしで一度だけ投稿する',async()=>{
+ const f=fixture([row('a')],{rejectVideo:true});const r=await invoke({action:'run'});assert.equal(r.status,200,JSON.stringify(await r.json()));
+ assert.deepEqual(f.containers.map(c=>c.media_type),['VIDEO','TEXT']);assert.equal(f.containers[0].text,f.containers[1].text);
+ assert.equal(f.rows[0].status,'published');assert.equal(f.rows[0].reply_gif,null);assert.deepEqual(f.published,['container-2']);assert.equal(f.aiCalls,0);
+});
+function gifErrorFixture({stage='publish',comment='💕',video=false}={}){
+ const f=fixture([row('a',{comment_text:comment})]);f.settings.gif_reply.video_mode=video;
+ const fetchBase=globalThis.fetch,control={};
+ globalThis.fetch=async(url,opts={})=>{
+  const path=new URL(url).pathname;
+  const error=()=>response({error:{code:2,message:'Temporary error'}},500);
+  if(path.endsWith('/me/threads')&&opts.method==='POST'&&opts.body.has('gif_attachment')&&stage==='create'){
+   f.containers.push(Object.fromEntries(opts.body));return error();
+  }
+  if(path.endsWith('/container-1')&&control.state)return response({status:control.state});
+  if(path.endsWith('/container-1')&&stage==='prepare')return error();
+  if(path.endsWith('/me/threads_publish')&&stage==='publish'&&(opts.body.get('creation_id')==='container-1'||control.failText)){
+   f.published.push(opts.body.get('creation_id'));return error();
+  }
+  if(path.endsWith('/a/replies')){
+   if(control.ownerAfterCreate&&f.containers.length===2)return response({data:[{is_reply_owned_by_me:true}]});
+   if(control.replies)return response(control.replies);
+  }
+  if(control.race&&path.endsWith('/hanako_reply_comments')&&opts.method==='PATCH'&&JSON.parse(opts.body).status==='publishing')return response([]);
+  return fetchBase(url,opts);
+ };
+ return {f,control};
+}
+test('GIFの作成・準備中の500は本文を変えずに再確認し、添付なしで公開する',async()=>{
+ for(const stage of ['create','prepare']){
+  const {f}=gifErrorFixture({stage,comment:'好きな果物は？'});await invoke({action:'run'});
+  assert.equal(f.rows[0].status,'published');assert.equal(f.aiCalls,1);
+  assert.ok(f.containers[0].gif_attachment);assert.equal(f.containers[1].gif_attachment,undefined);
+  assert.equal(f.containers[0].text,f.containers[1].text);assert.deepEqual(f.published,['container-2']);
+ }
+});
+test('GIF公開500は2分待って未公開と返信なしを再照合し、添付なしの投稿は一度だけ',async()=>{
+ for(const video of [true,false]){
+  const {f}=gifErrorFixture({video});await invoke({action:'run'});const c=f.rows[0];
+  assert.equal(c.status,'uncertain');assert.equal(c.reply_runtime.gif_fallback_pending,true);
+  await invoke({action:'run'});assert.equal(f.containers.length,1);
+  c.reply_runtime.gif_failed_at=ago(121000);await invoke({action:'run'});await invoke({action:'run'});
+  assert.equal(c.status,'published',JSON.stringify(c));assert.equal(c.reply_gif,null);
+  assert.equal(f.containers.length,2);assert.equal(f.containers[1].text,f.containers[0].text);
+  assert.equal(f.containers[1].gif_attachment,undefined);assert.equal(f.containers[1].video_url,undefined);
+  assert.equal(c.reply_runtime.retry_without_gif,true);assert.deepEqual(f.published,['container-1','container-2']);assert.equal(f.aiCalls,0);
+ }
+});
+test('公開済み・確認不能・手動返信・競合時には添付なしの再送をしない',async()=>{
+ for(const change of [{state:'PUBLISHED'},{state:'IN_PROGRESS'},{state:'UNKNOWN'},{replies:{data:[{is_reply_owned_by_me:true}]}},{replies:{data:[{}]}},{replies:{data:[],paging:{next:'more'}}},{race:true},{ownerAfterCreate:true}]){
+  const {f,control}=gifErrorFixture();await invoke({action:'run'});const c=f.rows[0];
+  Object.assign(control,change);c.reply_runtime.gif_failed_at=ago(121000);await invoke({action:'run'});
+  assert.deepEqual(f.published,['container-1'],JSON.stringify(change));assert.equal(f.containers.length,change.ownerAfterCreate?2:1);
+ }
+});
+test('添付なしの再送結果も不明なら再々送しない',async()=>{
+ const {f,control}=gifErrorFixture();await invoke({action:'run'});const c=f.rows[0];
+ control.failText=true;c.reply_runtime.gif_failed_at=ago(121000);await invoke({action:'run'});await invoke({action:'run'});
+ assert.equal(c.status,'uncertain');assert.equal(c.reply_gif,null);assert.equal(c.reply_runtime.gif_fallback_pending,false);
+ assert.deepEqual(f.published,['container-1','container-2']);
 });
 test('生成後・投稿前の失敗で自動返信が下書きのまま放置されない',async()=>{
  const f=fixture([row('a')],{preflightFailure:true});const r=await invoke({action:'run'});assert.equal(r.status,400);assert.equal(f.rows[0].status,'failed');assert.ok(f.rows[0].next_attempt_at);assert.equal(f.containers.length,0);assert.equal(f.published.length,0);
