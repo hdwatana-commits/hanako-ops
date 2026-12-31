@@ -11,7 +11,7 @@
     <link id="appManifestLink" rel="manifest" href="manifest.webmanifest">
     <link id="appFavicon" rel="icon" href="icons/icon-192.png" type="image/png">
     <link id="appleTouchIcon" rel="apple-touch-icon" href="icons/icon-192.png">
-    <link rel="stylesheet" href="styles.css?v=449">
+    <link rel="stylesheet" href="styles.css?v=455">
     <script src="config.js?v=222"></script>
     <script src="cloud-sync.js?v=307"></script>
     <script src="ops-engine.js?v=222"></script>
@@ -38,6 +38,16 @@
 
         <nav class="nav-tabs" aria-label="ワークスペース">
           <button class="nav-tab active" data-view="brief" aria-current="page"><span class="nav-icon"><img src="icons/nav-home.svg" alt=""></span><span>ホーム</span></button>
+          <a class="nav-tab" id="companyDashboardLink" href="./company-dashboard.html" title="ハナコカンパニーの日報・投稿予定・タスク状況" aria-label="日報">
+            <span class="nav-icon" aria-hidden="true">
+              <svg viewBox="0 0 64 64" width="100%" height="100%" fill="none" stroke="#a43d64" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+                <rect width="64" height="64" rx="20" fill="#fff0f4" stroke="none"/>
+                <rect x="17" y="13" width="30" height="39" rx="5" fill="#fff"/>
+                <rect x="25" y="9" width="14" height="9" rx="3" fill="#ffc6d9"/>
+                <path d="m23 28 3 3 5-6m-8 13 3 3 5-6m5-7h6m-6 10h6" />
+              </svg>
+            </span><span>日報</span>
+          </a>
           <button class="nav-tab" data-view="products"><span class="nav-icon"><img src="icons/nav-products.svg" alt=""></span><span>商品探す</span></button>
           <button class="nav-tab" data-view="room"><span class="nav-icon"><img src="icons/nav-room.svg" alt=""></span><span>ROOM</span></button>
           <a class="nav-tab" id="roomCleanerLink" href="hanako-room-cleaner://open" title="このPCでROOM整理アプリを開く" hidden>
@@ -2031,7 +2041,7 @@
       <p>ブラウザの確認が出たら「開く」を選んでください。反応がない場合は、このPCで整理アプリの「起動.cmd」を実行してください。</p>
       <a href="http://127.0.0.1:4317/" target="_blank" rel="noopener noreferrer">起動済みの画面を開く ↗</a>
     </aside>
-    <script src="app.js?v=454"></script>
+    <script src="app.js?v=455"></script>
     <script src="room-morning-ui.js?v=1"></script>
     <script type="module" src="sns-studio.mjs?v=2"></script>
     <script type="module" src="reel-maker.mjs?v=29"></script>

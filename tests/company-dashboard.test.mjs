@@ -111,3 +111,20 @@ test("malformed or mismatched dates hide payload rather than rendering",async()=
   assert.equal(nodes.get("report").hidden,true);
   assert.match(allText(nodes.get("notice")),/一致しません/);
 });
+
+
+test("daily report is available from the persistent bottom/desktop menu without hiding existing tabs",()=>{
+  const nav=index.match(/<nav class="nav-tabs"[^>]*>([\s\S]*?)<\/nav>/)[1];
+  assert.match(nav,/id="companyDashboardLink" href="\.\/company-dashboard\.html"[\s\S]*?<span>日報<\/span>/);
+  assert.equal((nav.match(/class="nav-tab(?:[ "])/g)||[]).length,11);
+  assert.match(read("threads-replies.js"),/nav\.className='nav-tab'/);
+  assert.match(read("threads-replies.js"),/nav\.dataset\.view='threads-replies'/);
+  const styles=read("styles.css");
+  assert.match(styles,/nav-tabs:has\(#companyDashboardLink\)[\s\S]*?grid-template-columns: repeat\(12, minmax\(0, 1fr\)\)/);
+  assert.match(styles,/@media \(max-width: 600px\) \{[\s\S]*?nav-tabs:has\(#companyDashboardLink\)[\s\S]*?grid-template-columns: repeat\(6, minmax\(0, 1fr\)\)/);
+  assert.match(styles,/height: calc\(116px \+ env\(safe-area-inset-bottom\)\)/);
+  assert.match(styles,/padding-bottom: calc\(136px \+ env\(safe-area-inset-bottom\)\)/);
+  const version=JSON.parse(read("version.json")).version;
+  assert.ok(index.includes("styles.css?v="+version));
+  assert.equal((read("sw.js").match(new RegExp("styles\\.css\\?v="+version,"g"))||[]).length,2);
+});
