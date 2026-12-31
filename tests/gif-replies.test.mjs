@@ -10,11 +10,14 @@ test('GIPHYページ・埋め込み・画像URLをIDへ統一し、他サイト�
 });
 test('同じ場面へ複数登録でき、重複・件数超過・不正な設定を保存しない',()=>{
  assert.equal(validateGifSettings(config).items.length,3);
- assert.equal(validateGifSettings({...config,items:Array.from({length:100},(_,i)=>item('Gif'+i))}).items.length,100);
+ assert.equal(validateGifSettings({...config,items:Array.from({length:1000},(_,i)=>item('Gif'+i))}).items.length,1000);
  const scenes=['thanks','happy','shy','affection','goodnight','hello','cheer','surprise','reaction'];
  assert.equal(validateGifSettings({...config,items:scenes.flatMap(scene=>Array.from({length:100},(_,i)=>item('Gif'+i,scene)))}).items.length,900);
+ const mixed=Array.from({length:1000},(_,i)=>item('Mixed'+i,scenes[i%scenes.length]));
+ assert.equal(readGifSettings({...config,items:mixed}).items.length,1000);
+ assert.throws(()=>validateGifSettings({...config,items:[...mixed,item('Extra')]}),/1000件/);
  assert.throws(()=>validateGifSettings({...config,items:[item(),item()]}),/重複/);
- assert.throws(()=>validateGifSettings({...config,items:Array.from({length:101},(_,i)=>item('Gif'+i))}),/100件/);
+ assert.throws(()=>validateGifSettings({...config,items:Array.from({length:1001},(_,i)=>item('Gif'+i))}),/1000件/);
  assert.throws(()=>validateGifSettings({...config,items:[]}),/1件以上/);
  for(const rate of [-1,101,0.5,'20'])assert.throws(()=>validateGifSettings({...config,rate}));
  assert.equal(readGifSettings({enabled:true,items:'bad'}).enabled,false);
