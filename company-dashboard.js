@@ -506,23 +506,141 @@
   const roleKey=role=>JSON.stringify([role.team,role.name,role.role]);
   const teamOrder=["統括","本部","ファッション","キッチン","子育て","美容","カレーうどん"];
   const roleOrder=role=>["リーダー","品質リーダー","統括責任者"].includes(role.role)?0:role.role==="リサーチ"?1:2;
-  function showRoleDetail(role) {
-    const x=liveState(role), body=$("live-detail-body");
+  // Illustrative biographies are fictional settings, not work history.
+  const roleProfiles={
+    "トモ":["全体の航路設計","予定・公開・成果を照合して、止まりそうな仕事をつなぐ","空の散歩と星の地図","雲ひとつずつ、空模様を確認しよう。","次の仕事の準備をして待つよ。"],
+    "シオン":["数字の見える化","KPIの意味とデータの取得時点を分け、改善点を探す","方眼ノートと数独","数字は、根拠とセットで見るのが私流です。","まだ数値を読める記録がありません。"],
+    "イロハ":["色と余白の設計","素材と文章の世界観を揃え、表現の重複を整える","水彩絵の具と画材屋めぐり","ひと目で伝わる景色を大切に♪","新しいキャンバスを用意して待っています。"],
+    "アヤメ":["商品情報の照合","ROOMへの導線と商品説明、掲載条件を確かめる","小さな雑貨屋さん","お買い物の迷いは、丁寧にほどきたいな。","次の商品の確認を待っています。"],
+    "コハク":["やわらかい応対","新着コメントを確認し、相手ごとの返信案を整える","手紙と焼き菓子","お手紙ひとつにも、心を込めたいコン♡","新しいお手紙の記録を待っているよ。"],
+    "アオイ":["甘めコーデの品質管理","投稿の重複、ブランドの色、見せ方をチェックする","リボンとクローゼット整理","可愛いと信頼、どっちも譲れないね。","次のコーデの検品を待っています。"],
+    "セナ":["トレンドの発見","競合の投稿と確認できる反応を比較し、仮説を立てる","虫眼鏡とカフェ散歩","小さなヒントほど、見逃さないよ。","次の調査メモを待っているところ。"],
+    "ユイ":["短文のリズム","X向けのフック・文面・導線を整える","万年筆と短歌","言葉ひとつで、空気は変わるんだよね。","次の書き出しを考えられる日報を待つね。"],
+    "リン":["コーデ写真の構図","Instagramの着こなし素材と色・画像の確認を担当する","フィルムカメラと夕焼け","光と余白をきれいに見せたいな。","次の撮影素材の記録を待っています。"],
+    "ミドリ":["賃貸キッチンの実用性","収納の寸法、安全な使用方法、品質を確認する","ハーブティーと木の道具","暮らしがちょっとラクになるといいね。","次のチェックリストを待っています。"],
+    "ナギ":["比較調査と整理","収納や家事の競合・一次資料を整理する","古い図鑑と引き出しの仕分け","気になったら、どうして？から始めるよ。","次の調査の記録を待つホー。"],
+    "ツムギ":["暮らしの短文","X向けに収納の工夫を短く読みやすく組み立てる","ノートと布小物","小さな工夫を、すっと読める言葉に。","次の台所メモの準備をして待つね。"],
+    "コト":["対話を生む文面","Threadsで共感・問いかけ・役立つ小話を整える","ラジオとお茶会","みんなの声を聞くのも楽しみだな。","次の暮らしの話題を待っています。"],
+    "マナ":["収納図解の見せ方","Instagram向けに画像・レイアウト・視認性を整える","かごと観葉植物","目線が迷わない図解にしたいね。","次の画像制作の記録を待つね。"],
+    "コハル":["子育て情報の品質確認","対象年齢や注意事項、表現の事実性を見直す","絵本と蜂蜜色の文具","やさしく、正しく、ひとつずつだよ。","次の確認事項を待っているよ。"],
+    "ヒナ":["知育の調査","遊びや生活用品の根拠を確認し、発見を整理する","積み木とふわふわ毛布","気づきを小さく集めるのが好きピヨ。","次の調査を待っているピヨ。"],
+    "ノノ":["やさしい文章の組み立て","X向けに選び方と生活の工夫を伝わる言葉にする","色えんぴつとシール","あたたかくて、読みやすいメモにしたいな。","次のことばの仕事を待つね。"],
+    "メイ":["身近な話題の構成","Threadsで読者が答えやすい質問や生活の工夫を作る","にんじんクッキーと絵日記","ちいさな一歩も、大切にしたいぴょん。","次の話題の記録を待ってるよ。"],
+    "ニコ":["暖色のビジュアル構成","Instagramの読みやすい図解、対象と安全表現を整える","折り紙と絵本の挿絵","見た瞬間にほっとできる絵を目指すね。","次のイラストの記録を待っています。"],
+    "スミレ":["美容表現の品質確認","効果の断定や重複を避け、出典・使用方法を照合する","すみれ色のガラス瓶","美しさも、確かさも大切に。","次の美容メモの検品を待ちます。"],
+    "レイ":["成分情報の調査","メーカーの説明と根拠から選び方を考える","標本と透明なカードケース","正確な根拠がいちばんの近道です。","次の調査記録を待っています。"],
+    "ミオ":["美容の短文編集","X向けに商品選びの迷いを減らす短文を整える","月のマスキングテープ","ひとことでも選び方が伝わるといいな。","次の美容メモを待ちます。"],
+    "サラ":["美容の会話設計","Threadsで共感しやすい話題と選び方を作る","香りのないハンドクリームと便箋","肌の悩みも、無理なく話せるといいね。","次の美容の話題を待っています。"],
+    "リオ":["透明感のある構図","Instagramの美容素材と読みやすさを整える","淡い花とマクロレンズ","余白に、やさしい空気を残したいな。","次の画像記録を待っているね。"],
+    "アカネ":["カレー記事の品質管理","話題の重複、店・商品の出典、広告表示を確認する","スパイスと招き猫","おいしい情報ほど、裏取りが大事にゃ。","次のカレーうどん案を待つにゃ。"],
+    "ダイチ":["カレーうどんの調査","新商品・店舗・公式情報を探して比較する","地図と食べ歩きノート","新しい手がかりは、根拠と一緒に持ち帰るぞ。","次の調査記録を待機中だよ。"],
+    "ソウ":["うどんニュースの構成","Xのニュース・交流文・ROOM紹介案を編集する","うどん鉢とラジオ","読みやすく、楽しいニュースにしたいな。","次の原稿の記録を待っています。"]
+  };
+  let roleDetailSignature="",roleDetailOpener=null;
+  const nonEmpty=value=>typeof value==="string"&&value.trim()?value.trim():"";
+  const dateInTokyo=value=>value&&Number.isFinite(Date.parse(value))
+    ? new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Tokyo",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date(value)):"";
+  const taskOwners=task=>typeof task.owner==="string"?task.owner.split(/[、・,，／/+&＆\s]+/).filter(Boolean):[];
+  function roleTaskRecords(role) {
+    return list(report?.tasks).filter(task=>dateInTokyo(task.scheduledAt)===dateValue&&taskOwners(task).includes(role.name))
+      .sort((a,b)=>(Date.parse(b.verifiedAt||b.asOf||b.scheduledAt)||0)-(Date.parse(a.verifiedAt||a.asOf||a.scheduledAt)||0));
+  }
+  function roleEvidence(role) {
+    // Keep evidence verbatim, with its actual source and status. A scheduled
+    // task is not a result. Date selection must never generate fake comments.
+    const note=nonEmpty(role.note), live=nonEmpty(role.liveTask);
+    const recordedLive=nonEmpty(role.liveStatus)&&dateInTokyo(role.liveUpdatedAt)===dateValue;
+    const tasks=roleTaskRecords(role);
+    const meaningfulTask=tasks.find(task=>["done","running","blocked","failed","published"].includes(state(task.status)[1]));
+    const evidence=[];
+    if(note)evidence.push({source:"日報メモ",status:state(role.status)[0],detail:note,when:role.verifiedAt||role.asOf||""});
+    if(live&&recordedLive&&live!==note)evidence.push({source:"作業ログ",status:state(role.liveStatus)[0],detail:live,when:role.liveUpdatedAt});
+    const task=meaningfulTask||tasks[0];
+    if(task){
+      const title=nonEmpty(task.title), taskNote=nonEmpty(task.note);
+      const detail=[title,taskNote].filter(Boolean).join(" ／ ");
+      if(detail)evidence.push({source:taskOwners(task).length>1?"共同担当タスク":"担当タスク",status:state(task.status)[0],detail,when:task.verifiedAt||task.asOf||task.scheduledAt,scheduledOnly:!task.verifiedAt&&!task.asOf});
+    }
+    return evidence;
+  }
+  function showRoleDetail(role,opener=null) {
+    const x=liveState(role),body=$("live-detail-body"),dialog=$("live-detail");
+    const [skill,style,favorite,voice,idle]=roleProfiles[role.name]||["記録確認","担当業務を確認する","文具","記録を大切にします。","次の業務を待ちます。"];
+    const evidence=roleEvidence(role);
+    const candidate=role.profileComment;
+    // Authored daily lines are only used when their exact dated source record
+    // still matches; changed source notes automatically trigger fresh fallback.
+    const custom=candidate&&typeof candidate==="object"&&!Array.isArray(candidate)
+      &&candidate.date===dateValue&&nonEmpty(candidate.text)
+      &&nonEmpty(role.note)&&candidate.sourceNote===role.note
+      ? {text:nonEmpty(candidate.text),asOf:candidate.asOf||""}:null;
+    const signature=JSON.stringify([roleKey(role),dateValue,x.key,x.label,x.evidence,x.reason,role.rosterOnly,role.status,evidence,custom]);
     selectedRole=roleKey(role);
-    const head=el("div","","live-detail-head");
-    head.append(pixelPortrait(role),el("div",text(role.name)+"  /  "+text(role.team)+"・"+text(role.role)));
-    const stateRow=el("p",x.label+"　"+x.evidence,"live-detail-state");
-    const liveTask=el("p",typeof role.liveTask==="string"&&role.liveTask.trim()?"作業記録： "+role.liveTask:x.key==="pending"?"現在の割当・作業：記録なし":"現在の作業：確認待ち");
-    const daily=el("p","日報上の業務記録： "+(role.rosterOnly?"当日記録なし":state(role.status)[0])+(role.note?" ／ "+role.note:""),"live-detail-daily");
-    const children=[head,stateRow,liveTask,daily];
-    if(x.reason)children.push(el("p",x.reason,"minor"));
-    if(role.verifiedAt||role.asOf)children.push(el("p","日報確認 "+jst(role.verifiedAt||role.asOf),"minor"));
-    body.replaceChildren(...children);
-    $("live-detail").hidden=false;
+    if(opener)roleDetailOpener=opener;
+    if(signature!==roleDetailSignature){
+      const previousScroll=dialog.scrollTop||0;
+      roleDetailSignature=signature;
+      const sprite=pixelPortrait(role);
+      const head=el("div","","role-modal-head"), who=el("div","","role-modal-who");
+      const name=el("h2",role.name);name.id="role-dialog-title";
+      who.append(name,el("p",role.team+"・"+role.role),el("span",pixelStaff[role.name]?.title||role.role,"role-modal-title"));
+      head.append(sprite,who);
+      const bio=el("section","","role-modal-bio");
+      bio.append(el("h3","プロフィール（架空のキャラクター設定）"));
+      const dl=el("dl");
+      for(const [label,value] of [["特技",skill],["仕事の個性",style],["好きなこと",favorite]]){
+        const field=el("div");field.append(el("dt",label),el("dd",value));dl.append(field);
+      }
+      bio.append(dl);
+      const talk=el("section","","role-modal-talk");
+      talk.append(el("h3","🗨 "+when(dateValue)+" のひとこと（記録に基づく）"));
+      talk.append(el("p",voice,"role-modal-voice"));
+      if(evidence.length){
+        const primary=evidence[0];
+        const note=el("p",custom?custom.text:primary.source+"では「"+primary.detail+"」と記録されています。","role-modal-comment");
+        note.id="role-dialog-comment";talk.append(note);
+        talk.append(el("p","記録の状態： "+primary.status+(custom?.asOf&&Number.isFinite(Date.parse(custom.asOf))?" ／ コメント記録 "+jst(custom.asOf):""),"role-modal-source"));
+      }else{
+        const noRecord=dateValue===tokyoDay()
+          ? (x.key==="pending"?"今日はまだ報告できる当日の業務記録がありません。"+idle:"今日はまだ報告できる当日の業務記録がありません。現在の活動は未確認です。")
+          : "この日付の報告できる業務記録はありません。";
+        const note=el("p",noRecord,"role-modal-comment");note.id="role-dialog-comment";talk.append(note);
+      }
+      const facts=el("section","","role-modal-facts");
+      facts.append(el("h3","業務・稼働記録"),el("p",x.label+"　"+x.evidence,"role-modal-state"));
+      if(x.reason)facts.append(el("p",x.reason,"minor"));
+      if(evidence.length){
+        for(const item of evidence){
+          const card=el("article","","role-modal-record");
+          card.append(el("strong",item.source+" ／ "+item.status),el("p",item.detail));
+          if(item.when)card.append(el("small",(item.scheduledOnly?"予定時刻：":"確認時刻：")+jst(item.when)));
+          facts.append(card);
+        }
+      }else facts.append(el("p","この日付の本人担当として紐づく業務メモ・作業ログ・タスク詳細は未登録です。","minor"));
+      const disclaimer=el("p","プロフィールと語り口は演出です。業務の内容と状態は選択日の実記録から表示し、予定と成果を区別しています。","role-modal-note");
+      body.replaceChildren(head,bio,talk,facts,disclaimer);
+      const accent=pixelTeams[role.team]?.[1]||"#d9c9ea";
+      dialog.style.setProperty("--profile-accent",accent);
+      dialog.scrollTop=previousScroll;
+    }
+    if(!dialog.open&&!dialog.hasAttribute("open")){
+      dialog.hidden=false;
+      if(typeof dialog.showModal==="function")dialog.showModal();
+      else dialog.setAttribute("open","");
+      $("close-live-detail").focus?.({preventScroll:true});
+    }
+  }
+  function finishRoleDetail() {
+    const dialog=$("live-detail"),opener=roleDetailOpener;
+    selectedRole="";roleDetailSignature="";roleDetailOpener=null;
+    dialog.hidden=true;$("live-detail-body").replaceChildren();
+    if(opener?.isConnected)opener.focus?.({preventScroll:true});
   }
   function closeRoleDetail() {
-    selectedRole="";
-    $("live-detail").hidden=true;$("live-detail-body").replaceChildren();
+    const dialog=$("live-detail");
+    if(typeof dialog.close==="function"){if(dialog.open)dialog.close();}
+    else dialog.removeAttribute("open");
+    finishRoleDetail();
   }
   function updateLiveCard(card,role,now=Date.now()) {
     const x=liveState(role,now);
@@ -531,7 +649,7 @@
     const cls="live-card "+x.key+" motion-"+motion+" phase-"+phase+" personality-"+personality+(x.animate?" live-animated":"");
     if(card.className!==cls)card.className=cls;
     const label=text(role.name)+"、"+text(role.role)+"、"+x.label+"。詳細を表示";
-    card.setAttribute("aria-label",label);
+    card.setAttribute("aria-label",label);card.setAttribute("aria-haspopup","dialog");card.setAttribute("aria-controls","live-detail");
     const signal=x.key==="completed"?"✓":x.key==="blocked"?"!":x.key==="pending"?"☕":x.key==="unknown"?"?":"•";
     const task=x.key==="running"&&typeof role.liveTask==="string"&&role.liveTask.trim()?role.liveTask
       : x.key!=="unknown"&&typeof role.liveTask==="string"&&role.liveTask.trim()?role.liveTask
@@ -539,10 +657,7 @@
     const change=(node,value)=>{if(node.textContent!==value)node.textContent=value;};
     change(card.children[0].children[2],signal);
     change(card.children[1],text(role.name));change(card.children[2],text(role.role));change(card.children[3],x.label);change(card.children[4],task);
-    card.onclick=()=>{
-      showRoleDetail(role);
-      if(typeof $("live-detail").scrollIntoView==="function")$("live-detail").scrollIntoView({block:"nearest",behavior:"auto"});
-    };
+    card.onclick=()=>showRoleDetail(role,card);
     return card;
   }
   function liveCard(role,now) {
@@ -785,6 +900,9 @@
   $("jump-live").onclick=()=>{chooseMode("live");if(typeof window.scrollTo==="function")window.scrollTo({top:0,behavior:"auto"});};
   for(const id of ["jump-overview","jump-schedule","jump-execution","jump-performance"])$(id).onclick=()=>chooseMode("daily");
   $("close-live-detail").onclick=closeRoleDetail;
+  $("live-detail").addEventListener("close",()=>{if(!$("live-detail").open)finishRoleDetail();});
+  $("live-detail").addEventListener("click",event=>{if(event.target===$("live-detail"))closeRoleDetail();});
+  $("live-detail").addEventListener("keydown",event=>{if(event.key==="Escape"&&typeof $("live-detail").showModal!=="function"){event.preventDefault();closeRoleDetail();}});
   $("close-ceo").onclick=closeCeo;
   $("ceo-next").onclick=()=>{ceoMessageIndex=(ceoMessageIndex+1)%ceoMessages.length;showCeoComment();};
   $("ceo-dialog").addEventListener("click",event=>{if(event.target===$("ceo-dialog"))closeCeo();});
