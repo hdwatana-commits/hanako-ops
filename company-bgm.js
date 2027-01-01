@@ -1,0 +1,31 @@
+;(function(g){
+'use strict';
+const M = [
+ {id:'town',title:'ハナコタウンの朝',description:'明るい街の冒険',bpm:112,w:.105,mode:0,ch:[[48,60,64,67,71],[47,59,64,67,74],[45,57,60,64,69],[43,55,59,62,69],[41,53,57,60,64],[50,57,62,65,69],[43,55,59,62,65],[48,60,64,67,69]],m:[[76,0,79,81,79,76,74,72],[71,74,76,0,79,76,74,0],[72,76,81,79,76,0,72,69],[74,0,79,77,74,71,69,0],[77,81,84,0,81,79,76,72],[74,77,81,79,77,74,72,0],[71,74,79,0,77,74,71,69],[76,74,72,0,67,69,72,0]]},
+ {id:'work',title:'サクサクお仕事',description:'軽快な作業タイム',bpm:138,w:.08,mode:1,ch:[[47,59,62,66,69],[43,55,59,62,66],[45,57,61,64,69],[50,62,66,69,73],[47,59,62,66,69],[52,59,64,67,71],[45,57,61,64,67],[50,57,62,66,69]],m:[[0,74,78,0,81,78,0,76],[71,74,0,78,76,74,71,0],[73,0,76,78,81,0,83,81],[78,76,74,0,69,73,74,0],[74,78,81,0,83,81,78,76],[79,76,0,71,74,76,79,0],[76,73,76,79,0,76,73,0],[74,78,76,74,0,69,74,0]]},
+ {id:'rest',title:'ひと休みのお茶会',description:'優しいカフェのひととき',bpm:82,w:.075,mode:2,ch:[[41,53,57,60,64],[45,57,60,64,67],[46,58,62,65,69],[48,55,60,64,67],[38,50,53,57,60],[43,55,58,62,65],[48,55,60,64,70],[41,53,57,60,62]],m:[[69,0,0,72,76,0,72,0],[67,69,0,72,0,76,74,0],[77,0,74,69,0,72,70,0],[72,0,67,70,69,0,0,0],[65,0,69,72,0,74,72,0],[70,74,0,77,76,0,74,0],[72,0,70,67,0,69,64,0],[65,0,69,72,69,0,65,0]]},
+ {id:'night',title:'星の帰り道',description:'静かな夜の散歩',bpm:96,w:.075,mode:3,ch:[[45,57,60,64,71],[41,53,57,60,64],[48,60,64,67,74],[43,55,59,62,69],[50,57,62,65,69],[41,53,57,60,64],[52,59,62,64,68],[45,57,60,64,69]],m:[[76,0,83,81,79,0,76,72],[69,0,72,76,77,76,72,0],[74,76,79,0,86,84,79,76],[74,0,71,74,81,0,79,0],[77,0,81,86,84,81,77,0],[76,72,69,0,72,76,77,0],[80,0,83,79,76,74,71,0],[72,76,81,0,76,72,69,0]]}
+];
+let c, master, timer, chosen=M[0], vol=.4, playing=false, pending=false, epoch=0, step=0, next=0;const voices=new Set;
+const clamp=x=>Math.max(0,Math.min(1,Number.isFinite(+x)?+x:.4));
+const hz=n=>440*2**((n-69)/12);
+function init(){if(c)return;const AC=g.AudioContext||g.webkitAudioContext;if(!AC)throw Error('Web Audio unavailable');c=new AC;master=c.createGain();master.gain.value=vol*.7;const f=c.createBiquadFilter();f.type='lowpass';f.frequency.value=5800;f.Q.value=.35;master.connect(f);f.connect(c.destination);}
+function tone(n,t,d,type,amp){if(!n)return;let o=c.createOscillator(),v=c.createGain();o.type=type;o.frequency.value=hz(n);v.gain.setValueAtTime(.0001,t);v.gain.linearRampToValueAtTime(amp,t+.015);v.gain.exponentialRampToValueAtTime(Math.max(.0001,amp*.58),t+Math.max(.025,d*.48));v.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(v);v.connect(master);const item={o,v,t};voices.add(item);o.onended=()=>{voices.delete(item);try{o.disconnect();v.disconnect()}catch(e){}};o.start(t);o.stop(t+d+.004);}
+function clear(){if(timer){g.clearInterval(timer);timer=null}if(c){let t=c.currentTime;for(const {o,v,t:a} of voices){try{v.gain.cancelScheduledValues(t);if(a>t){v.gain.setValueAtTime(.0001,t);o.stop(t)}else{v.gain.setValueAtTime(Math.max(.0001,v.gain.value),t);v.gain.linearRampToValueAtTime(.0001,t+.015);o.stop(t+.019)}}catch(e){}}}}
+function beat(t,i){const x=chosen,b=Math.floor(i/8),p=i%8,h=x.ch[b],k=x.mode,dt=30/x.bpm,mel=x.m[b][p];
+ const duration=(k===2?(!x.m[b][p+1]&&p<7?1.7:.84):k===3?(!x.m[b][p+1]&&p<7?1.5:.82):k===1?.62:.83)*dt;
+ tone(mel,t,duration,k===2||k===3?'triangle':'square',k===2?.16:k===3?.135:x.w);
+ if(k===0){tone([h[0],0,h[2]-12,0,h[0]+12,0,h[3]-12,0][p],t,dt*1.45,'triangle',.115);tone(h[[0,2,3,4,2,3,1,4][p]],t,dt*.53,'square',.032);}
+ if(k===1){tone([h[0],0,h[0]+12,h[3]-12,0,h[0],h[2]-12,0][p],t,dt*.76,'triangle',.128);if(p%2===1)tone(h[2+(Math.floor(p/2)%3)]-12,t,dt*.5,'square',.047);if(p===0||p===4)tone(31,t,.07,'triangle',.066);}
+ if(k===2){if(p===0||p===4)tone(p===0?h[0]:h[3]-12,t,dt*3.5,'triangle',.09);if(p===0||p===3||p===5||p===7)tone(h[[1,2,3,4][[0,3,5,7].indexOf(p)]],t,dt*1.5,'triangle',.065);}
+ if(k===3){if(p===0||p===4)tone(p===0?h[0]:h[0]+12,t,dt*3.35,'triangle',.10);tone(h[[1,3,4,2,1,4,3,2][p]]+12,t,dt*.8,'square',.023);}
+}
+function schedule(){if(!playing)return;const dt=30/chosen.bpm,now=c.currentTime;if(now-next>.2){const lost=Math.floor((now-next)/dt)+1;step=(step+lost)%64;next+=lost*dt;}while(next<now+.14){beat(Math.max(now+.004,next),step);step=(step+1)%64;next+=dt}}
+function begin(){clear();step=0;next=c.currentTime+.035;playing=true;schedule();timer=g.setInterval(schedule,30);}
+function choose(id){const x=M.find(a=>a.id===id);if(x)chosen=x;return !!x}
+async function start(id){if(id!=null&&!choose(id))return false;const mine=++epoch;pending=true;try{init();if(c.state!=='running')await c.resume();if(mine!==epoch)return false;if(c.state!=='running'){pending=false;return false}pending=false;begin();return true}catch(e){if(mine===epoch){pending=false;playing=false;clear()}return false}}
+async function stop(){++epoch;pending=false;playing=false;clear();return true}
+async function select(id){if(!choose(id))return false;if(playing)return start();return true}
+function setVolume(x){vol=clamp(x);if(master){let t=c.currentTime;master.gain.cancelScheduledValues(t);master.gain.setTargetAtTime(vol*.7,t,.03)}return vol}
+g.HanakoBGM={tracks:M.map(({id,title,description})=>({id,title,description})),start,select,stop,setVolume,isPlaying:()=>playing,getSelected:()=>chosen.id,getVolume:()=>vol};g.addEventListener('pagehide',()=>stop());
+})(window);
