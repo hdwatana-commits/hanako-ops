@@ -7,10 +7,10 @@
   <meta name="referrer" content="no-referrer">
   <meta name="robots" content="noindex,nofollow">
   <title>ハナコカンパニー | Hanako Style Studio</title>
-  <link rel="stylesheet" href="company-dashboard.css?v=6">
+  <link rel="stylesheet" href="company-dashboard.css?v=7">
   <script src="config.js?v=222"></script>
   <script src="cloud-sync.js?v=307"></script>
-  <script defer src="company-dashboard.js?v=6"></script>
+  <script defer src="company-dashboard.js?v=7"></script>
 </head>
 <body>
   <header><a href="./index.html">‹ OPSに戻る</a><span>閲覧専用</span></header>
@@ -48,7 +48,7 @@
         </aside>
         <div id="live-map" class="live-map"></div>
         <section id="live-task-board" class="live-task-board" aria-label="日次タスク達成状況"></section>
-        <p class="live-help">担当をタップして作業の内容と時刻を確認。アニメーションはキャラクターの演出です。実際の稼働は状態ラベルと確認時刻をご覧ください。</p>
+        <p class="live-help">ハナ社長をタップするとプロフィールとコメントを表示。担当をタップして作業の内容と時刻を確認。アニメーションはキャラクターの演出です。実際の稼働は状態ラベルと確認時刻をご覧ください。</p>
       </section>
       <section id="overview" class="section">
         <div class="section-title"><div><p class="eyebrow">01 / DAILY REPORT</p><h2>日報・予定の要点</h2></div></div>
@@ -72,7 +72,7 @@
         <div id="tasks"></div>
         <div class="section-title"><div><p class="eyebrow">04 / TEAM</p><h2>担当スタッフの状況</h2></div><span id="role-count" class="minor"></span></div>
         <div id="roles"></div>
-        <p class="minor">担当ロールの業務記録です。常時稼働中のプロセス一覧ではありません。</p>
+        <p class="minor">社長は演出の別枠です。担当ロールの業務記録であり、常時稼働中のプロセス一覧ではありません。</p>
       </section>
       <section id="performance" class="section">
         <div class="section-title"><div><p class="eyebrow">05 / PERFORMANCE</p><h2>成果・KPI</h2></div></div>
@@ -82,6 +82,24 @@
       <footer>日本時間（JST）で表示 · 認証済みの同期データのみ閲覧</footer>
     </div>
   </main>
+
+  <dialog id="ceo-dialog" class="ceo-dialog" aria-labelledby="ceo-dialog-title" aria-describedby="ceo-profile">
+    <section class="ceo-dialog-inner">
+      <button type="button" class="ceo-close" id="close-ceo" aria-label="社長プロフィールを閉じる" autofocus>×</button>
+      <p class="eyebrow">HANAKO COMPANY / PRESIDENT</p>
+      <div class="ceo-profile-head">
+        <div id="ceo-portrait"></div>
+        <div><h2 id="ceo-dialog-title">ハナ社長</h2><p>ハナコカンパニー 代表</p></div>
+      </div>
+      <p id="ceo-profile">読者に役立つ、可愛くて信頼できる発信を目指すハナコカンパニーの社長。ブランドの世界観と運用方針を大切にし、各チームの実行・品質管理は統括のトモに任せています。</p>
+      <div class="ceo-speech">
+        <h3>社長コメント（イメージ）</h3>
+        <p id="ceo-comment" aria-live="polite"></p>
+        <button type="button" id="ceo-next">別のひとこと ›</button>
+      </div>
+      <p class="minor ceo-note">コメントは会社の方針を表現した演出です。本人の発言記録や実際の業務指示ではなく、タスクの実行・変更は行いません。</p>
+    </section>
+  </dialog>
   <nav id="jump" hidden aria-label="日報の各項目">
     <a href="#overview" id="jump-overview">日報</a><a href="#schedule" id="jump-schedule">投稿予定</a><a href="#execution" id="jump-execution">タスク</a><a href="#performance" id="jump-performance">KPI</a><button type="button" id="jump-live" aria-pressed="false">稼働状況</button>
   </nav>

@@ -269,13 +269,98 @@
     }
     icon.append(svg);return icon;
   }
+
+  // The president is an illustrated human owner, not a tracked agent.
+  // Keep this presentation-only role out of report.roles, live counts and tasks.
+  const ceoMessages=[
+    "今日も読者さんの役に立つ投稿をひとつずつ。見た目の可愛さも、内容の正確さも大切にしてね♡",
+    "明日の投稿は今夜のうちに予約確認！ みんな、ブランドの色とリンクも最後にチェックしてね。",
+    "反応やコメントを見ながら、次の投稿をもっと素敵にしていこうね♡",
+    "同じテーマの繰り返しは避けて、新しい発見を届けよう！ トモ、みんなの進捗をお願いね。",
+    "急ぐときこそ丁寧に。読者さんが保存したくなる、ひと工夫を入れてね♡",
+    "各チームで学んだことを共有して、明日は今日より少し良い仕事にしていこうね。"
+  ];
+  let ceoMessageIndex=0;
+  function hanaSeated() {
+    const icon=el("span","","ceo-pixel");
+    icon.setAttribute("aria-hidden","true");
+    const svg=pxNode("svg",{viewBox:"0 0 56 40","shape-rendering":"crispEdges","focusable":"false","aria-hidden":"true"});
+    const ink="#49313d",hair="#65463f",shine="#957065",pink="#d8889a",rose="#a75d75",cream="#fff0d9",skin="#f5cda9",blush="#e6a0a0";
+    const rect=(x,y,width,height,fill)=>svg.append(pxNode("rect",{x,y,width,height,fill}));
+    const path=(d,fill)=>svg.append(pxNode("path",{d,fill}));
+    // Tall velvet chair: headrest, arms and base.
+    path("M15 4H41V7H44V28H42V35H14V28H12V7H15Z",ink);
+    rect(15,7,26,24,rose);rect(18,8,20,20,pink);rect(18,8,20,1,"#f0b2bb");rect(14,24,5,6,rose);rect(37,24,5,6,rose);
+    rect(15,31,26,3,ink);rect(25,34,6,2,ink);rect(20,36,16,1,ink);
+    // Long brown hair and stepped fringe, cream jacket and pale ribbon.
+    path("M22 7H34V9H37V12H39V23H37V27H35V29H21V27H18V14H19V10H22Z",ink);
+    path("M23 8H33V10H36V13H38V22H36V26H34V28H22V26H19V14H20V11H23Z",hair);
+    path("M22 13H34V14H36V21H34V24H31V25H25V24H22V22H20V15H22Z",skin);
+    path("M21 13H23V10H33V11H36V14H37V16H34V14H31V16H28V14H24V16H21Z",hair);
+    rect(24,10,8,1,shine);rect(22,11,2,1,shine);
+    rect(20,17,1,7,shine);rect(36,17,1,7,shine);
+    rect(23,17,2,3,ink);rect(31,17,2,3,ink);rect(23,17,1,1,"#fff9ee");rect(31,17,1,1,"#fff9ee");
+    rect(22,21,3,1,blush);rect(31,21,3,1,blush);rect(27,22,3,1,rose);rect(28,23,1,1,"#df9b8d");
+    // Ribbon and petite pearl earrings, no crown (a company president).
+    path("M34 9H36V11H39V9H42V14H39V12H36V14H34Z",ink);
+    rect(35,10,2,3,pink);rect(40,10,1,3,pink);rect(37,11,3,1,"#f6c0cd");
+    rect(21,22,1,1,"#fff6db");rect(35,22,1,1,"#fff6db");
+    path("M24 25H32V26H35V28H37V33H19V28H21V26H24Z",ink);
+    path("M24 26H32V27H34V29H36V32H20V29H22V27H24Z",cream);
+    rect(25,26,6,2,"#e8ae9f");rect(26,28,4,1,pink);rect(27,29,2,2,rose);
+    rect(21,29,4,3,"#e5b9a4");rect(31,29,4,3,"#e5b9a4");
+    // Desk front crosses the chair and lower body, unmistakably seated.
+    rect(5,31,46,7,ink);rect(6,32,44,5,"#cb9473");rect(7,33,42,1,"#edc09a");
+    rect(10,38,3,2,ink);rect(43,38,3,2,ink);
+    rect(3,29,50,3,ink);rect(4,28,48,2,"#f5d1a7");rect(5,28,46,1,"#ffe5c6");rect(6,31,44,1,"#b47763");
+    // Resting hands, paperwork, tea and a little nameplate.
+    rect(21,27,4,2,skin);rect(31,27,4,2,skin);
+    rect(9,25,6,3,ink);rect(10,25,4,2,"#fff5e3");rect(11,24,2,1,"#b66f5d");rect(15,25,2,2,ink);rect(15,25,1,1,cream);
+    rect(39,26,9,3,ink);rect(40,26,7,2,"#fdf0db");rect(41,27,3,1,rose);
+    rect(22,33,12,3,ink);rect(23,34,10,1,"#f8d79a");rect(26,34,4,1,rose);
+    icon.append(svg);return icon;
+  }
+  function showCeoComment() {
+    $("ceo-comment").textContent=ceoMessages[ceoMessageIndex];
+  }
+  function showCeo() {
+    const dialog=$("ceo-dialog");
+    if(dialog.open)return;
+    const day=Date.parse(dateValue+"T00:00:00Z");
+    ceoMessageIndex=Number.isFinite(day)?Math.floor(day/86400000)%ceoMessages.length:0;
+    ceoMessageIndex=(ceoMessageIndex+ceoMessages.length)%ceoMessages.length;
+    $("ceo-portrait").replaceChildren(hanaSeated());showCeoComment();
+    if(typeof dialog.showModal==="function")dialog.showModal();
+    else{dialog.setAttribute("open","");}
+  }
+  function closeCeo() {
+    const dialog=$("ceo-dialog");
+    if(typeof dialog.close==="function"){if(dialog.open)dialog.close();}
+    else dialog.removeAttribute("open");
+  }
+  function ceoCard(daily=false) {
+    const card=el("button","","ceo-card");
+    card.type="button";card.setAttribute("aria-label","ハナ社長のプロフィールと社長コメントを表示");
+    card.setAttribute("aria-haspopup","dialog");card.setAttribute("aria-controls","ceo-dialog");
+    const copy=el("span","","ceo-card-copy");
+    copy.append(el("span",daily?"PRESIDENT  /  社長室":"社長室","ceo-room-label"),el("strong","ハナ社長","ceo-name"),el("small",daily?"プロフィール・社長コメント ›":"プロフィール ›","ceo-action"));
+    card.append(hanaSeated(),copy);card.onclick=showCeo;return card;
+  }
+  function ceoRoom(daily=false) {
+    const room=el("section","","ceo-room"+(daily?" ceo-overview":""));
+    room.setAttribute("aria-label","ハナ社長（エージェント集計対象外）");
+    room.append(ceoCard(daily));
+    return room;
+  }
+
   function renderRoles() {
     const rows=list(report.roles), groups=new Map();
     for(const role of rows){const team=text(role.team);if(!groups.has(team))groups.set(team,[]);groups.get(team).push(role);}
-    $("role-count").textContent=rows.length?rows.length+" 担当の記録":"未登録";
+    $("role-count").textContent=rows.length?rows.length+" 担当の記録（社長は別枠）":"担当記録未登録";
     const children=[];
     for(const [team,roles] of groups){
-      const grid=el("div","","role-grid");
+      const grid=el("div","","role-grid"+(team==="統括"?" ceo-role-grid":""));
+      if(team==="統括")grid.append(ceoRoom(true));
       for(const role of roles){
         const card=el("article","","role");
         const identity=el("div","","role-identity"),label=el("div");
@@ -288,28 +373,48 @@
       }
       children.push(el("h3",team,"team-heading"),grid);
     }
-    $("roles").replaceChildren(...(children.length?children:[empty("担当記録が未登録です。")]));
+    if(!groups.has("統括"))children.unshift(ceoRoom(true));
+    if(!rows.length)children.push(empty("担当記録が未登録です。"));
+    $("roles").replaceChildren(...children);
   }
   // The daily role status is a historical work record, never a live activity signal.
   // Live observations expire after 15 minutes; missing/invalid/future timestamps
   // cannot be promoted to a verified running state.
   const LIVE_MAX_AGE=15*60*1000;
+
   function liveState(role, now=Date.now()) {
-    const raw=typeof role.liveStatus==="string"?role.liveStatus.toLowerCase():"";
+    const raw=typeof role.liveStatus==="string"?role.liveStatus.trim().toLowerCase():"";
+    const hasStamp=role.liveUpdatedAt!=null&&role.liveUpdatedAt!=="";
     const stamp=typeof role.liveUpdatedAt==="string"&&/T.*(?:Z|[+-]\d{2}:\d{2})$/i.test(role.liveUpdatedAt)?Date.parse(role.liveUpdatedAt):NaN;
     const age=now-stamp, today=dateValue===tokyoDay();
     const valid=Number.isFinite(stamp)&&age>=-60000;
     const fresh=today&&valid&&age<=LIVE_MAX_AGE;
-    const evidence=valid?jst(role.liveUpdatedAt):"時刻未確認";
-    // Presentation motion is independent of the evidence-backed state.
-    const out=(key,label,animate=false,reason="")=>({key,label,animate,evidence,reason,
+    const reportAge=now-Date.parse(reportUpdatedAt||"");
+    const reportFresh=today&&Number.isFinite(reportAge)&&reportAge>=-60000&&reportAge<=24*60*60*1000;
+    const evidence=valid?jst(role.liveUpdatedAt):"稼働確認時刻なし";
+    // Idle is a presentation convention based on the record, not proof that
+    // an agent is continuously online. Explicit unknowns or stale running
+    // records are never promoted to waiting.
+    const out=(key,label,animate=false,reason="",e=evidence)=>({key,label,animate,evidence:e,reason,
       motion:({running:"work",completed:"cheer",pending:"ready",unknown:"check",blocked:"halt"})[key]});
-    if(!valid||!today)return out("unknown",today?"未確認":"過去記録",false,today?"現在の確認時刻がありません":"選択した日付の記録です。現在稼働とは別です");
-    if(raw==="running")return fresh?out("running","作業中",true):out("unknown","要再確認",false,"最後の作業中記録が15分より古いため、現在は未確認");
-    if(["pending","scheduled","upcoming","idle"].includes(raw))return out("pending",fresh?"待機":"待機記録",fresh);
+    if(!today)return out("unknown",dateValue<tokyoDay()?"過去記録":"予定日",false,"選択した日付の記録です。現在の稼働とは別です");
+    if(!valid){
+      if(!raw&&!hasStamp&&reportFresh){
+        const daily=state(role.status)[1];
+        const name=typeof role.name==="string"?role.name:"";
+        const activeTask=list(report?.tasks).some(task=>{
+          const owners=typeof task.owner==="string"?task.owner.split(/[、・,，／/+&＆\s]+/):[];
+          return name&&owners.includes(name)&&["running","blocked","failed"].includes(state(task.status)[1]);
+        });
+        if(!activeTask&&!["running","blocked","failed"].includes(daily))return out("pending","待機中",false,"当日の日報に現在割当・稼働の記録がないため、画面上は待機扱いです。常時接続を示すものではありません。","稼働記録なし");
+      }
+      return out("unknown","確認待ち",false,hasStamp?"現在の確認時刻が無効です":!reportFresh?"日報の最新性を確認できません":"現在の状態を確認できる記録がありません");
+    }
+    if(raw==="running")return fresh?out("running","作業中",true):out("unknown","確認待ち",false,"最後の作業中記録が15分より古いため、現在は再確認が必要です");
+    if(["pending","scheduled","upcoming","idle","waiting"].includes(raw))return out("pending",fresh?"待機中":"待機記録",fresh,fresh?"":"最後に確認された待機状態です");
     if(["completed","complete","done"].includes(raw))return out("completed",fresh?"完了":"完了記録");
     if(["blocked","error","failed","needs_attention"].includes(raw))return out("blocked",fresh?"要対応":"要対応記録");
-    return out("unknown","未確認",false,"現在の稼働状態が未取得です");
+    return out("unknown","確認待ち",false,"現在の稼働状態が未取得です");
   }
   const roleKey=role=>JSON.stringify([role.team,role.name,role.role]);
   const teamOrder=["統括","本部","ファッション","キッチン","子育て","美容","カレーうどん"];
@@ -320,7 +425,7 @@
     const head=el("div","","live-detail-head");
     head.append(pixelPortrait(role),el("div",text(role.name)+"  /  "+text(role.team)+"・"+text(role.role)));
     const stateRow=el("p",x.label+"　"+x.evidence,"live-detail-state");
-    const liveTask=el("p",typeof role.liveTask==="string"&&role.liveTask.trim()?"確認済み作業記録： "+role.liveTask:"確認済みの現在作業：未取得");
+    const liveTask=el("p",typeof role.liveTask==="string"&&role.liveTask.trim()?"作業記録： "+role.liveTask:x.key==="pending"?"現在の割当・作業：記録なし":"現在の作業：確認待ち");
     const daily=el("p","日報上の業務記録： "+state(role.status)[0]+(role.note?" ／ "+role.note:""),"live-detail-daily");
     const children=[head,stateRow,liveTask,daily];
     if(x.reason)children.push(el("p",x.reason,"minor"));
@@ -343,7 +448,7 @@
     const signal=x.key==="completed"?"✓":x.key==="blocked"?"!":x.key==="pending"?"☕":x.key==="unknown"?"?":"•";
     const task=x.key==="running"&&typeof role.liveTask==="string"&&role.liveTask.trim()?role.liveTask
       : x.key!=="unknown"&&typeof role.liveTask==="string"&&role.liveTask.trim()?role.liveTask
-      : x.key==="unknown"?"現在の作業は未確認":state(role.status)[0];
+      : x.key==="unknown"?"現在の作業は確認待ち":x.key==="pending"?"現在の割当記録なし":state(role.status)[0];
     const change=(node,value)=>{if(node.textContent!==value)node.textContent=value;};
     change(card.children[0].children[2],signal);
     change(card.children[1],text(role.name));change(card.children[2],text(role.role));change(card.children[3],x.label);change(card.children[4],task);
@@ -453,13 +558,12 @@
     for(const role of rows){const team=text(role.team);if(!groups.has(team))groups.set(team,[]);groups.get(team).push(role);}
     const stat=rows.map(role=>liveState(role,now));
     const n=key=>stat.filter(x=>x.key===key).length;
-    $("live-hud").replaceChildren(...[["担当",rows.length,"total"],["作業中",n("running"),"running"],["完了",n("completed"),"completed"],["待機",n("pending"),"pending"],["要対応",n("blocked"),"blocked"],["未確認",n("unknown"),"unknown"]].map(([label,value,key])=>{
+    $("live-hud").replaceChildren(...[["担当",rows.length,"total"],["作業中",n("running"),"running"],["完了",n("completed"),"completed"],["待機中",n("pending"),"pending"],["要対応",n("blocked"),"blocked"],[dateValue===tokyoDay()?"確認待ち":"記録のみ",n("unknown"),"unknown"]].map(([label,value,key])=>{
       const cell=el("div","","hud-cell "+key);cell.append(el("strong",rows.length?value:"—"),el("span",label));return cell;
     }));
     $("live-clock").textContent=when(dateValue)+" · 日報更新 "+jst(reportUpdatedAt);
     $("live-legend").textContent=dateValue!==tokyoDay()?"過去・将来の日報です。現在稼働として表示せず、記録を参照します。"
-      : n("running")||n("pending")||n("completed")||n("blocked")?"最終確認時刻つきの状態を表示。15分を超える作業中記録は要再確認。アニメは演出です。"
-      : "現在の稼働は未確認。確認ポーズは演出です。担当タップで日報上の業務記録を確認。";
+      : "待機中＝現在の割当・稼働記録なし、または待機を確認。古い作業中や不明状態は確認待ち。アニメは演出です。";
     const ranked=[...groups.entries()].sort(([a],[b])=>{
       const ar=teamOrder.indexOf(a),br=teamOrder.indexOf(b);
       return (ar<0?99:ar)-(br<0?99:br)||a.localeCompare(b,"ja");
@@ -498,9 +602,12 @@
       const lobby=el("div","","pixel-lobby");lobby.setAttribute("aria-hidden","true");
       lobby.append(el("span","","pixel-window"),el("span","HANAKO COMPANY","pixel-office-sign"),el("span","","pixel-window"));
       lobby.append(el("i","","pixel-plant plant-left"),el("i","","pixel-plant plant-right"));
-      if(ranked.length)contents.push(lobby);
-      if(commander.children.length)contents.push(commander);
-      if(hq.children.length)contents.push(hq);
+      const topRow=el("div","","live-command-row");
+      topRow.append(ceoRoom());
+      if(commander.children.length)topRow.append(commander);else topRow.className+=" no-command";
+      if(hq.children.length)topRow.append(hq);else topRow.className+=" no-hq";
+      contents.push(lobby,topRow);
+      if(!ranked.length)contents.push(empty("担当記録が未登録です。"));
       if(branches.children.length)contents.push(branches);
       map.replaceChildren(...(contents.length?contents:[empty("担当記録が未登録です。")]));
       liveLayoutKey=layoutKey;
@@ -541,7 +648,7 @@
     $("kpis").replaceChildren(rows.length?grid:empty("成果データが未登録です。"));
   }
   function clear(message, login=false) {
-    report=null;reportUpdatedAt="";closeRoleDetail();liveLayoutKey=null;liveCards=[];liveHeadings=new Map();progressBoardKey=null;
+    report=null;reportUpdatedAt="";closeRoleDetail();closeCeo();liveLayoutKey=null;liveCards=[];liveHeadings=new Map();progressBoardKey=null;
     $("report").hidden=true;$("jump").hidden=true;
     for(const id of ["tiles","summary-today","summary-tomorrow","summary-today-date","summary-tomorrow-date","posts","tasks","roles","role-count","kpis","live-hud","live-map","live-clock","live-legend","live-task-board"])$(id).replaceChildren();
     $("notice").textContent=message;$("login").hidden=!login;
@@ -591,6 +698,9 @@
   $("jump-live").onclick=()=>{chooseMode("live");if(typeof window.scrollTo==="function")window.scrollTo({top:0,behavior:"auto"});};
   for(const id of ["jump-overview","jump-schedule","jump-execution","jump-performance"])$(id).onclick=()=>chooseMode("daily");
   $("close-live-detail").onclick=closeRoleDetail;
+  $("close-ceo").onclick=closeCeo;
+  $("ceo-next").onclick=()=>{ceoMessageIndex=(ceoMessageIndex+1)%ceoMessages.length;showCeoComment();};
+  $("ceo-dialog").addEventListener("click",event=>{if(event.target===$("ceo-dialog"))closeCeo();});
   // The OS preference is the default. Only an explicit, temporary choice on
   // this page can show animations when reduced motion is requested.
   const motionPreference=typeof window.matchMedia==="function"?window.matchMedia("(prefers-reduced-motion: reduce)"):null;
