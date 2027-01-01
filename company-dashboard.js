@@ -140,6 +140,63 @@
     "ダイチ":{hair:"#74543f",coat:"#ad7640",light:"#f2c67c",style:"spike",hat:"cap",prop:"lens",title:"カレーうどん探検家"},
     "ソウ":{hair:"#4d4148",coat:"#c87944",light:"#ffc991",style:"short",hat:"band",prop:"bowl",title:"うどんニュース係"}
   };
+  // The approved organization roster is independent of the day's work log.
+  // A partial report must never make existing members disappear. Join only by
+  // unique staff name; role/team spellings in earlier logs may vary.
+  // Hana is an illustrated human president (separate from these 27 agents).
+  const organizationRoster=[
+    ["トモ","統括","統括責任者"],
+    ["シオン","本部","マーケティング分析"],
+    ["イロハ","本部","クリエイティブ統括"],
+    ["アヤメ","本部","ROOM販促"],
+    ["コハク","本部","コミュニティ"],
+    ["アオイ","ファッション","品質リーダー"],
+    ["セナ","ファッション","リサーチ"],
+    ["ユイ","ファッション","X制作"],
+    ["リン","ファッション","Instagram制作"],
+    ["ミドリ","キッチン","品質リーダー"],
+    ["ナギ","キッチン","リサーチ"],
+    ["ツムギ","キッチン","X制作"],
+    ["コト","キッチン","Threads制作"],
+    ["マナ","キッチン","Instagram制作"],
+    ["コハル","子育て","品質リーダー"],
+    ["ヒナ","子育て","リサーチ"],
+    ["ノノ","子育て","X制作"],
+    ["メイ","子育て","Threads制作"],
+    ["ニコ","子育て","Instagram制作"],
+    ["スミレ","美容","品質リーダー"],
+    ["レイ","美容","リサーチ"],
+    ["ミオ","美容","X制作"],
+    ["サラ","美容","Threads制作"],
+    ["リオ","美容","Instagram制作"],
+    ["アカネ","カレーうどん","品質リーダー"],
+    ["ダイチ","カレーうどん","リサーチ"],
+    ["ソウ","カレーうどん","X制作"]
+  ].map(([name,team,role])=>({name,team,role}));
+  function rosterRoles() {
+    const recorded=new Map();
+    for(const row of list(report?.roles)){
+      if(typeof row.name!=="string")continue;
+      const name=row.name.trim(), previous=recorded.get(name);
+      if(!previous){recorded.set(name,row);continue;}
+      // Duplicate entries cannot create extra agents. Keep the newer live
+      // observation and the newer available daily details.
+      const oldTime=Date.parse(previous.liveUpdatedAt||"");
+      const newTime=Date.parse(row.liveUpdatedAt||"");
+      const daily={...previous,...row};
+      if(Number.isFinite(oldTime)&&(!Number.isFinite(newTime)||oldTime>newTime)){
+        for(const key of ["liveStatus","liveUpdatedAt","liveTask"])daily[key]=previous[key];
+      }
+      recorded.set(name,daily);
+    }
+    return organizationRoster.map(identity=>{
+      const actual=recorded.get(identity.name);
+      return actual
+        ? {...actual,...identity,rosterOnly:false}
+        : {...identity,status:"unknown",rosterOnly:true};
+    });
+  }
+
   const pixelTeams={
     "統括":["command","#c6dff8","SKY HQ"],"本部":["hq","#d9c9ea","STRATEGY"],
     "ファッション":["fashion","#edbbd2","STYLE"],"キッチン":["kitchen","#b5d2ab","KITCHEN"],
@@ -383,9 +440,9 @@
   }
 
   function renderRoles() {
-    const rows=list(report.roles), groups=new Map();
+    const rows=rosterRoles(), groups=new Map();
     for(const role of rows){const team=text(role.team);if(!groups.has(team))groups.set(team,[]);groups.get(team).push(role);}
-    $("role-count").textContent=rows.length?rows.length+" 担当の記録（社長は別枠）":"担当記録未登録";
+    $("role-count").textContent=rows.length+"名のエージェント（社長1名は別枠）・当日記録 "+rows.filter(role=>!role.rosterOnly).length+" / "+rows.length+"名";
     const children=[];
     for(const [team,roles] of groups){
       const grid=el("div","","role-grid"+(team==="統括"?" ceo-role-grid":""));
@@ -395,8 +452,9 @@
         const identity=el("div","","role-identity"),label=el("div");
         label.append(el("strong",text(role.name)),el("p",text(role.role)));
         identity.append(pixelPortrait(role),label);
-        card.append(identity,badge(role.status));
+        card.append(identity,role.rosterOnly?el("span","当日記録なし","badge unverified"):badge(role.status));
         if(role.note)card.append(el("p",role.note,"role-bubble"));
+        else if(role.rosterOnly)card.append(el("p","担当名簿には在籍しています。当日の活動記録はありません。","minor"));
         if(role.verifiedAt||role.asOf)card.append(el("p","確認 "+jst(role.verifiedAt||role.asOf)));
         grid.append(card);
       }
@@ -447,7 +505,7 @@
   }
   const roleKey=role=>JSON.stringify([role.team,role.name,role.role]);
   const teamOrder=["統括","本部","ファッション","キッチン","子育て","美容","カレーうどん"];
-  const roleOrder=role=>role.role==="リーダー"||role.role==="統括責任者"?0:role.role==="リサーチ"?1:2;
+  const roleOrder=role=>["リーダー","品質リーダー","統括責任者"].includes(role.role)?0:role.role==="リサーチ"?1:2;
   function showRoleDetail(role) {
     const x=liveState(role), body=$("live-detail-body");
     selectedRole=roleKey(role);
@@ -455,7 +513,7 @@
     head.append(pixelPortrait(role),el("div",text(role.name)+"  /  "+text(role.team)+"・"+text(role.role)));
     const stateRow=el("p",x.label+"　"+x.evidence,"live-detail-state");
     const liveTask=el("p",typeof role.liveTask==="string"&&role.liveTask.trim()?"作業記録： "+role.liveTask:x.key==="pending"?"現在の割当・作業：記録なし":"現在の作業：確認待ち");
-    const daily=el("p","日報上の業務記録： "+state(role.status)[0]+(role.note?" ／ "+role.note:""),"live-detail-daily");
+    const daily=el("p","日報上の業務記録： "+(role.rosterOnly?"当日記録なし":state(role.status)[0])+(role.note?" ／ "+role.note:""),"live-detail-daily");
     const children=[head,stateRow,liveTask,daily];
     if(x.reason)children.push(el("p",x.reason,"minor"));
     if(role.verifiedAt||role.asOf)children.push(el("p","日報確認 "+jst(role.verifiedAt||role.asOf),"minor"));
@@ -583,16 +641,16 @@
 
   function renderLive() {
     if(!report)return;
-    const rows=list(report.roles), groups=new Map(), now=Date.now();
+    const rows=rosterRoles(), groups=new Map(), now=Date.now();
     for(const role of rows){const team=text(role.team);if(!groups.has(team))groups.set(team,[]);groups.get(team).push(role);}
     const stat=rows.map(role=>liveState(role,now));
     const n=key=>stat.filter(x=>x.key===key).length;
-    $("live-hud").replaceChildren(...[["担当",rows.length,"total"],["作業中",n("running"),"running"],["完了",n("completed"),"completed"],["待機中",n("pending"),"pending"],["要対応",n("blocked"),"blocked"],[dateValue===tokyoDay()?"確認待ち":"記録のみ",n("unknown"),"unknown"]].map(([label,value,key])=>{
+    $("live-hud").replaceChildren(...[["在籍",rows.length,"total"],["作業中",n("running"),"running"],["完了",n("completed"),"completed"],["待機中",n("pending"),"pending"],["要対応",n("blocked"),"blocked"],[dateValue===tokyoDay()?"確認待ち":"記録のみ",n("unknown"),"unknown"]].map(([label,value,key])=>{
       const cell=el("div","","hud-cell "+key);cell.append(el("strong",rows.length?value:"—"),el("span",label));return cell;
     }));
     $("live-clock").textContent=when(dateValue)+" · 日報更新 "+jst(reportUpdatedAt);
     $("live-legend").textContent=dateValue!==tokyoDay()?"過去・将来の日報です。現在稼働として表示せず、記録を参照します。"
-      : "待機中＝現在の割当・稼働記録なし、または待機を確認。古い作業中や不明状態は確認待ち。アニメは演出です。";
+      : "在籍27名（ハナ社長は別枠）。待機中＝現在の割当・稼働記録なし、または待機を確認。古い作業中や不明状態は確認待ち。アニメは演出です。";
     const ranked=[...groups.entries()].sort(([a],[b])=>{
       const ar=teamOrder.indexOf(a),br=teamOrder.indexOf(b);
       return (ar<0?99:ar)-(br<0?99:br)||a.localeCompare(b,"ja");
@@ -600,7 +658,7 @@
     const layoutKey=JSON.stringify(ranked.map(([team,staff])=>[team,staff.map(roleKey)]));
     const headingText=staff=>{
       const active=staff.filter(role=>liveState(role,now).key==="running").length;
-      return active?active+"名 作業中":staff.length+"担当";
+      return active?active+"名 作業中 / "+staff.length+"名":staff.length+"名 在籍";
     };
     if(layoutKey===liveLayoutKey){
       // Never detach a character from the document just to refresh its data.
