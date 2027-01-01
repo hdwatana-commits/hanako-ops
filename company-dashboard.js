@@ -1023,31 +1023,125 @@
     if(role.team==="本部")return "support";
     return "writing";
   }
-  function bindTownCharacter(button,onActivate){
-    // Pointer events cover mouse, stylus and touch; pointercapture keeps a drag
-    // attached even as the user moves outside the original sprite. Keyboard and
-    // normal click/tap continue to open the same existing accessible dialog.
-    let pointer=null, moved=false, suppressClick=false, startX=0,startY=0,bounds=null,home=null,cleanupTimer=null;
-    const station=button.parentElement, room=station.parentElement.parentElement;
-    function resetReturn(){
-      button.classList.remove("town-returning");
-      room.classList.remove("town-room-raised");
-      if(cleanupTimer!=null){window.clearTimeout(cleanupTimer);cleanupTimer=null;}
+  // A shared outdoor map. Stations are fixed landmarks, but sprites can travel
+  // across the open grounds. All movement is presentation-only.
+  let townTouchCount=0,townWalkCursor=0;
+  const townPlaces={
+    fashion:{desktop:[16,7],mobile:[24,4]},
+    command:{desktop:[50,7],mobile:[24,4]},
+    kitchen:{desktop:[83,7],mobile:[76,28]},
+    child:{desktop:[16,39],mobile:[24,52]},
+    hq:{desktop:[50,39],mobile:[76,4]},
+    beauty:{desktop:[83,39],mobile:[76,52]},
+    curry:{desktop:[16,72],mobile:[24,76]},
+    lounge:{desktop:[65,77],mobile:[76,76]}
+  };
+  townPlaces.fashion.mobile=[24,28];
+  const townMobile=()=>!!window.matchMedia?.("(max-width:720px)").matches;
+  function townHome(spec,index,count,mobile){
+    const [x,y]=townPlaces[spec.id][mobile?"mobile":"desktop"];
+    const cols=count===2?2:count===4?2:3;
+    const row=Math.floor(index/cols),inRow=Math.min(cols,count-row*cols),col=index%cols;
+    const gap=mobile?14:10;
+    return [x+(col-(inRow-1)/2)*gap,y+(mobile?9:12)+row*(mobile?8.4:9)];
+  }
+  function townLocation(node,desktop,mobile){
+    node.style.setProperty("--town-desktop-x",desktop[0]+"%");node.style.setProperty("--town-desktop-y",desktop[1]+"%");
+    node.style.setProperty("--town-mobile-x",mobile[0]+"%");node.style.setProperty("--town-mobile-y",mobile[1]+"%");
+  }
+  function townClearRoute(entry){
+    if(entry.routeTimer!=null){window.clearTimeout(entry.routeTimer);entry.routeTimer=null;}
+    entry.roaming=false;
+  }
+  function townOffset(entry,x,y){
+    entry.card.style.setProperty("--roam-x",x+"px");entry.card.style.setProperty("--roam-y",y+"px");
+  }
+  function townFreeze(entry){
+    // Capture the current rendered offset, even during an in-progress walk.
+    const a=entry.card.getBoundingClientRect(),b=entry.station.getBoundingClientRect();
+    townClearRoute(entry);
+    entry.card.classList.remove("town-roaming","town-returning");
+    entry.card.classList.add("town-frozen");
+    townOffset(entry,(a.left+a.right-b.left-b.right)/2,(a.top+a.bottom-b.top-b.bottom)/2);
+    entry.station.classList.add("town-raised");
+  }
+  function townReset(entry){
+    townClearRoute(entry);entry.paused=false;entry.held=false;
+    entry.card.classList.remove("town-roaming","town-returning","town-frozen","town-dragging");
+    entry.station.classList.remove("town-raised");
+    townOffset(entry,0,0);entry.card.style.setProperty("--drag-x","0px");entry.card.style.setProperty("--drag-y","0px");
+  }
+  function townReturn(entry){
+    townClearRoute(entry);entry.paused=false;
+    entry.card.classList.remove("town-roaming","town-frozen","town-dragging");
+    entry.card.classList.add("town-returning");entry.station.classList.add("town-raised");
+    townOffset(entry,0,0);entry.card.style.setProperty("--drag-x","0px");entry.card.style.setProperty("--drag-y","0px");
+    entry.routeTimer=window.setTimeout(()=>{entry.routeTimer=null;entry.card.classList.remove("town-returning");entry.station.classList.remove("town-raised");},560);
+  }
+  function stopTownWalks(){
+    for(const entry of townCards.values())townReset(entry);
+    townTouchCount=0;
+  }
+  function townCanWalk(entry){
+    return !!entry.role&&!entry.held&&!entry.paused&&!entry.roaming&&!entry.card.classList.contains("town-returning")&&entry.card.dataset.status!=="blocked";
+  }
+  function townWalk(entry){
+    const map=$("town-map"),bounds=map.getBoundingClientRect(),mobile=townMobile();
+    if(!bounds.width||!bounds.height)return;
+    const home=entry.home[mobile?"mobile":"desktop"],[hx,hy]=home;
+    const roadX=mobile?50:(hx<33?33:hx>67?67:hx<50?33:67);
+    const roadY=mobile?[24,48,72].reduce((a,b)=>Math.abs(a-hy)<Math.abs(b-hy)?a:b):[33,65].reduce((a,b)=>Math.abs(a-hy)<Math.abs(b-hy)?a:b);
+    // Follow the shared paths, pause at a small waypoint and walk home.
+    const strollY=Math.max(12,Math.min(88,roadY+(hy<roadY?10:-10)));
+    const aisleX=Math.max(7,Math.min(93,hx+(hx<roadX?4:-4)));
+    const visitsGarden=hy>50&&Array.from(entry.role.name).reduce((acc,ch)=>acc+ch.codePointAt(0),0)%3===0;
+    const waypoint=visitsGarden?[mobile?54:62,mobile?84:87]:[roadX,strollY];
+    const points=[[aisleX,hy],[aisleX,roadY],[roadX,roadY],waypoint,[roadX,roadY],[aisleX,roadY],[aisleX,hy],[hx,hy]];
+    let prior=home,step=0;
+    entry.roaming=true;entry.station.classList.add("town-raised");entry.card.classList.add("town-roaming");
+    const advance=()=>{
+      if(!entry.roaming||entry.held||entry.card.dataset.status==="blocked"||mode!=="town"||document.hidden||motionPreference?.matches&&!motionOverride){if(!entry.held)townReset(entry);return;}
+      if(step>=points.length){townReset(entry);return;}
+      const [x,y]=points[step++],dx=(x-prior[0])*bounds.width/100,dy=(y-prior[1])*bounds.height/100;
+      entry.card.style.setProperty("--face",dx<0?"-1":"1");
+      const duration=Math.max(.42,Math.hypot(dx,dy)/(mobile?38:58));
+      entry.card.style.setProperty("--walk-time",duration+"s");
+      townOffset(entry,(x-hx)*bounds.width/100,(y-hy)*bounds.height/100);
+      prior=[x,y];
+      entry.routeTimer=window.setTimeout(advance,Math.ceil(duration*1000)+(step===4?950:80));
+    };
+    advance();
+  }
+  function townRoamTick(){
+    if(mode!=="town"||!report||!townBuilt||document.hidden||townTouchCount>0||motionPreference?.matches&&!motionOverride||$("live-detail")?.open||$("task-progress-dialog")?.open)return;
+    const active=[...townCards.values()].filter(entry=>entry.roaming);if(active.length>=2)return;
+    // Visit employees in roster order. Up to two walkers use separated rows
+    // so the town looks lively without crowding the shared pathways.
+    const entries=[...townCards.values()].filter(entry=>entry.role);
+    for(let j=0;j<entries.length;j++){
+      const index=(townWalkCursor+j)%entries.length,entry=entries[index];
+      const layout=townMobile()?"mobile":"desktop";
+      if(townCanWalk(entry)&&active.every(walker=>Math.abs(walker.home[layout][1]-entry.home[layout][1])>=27)){townWalkCursor=(index+1)%entries.length;townWalk(entry);break;}
     }
+  }
+  function bindTownCharacter(button,onActivate){
+    let pointer=null,moved=false,suppressClick=false,startX=0,startY=0,bounds=null,home=null;
+    const entry=townCards.get(button.dataset.name);
     function finish(event){
       if(pointer===null||pointer!==event.pointerId)return;
-      const id=pointer,didMove=moved;pointer=null;moved=false;
-      if(didMove){
-        suppressClick=true;
-        button.classList.remove("town-dragging");button.classList.add("town-returning");
-        button.style.setProperty("--drag-x","0px");button.style.setProperty("--drag-y","0px");
-        cleanupTimer=window.setTimeout(resetReturn,520);
-      }else resetReturn();
+      const id=pointer,didMove=moved;pointer=null;moved=false;entry.held=false;
+      townTouchCount=Math.max(0,townTouchCount-1);
+      if(didMove)suppressClick=true;
+      townReturn(entry);
+      if(townTouchCount===0){for(const other of townCards.values())if(other.paused&&!other.held)townReturn(other);}
       if(button.hasPointerCapture?.(id))try{button.releasePointerCapture(id);}catch{}
     }
     button.addEventListener("pointerdown",event=>{
       if(pointer!==null||event.isPrimary===false||(event.pointerType==="mouse"&&event.button!==0))return;
-      resetReturn();suppressClick=false;pointer=event.pointerId;moved=false;startX=event.clientX;startY=event.clientY;
+      // Freeze the selected sprite where it is, not back at its original desk.
+      townFreeze(entry);entry.held=true;townTouchCount++;
+      for(const other of townCards.values())if(other!==entry&&other.roaming){townFreeze(other);other.paused=true;}
+      suppressClick=false;pointer=event.pointerId;moved=false;startX=event.clientX;startY=event.clientY;
       bounds=$("town-map").getBoundingClientRect();home=button.getBoundingClientRect();
       try{button.setPointerCapture?.(pointer);}catch{}
     });
@@ -1055,9 +1149,8 @@
       if(pointer!==event.pointerId||!bounds||!home)return;
       const dx=event.clientX-startX,dy=event.clientY-startY;
       if(!moved&&Math.hypot(dx,dy)<7)return;
-      if(!moved){moved=true;button.classList.add("town-dragging");room.classList.add("town-room-raised");}
+      if(!moved){moved=true;button.classList.add("town-dragging");entry.station.classList.add("town-raised");}
       if(event.cancelable)event.preventDefault();
-      // Keep the full hit target inside the map even at the screen edge.
       const x=Math.max(bounds.left-home.left+3,Math.min(dx,bounds.right-home.right-3));
       const y=Math.max(bounds.top-home.top+3,Math.min(dy,bounds.bottom-home.bottom-3));
       button.style.setProperty("--drag-x",x+"px");button.style.setProperty("--drag-y",y+"px");
@@ -1099,37 +1192,39 @@
     townCards.set(name,entry);
     return entry;
   }
+  function townNature(kind,desktop,mobile){
+    const item=el("i","","town-nature town-nature-"+kind);item.setAttribute("aria-hidden","true");townLocation(item,desktop,mobile);return item;
+  }
   function townBuild(rows){
-    const map=$("town-map");
-    const rooms=townRoomSpecs.map(spec=>{
-      const room=el("section","","town-department");
-      room.dataset.room=spec.id;room.style.setProperty("--town-room",spec.color);room.style.setProperty("--town-floor",spec.floor);
-      room.setAttribute("aria-label",spec.name);
-      const header=el("div","","town-room-header"),sign=el("div","","town-room-sign");
-      sign.append(el("h3",spec.name),el("small",spec.subtitle));
-      const fixture=el("div","","town-furnishing");fixture.append(townFurniture(spec.id));
-      header.append(sign,fixture);room.append(header);
-      if(spec.id==="lounge"){
-        const court=el("div","","town-lounge-space");
-        const scenery=el("div","","town-lounge-scene");scenery.append(townFurniture("lounge"));
-        const rug=el("div","","town-lounge-rug");rug.setAttribute("aria-hidden","true");
-        court.append(rug,scenery,el("span","ひと休み ☕","town-lounge-label"));
-        room.append(court);
-      }else{
-        const stations=el("div","","town-stations");
-        const members=rows.filter(role=>role.team===spec.team);
-        if(spec.id==="command"){
-          const entry=townStation(null,0);stations.append(entry.station);
-          entry.card.dataset.status="president";entry.card.setAttribute("aria-label","ハナ社長。プロフィールを開く。ドラッグすると移動し、離すと社長席へ戻ります。");
-        }
-        for(const role of members){const entry=townStation(role,rows.indexOf(role)+1);stations.append(entry.station);}
-        stations.dataset.count=String(stations.children.length);
-        room.append(stations);
+    const map=$("town-map");map.classList.add("open-town-map");
+    const scene=el("div","","town-open-scenery");scene.setAttribute("aria-hidden","true");
+    for(const name of ["vertical-1","vertical-2","horizontal-1","horizontal-2","horizontal-3"]){const road=el("i","","town-road town-road-"+name);scene.append(road);}
+    for(const [kind,desktop,mobile] of [
+      ["tree",[3,4],[3,3]],["tree",[96,4],[96,3]],["tree",[3,36],[3,27]],["tree",[96,36],[96,27]],["tree",[3,69],[3,51]],["tree",[96,69],[96,51]],["tree",[3,96],[3,75]],["tree",[96,96],[96,96]],
+      ["flowers",[30,5],[46,7]],["flowers",[70,5],[54,7]],["flowers",[30,39],[46,32]],["flowers",[70,39],[54,56]],["flowers",[30,73],[46,80]],["flowers",[91,91],[94,92]],
+      ["well",[50,77],[57,93]],["pond",[83,84],[82,92]],["bench",[61,92],[65,85]],["sign",[36,74],[51,75]],["flowers",[42,95],[45,96]]
+    ])scene.append(townNature(kind,desktop,mobile));
+    const children=[scene];
+    for(const spec of townRoomSpecs){
+      const place=townPlaces[spec.id];
+      const landmark=el("div","","town-landmark");landmark.dataset.landmark=spec.id;
+      landmark.style.setProperty("--landmark-color",spec.color);townLocation(landmark,place.desktop,place.mobile);
+      landmark.setAttribute("aria-label",spec.name);
+      const art=el("span","","town-landmark-art");art.append(townFurniture(spec.id));
+      const sign=el("span",spec.name.replace(/室・統括/,"・統括").replace(/室$/,"").replace("みんなの",""),"town-landmark-sign");
+      landmark.append(sign,art);children.push(landmark);
+      if(spec.id==="lounge")continue;
+      const members=rows.filter(role=>role.team===spec.team);
+      const people=spec.id==="command"?[null,...members]:members;
+      for(let i=0;i<people.length;i++){
+        const role=people[i],entry=townStation(role,role?rows.indexOf(role)+1:0);
+        entry.home={desktop:townHome(spec,i,people.length,false),mobile:townHome(spec,i,people.length,true)};
+        townLocation(entry.station,entry.home.desktop,entry.home.mobile);
+        if(!role){entry.card.dataset.status="president";entry.card.setAttribute("aria-label","ハナ社長。プロフィールを開く。ドラッグすると移動し、離すと社長席へ戻ります。");}
+        children.push(entry.station);
       }
-      return room;
-    });
-    map.replaceChildren(...rooms);
-    // Bind after rooms are attached so parent relationships and bounds are stable.
+    }
+    map.replaceChildren(...children);
     for(const [name,entry] of townCards)bindTownCharacter(entry.card,card=>{
       if(name==="ハナ社長")showCeo(card);
       else if(entry.role)showRoleDetail(entry.role,card);
@@ -1139,6 +1234,7 @@
   function updateTownCharacter(entry,role,now){
     const observed=liveState(role,now);
     entry.role=role;
+    if(observed.key==="blocked"&&entry.roaming)townReset(entry);
     if(entry.card.dataset.status!==observed.key)entry.card.dataset.status=observed.key;
     if(entry.station.dataset.status!==observed.key)entry.station.dataset.status=observed.key;
     const label=role.name+"、"+role.role+"、"+observed.label+"。タップでプロフィール。ドラッグは演出で、離すと持ち場へ戻ります。";
@@ -1158,7 +1254,7 @@
       const part=el("span","","town-hud-cell "+key);part.append(el("b",value),el("small",label));return part;
     }));
     $("town-caption").textContent=dateValue===tokyoDay()
-      ?"絵の動き・移動・家具の演出は仮想です。点の色とプロフィールは日報の観測記録に基づきます。"
+      ?"街を散歩する動きは仮想演出です。点の色とプロフィールは日報の観測記録に基づきます。"
       :"この日付の業務記録を表示しています。現在の実稼働とは別で、動きは演出です。";
   }
 
@@ -1229,6 +1325,7 @@
     if(document.body){document.body.classList.toggle("live-mode",live||town);document.body.classList.toggle("town-mode",town);}
     if(daily)closeRoleDetail();
     if(!live)closeTaskDetails();
+    if(!town&&townBuilt)stopTownWalks();
     syncGameBgm(live||town);
   }
   function chooseMode(value) {
@@ -1255,7 +1352,7 @@
     $("kpis").replaceChildren(rows.length?grid:empty("成果データが未登録です。"));
   }
   function clear(message, login=false) {
-    report=null;reportUpdatedAt="";closeRoleDetail();closeCeo();closeTaskDetails();syncGameBgm(false);liveLayoutKey=null;liveCards=[];liveHeadings=new Map();progressBoardKey=null;townBuilt=false;townCards.clear();
+    report=null;reportUpdatedAt="";closeRoleDetail();closeCeo();closeTaskDetails();syncGameBgm(false);stopTownWalks();liveLayoutKey=null;liveCards=[];liveHeadings=new Map();progressBoardKey=null;townBuilt=false;townCards.clear();
     $("report").hidden=true;$("jump").hidden=true;
     for(const id of ["tiles","summary-today","summary-tomorrow","summary-today-date","summary-tomorrow-date","posts","tasks","roles","role-count","kpis","live-hud","live-map","live-clock","live-legend","live-task-board","town-map","town-hud","town-clock","town-caption"])$(id)?.replaceChildren();
     $("notice").textContent=message;$("login").hidden=!login;
@@ -1331,6 +1428,7 @@
   function syncMotionPreference(){
     if(!motionPreference?.matches)motionOverride=false;
     if(document.body)document.body.classList.toggle("motion-override",motionOverride);
+    if(motionPreference?.matches&&!motionOverride)stopTownWalks();
     for(const id of ["motion-opt-in","town-motion-opt-in"]){const btn=$(id);if(!btn)continue;btn.hidden=!motionPreference?.matches;btn.setAttribute("aria-pressed",String(motionOverride));btn.textContent=motionOverride?"端末の動き軽減設定に戻す":"この画面のアニメを表示";}
   }
   for(const id of ["motion-opt-in","town-motion-opt-in"])if($(id))$(id).onclick=()=>{if(motionPreference?.matches){motionOverride=!motionOverride;syncMotionPreference();}};
@@ -1351,6 +1449,8 @@
   window.addEventListener("pageshow",e=>{if(e.persisted)refresh({clearFirst:true});});
   document.addEventListener("visibilitychange",()=>{if(!document.hidden&&!$("refresh").disabled)refresh();});
   window.setInterval(()=>{if(!document.hidden&&!$("refresh").disabled)refresh();},60000);
+  window.setInterval(townRoamTick,3000);
+  window.addEventListener("resize",()=>{if(townBuilt)stopTownWalks();});
   refresh({clearFirst:true});
 })();
 
