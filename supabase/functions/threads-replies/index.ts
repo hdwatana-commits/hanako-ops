@@ -922,6 +922,7 @@ async function recoverStalledReplies(s:any) {
   const rows=await db(`hanako_reply_comments?${filter()}&is_owner=eq.false&status=in.(generating,draft,publishing)&container_id=is.null&reply_id=is.null&order=commented_at&limit=20`);
   for(const c of rows){
     if(c.container_id||c.reply_id||(c.reply_runtime?.media_expected&&c.reply_runtime?.media_attempts)||!(c.status==='generating'||(['draft','publishing'].includes(c.status)&&c.reply_automatic===true&&s.mode==='auto')))continue;
+    if(c.status==='draft'&&c.reply_runtime?.threads_quota_wait===true&&c.reply_text)continue;
     if(c.status==='draft'&&c.reply_runtime?.preparation_retries&&c.next_attempt_at)continue;
     const started=Date.parse(c.reply_runtime?.started_at||c.created_at);if(!Number.isFinite(started)||Date.now()-started<300000)continue;
     const retry=(c.generation_attempts||0)<3;

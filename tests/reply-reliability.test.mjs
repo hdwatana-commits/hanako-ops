@@ -8,6 +8,12 @@ const response=(body,status=200)=>new Response(JSON.stringify(body),{status,head
 const invoke=body=>handler(new Request('https://fn.test',{method:'POST',headers:{Authorization:'Bearer owner','Content-Type':'application/json'},body:JSON.stringify(body)}));
 const ago=ms=>new Date(Date.now()-ms).toISOString();
 const row=(id,extra={})=>({comment_id:id,post_id:'post',username:'guest'+id,comment_text:'💕',commented_at:ago(600000),created_at:ago(600000),reply_due_at:ago(500000),status:'pending',generation_attempts:0,is_owner:false,...extra});
+test('返信枠待ちの修正済み下書きは5分を超えても中断扱いせず一度だけ公開する',async()=>{
+ const item=row('fixed',{status:'draft',reply_text:'🥰👍💕',reply_automatic:true,generation_attempts:3,reply_runtime:{threads_quota_wait:true,started_at:ago(900000)}});
+ const f=fixture([item]);const r=await invoke({action:'run'});
+ assert.equal(r.status,200);assert.equal(f.rows[0].status,'published');assert.equal(f.rows[0].reply_text,item.reply_text);
+ assert.equal(f.published.length,1);assert.equal(f.rows[0].reply_runtime.threads_quota_wait,false);
+});
 function fixture(initial,{manual=[],waitFirst=false,rejectVideo=false,preflightFailure=false,failGeneration=false,stopDuringPrepare=false,quotaLimit=false,postLimit=false,ratePublish=false,loseResponse=false,containerReadFails=false,publishedContainer=false}={}){
  const limits={post:postLimit,reply:quotaLimit};
  const rows=initial.map(r=>structuredClone(r)),containers=[],published=[],reads=new Map();let aiCalls=0;
