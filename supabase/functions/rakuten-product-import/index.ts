@@ -418,15 +418,15 @@ async function searchRakutenProducts(query: string, coordinateBudget = false): P
   const fromApi = await searchRakutenApi(keyword, coordinateBudget);
   if (fromApi.length) return fromApi;
 
-  const params = coordinateBudget ? "min=4000&max=6000" : "s=2";
-  const url = `https://search.rakuten.co.jp/search/mall/${encodeURIComponent(keyword)}/?${params}`;
+  const params = coordinateBudget ? "?min=4000&max=6000" : "";
+  const url = `https://search.rakuten.co.jp/search/mall/${encodeURIComponent(keyword)}/${params}`;
   const response = await fetchUpstream(url, {
     headers: {
-      "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Version/17.0 Mobile/15E148 Safari/604.1",
+      "User-Agent": "HanakoOPS/1.0 (+https://hdwatana-commits.github.io/hanako-ops/)",
       "Accept-Language": "ja-JP,ja;q=0.9",
       Accept: "text/html,application/xhtml+xml",
     },
-  });
+  }, 24000);
   if (response.status === 429) throwRakutenPageError(429);
   if (!response.ok) {
     throw new RakutenImportError("楽天の外部検索が利用できません。楽天市場で商品を開き、商品URLから登録できます。", 503, "RAKUTEN_SEARCH_UNAVAILABLE", response.status);
@@ -458,10 +458,10 @@ async function rakutenItems(params: Record<string, string>) {
 }
 
 async function searchRakutenApi(keyword: string, coordinateBudget = false) {
-  const params: Record<string, string> = { keyword, hits: "12", sort: "-reviewAverage", imageFlag: "1" };
+  const params: Record<string, string> = { keyword, hits: "24", sort: "standard", imageFlag: "1", availability: "1" };
   if (coordinateBudget) Object.assign(params, { minPrice: "4000", maxPrice: "6000" });
   const items = await rakutenItems(params);
-  return items.map(normalizeSearchItem).filter(Boolean).slice(0, 12);
+  return items.map(normalizeSearchItem).filter(Boolean).slice(0, 24);
 }
 
 async function fetchRakutenItemByUrl(value: string) {
@@ -480,7 +480,7 @@ function normalizeSearchItem(item: Record<string, any>) {
   const sourceUrl = String(item?.affiliateUrl || item?.itemUrl || item?.url || "");
   if (!name || !sourceUrl) return null;
   const image = Array.isArray(item?.mediumImageUrls)
-    ? String(item.mediumImageUrls[0]?.imageUrl || "").replace("?_ex=128x128", "")
+    ? String(item.mediumImageUrls[0]?.imageUrl || (typeof item.mediumImageUrls[0] === "string" ? item.mediumImageUrls[0] : "")).replace("?_ex=128x128", "")
     : normalizeImage(item?.image);
   const category = classifyCategory(name, String(item?.genreName || ""));
   const price = formatPrice(item?.itemPrice || item?.price);
@@ -514,7 +514,20 @@ function extractSearchResults(html: string, keyword: string) {
       shopName: node.brand?.name || "",
       caption: node.description || "",
     });
-    if (normalized) results.set(normalized.sourceUrl, normalized);
+    if (normalized) results.set(normalized.sourceUrl.split("?")[0], normalized);
+  }
+
+  // Keep the price inside the matching product card, never a neighbouring listing.
+  for (const card of html.split(/<div\b[^>]*\bclass=["'][^"']*\bsearchresultitem\b[^"']*["'][^>]*>/i).slice(1)) {
+    const link = card.match(/<a\b[^>]*href=["'](https:\/\/item\.rakuten\.co\.jp\/[^"']+)["'][^>]*>\s*(<img\b[^>]*>)/i);
+    if (!link) continue;
+    const url = normalizeMarketProductUrl(decodeHtml(link[1])).split("?")[0];
+    if (!url || results.has(url)) continue;
+    const image = normalizeRakutenImage(getAttr(link[2], "src") || getAttr(link[2], "data-src"));
+    const price = card.match(/\bdata-price=["'](\d+)["']/i)?.[1];
+    const item = normalizeSearchItem({ name: getAttr(link[2], "alt"), itemUrl: url, price, image });
+    if (item && image) results.set(url, item);
+    if (results.size >= 24) break;
   }
 
   const itemLinks = [...html.matchAll(/<a[^>]+href=["']([^"']*item\.rakuten\.co\.jp[^"']+)["'][^>]*>([\s\S]{0,1800}?)<\/a>/gi)];
@@ -541,10 +554,10 @@ function extractSearchResults(html: string, keyword: string) {
       details: {},
       sourceUrl: url,
     });
-    if (results.size >= 12) break;
+    if (results.size >= 24) break;
   }
 
-  return [...results.values()].slice(0, 12);
+  return [...results.values()].slice(0, 24);
 }
 
 function findJsonLdSearchItems(html: string) {

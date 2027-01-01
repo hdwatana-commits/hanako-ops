@@ -93,6 +93,19 @@ test('検索結果はアフィリエイトURLとは別に市場の商品URLを�
   }finally{appId='';}
 });
 
+test('検索は商品ごとに価格と画像を紐づけ、計測用URLと通常URLを重複させない',async()=>{
+  const ld=schema({'@type':'ItemList',itemListElement:[{item:{'@type':'Product',name:'白いニット',url:productUrl+'?scid=example',image:[image],offers:{price:3400}}}]});
+  const card=(url,name,pic,price)=>'<div class="dui-card searchresultitem test"><a href="'+url+'"><img src="'+pic+'" alt="'+name+'"></a><span data-price="'+price+'"></span></div>';
+  const other=productUrl+'other/';
+  const h=ld+card(productUrl,'白いニット',image,3400)+card(other,'黒いニット',image+'?other',4900);
+  const r=await invoke({query:'ニット'},url=>{
+    assert.equal(url,'https://search.rakuten.co.jp/search/mall/'+encodeURIComponent('ニット')+'/');
+    return new Response(h);
+  });
+  assert.equal(r.status,200);
+  assert.deepEqual(r.body.results.map(p=>[p.name,p.price,p.image]),[['白いニット','3,400円',image],['黒いニット','4,900円',image+'?other']]);
+});
+
 test('楽天の検索拒否と入力エラーを区別し、上限時は別経路を試さない',async()=>{
   const blocked=await invoke({query:'レディース ミニスカート'},()=>new Response('blocked',{status:403}));
   assert.equal(blocked.status,503);assert.equal(blocked.body.code,'RAKUTEN_SEARCH_UNAVAILABLE');assert.equal(blocked.body.upstreamStatus,403);

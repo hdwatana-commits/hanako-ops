@@ -7100,6 +7100,7 @@ function bindCoordinateActions() {
   const coordinateImportUrl = document.querySelector("#coordProductUrl");
   const coordinateImportButton = document.querySelector("#coordImportProduct");
   let coordinateImportController;
+  bindCoordinateMarket(() => Boolean(coordinateImportController));
   let coordinatePasteTimer;
   const resetImportButton = () => {
     coordinateImportButton.disabled = false;
@@ -8486,7 +8487,245 @@ function addRakutenSearchProductToPipeline(item) {
   return product;
 }
 
-function applyRecommendedCoordinateDefaults(product, notify = true) {
+function coordinateMarketPlan(main, target, keyword, context, manual, onepiece) {
+  const mainSlot = (query) => ({ selector: "#coordMainProduct", query, title: "主役候補" });
+  if (target === "main" || (!main && target === "auto")) {
+    return [mainSlot(keyword || (context.season === "冬" ? "ニット" : "ブラウス"))];
+  }
+  const types = {
+    "#coordBottom": ["ミニスカート", "ミニスカート"],
+    "#coordTop": ["トップス", "ブラウス"],
+    "#coordBag": ["バッグ", context.roomy ? "トートバッグ" : "ショルダーバッグ"],
+    "#coordShoes": ["シューズ", context.rain ? "レインシューズ" : context.walking ? "スニーカー" : "パンプス"],
+    "#coordAccessory": ["アクセサリー", "ネックレス"],
+  };
+  if (!main) return [mainSlot(types[target][1])];
+  return coordinateCompanionSlots(main.category)
+    .filter(({ selector }) => (target === "auto" ? !manual.has(selector) : target === selector)
+      && !(onepiece && ["#coordTop", "#coordBottom"].includes(selector)))
+    .map(slot => ({ ...slot, title: types[slot.selector][0], query: types[slot.selector][1] }));
+}
+
+function newCoordinateCandidates(items, slot, context, selected, saved, budget, shown) {
+  const keys = new Set(saved.flatMap(p => [coordinateProductKey(p), normalizeComparableUrl(p.image)]).filter(Boolean));
+  const pool = [];
+  for (const row of items) {
+    const url = row.resolvedUrl || row.sourceUrl || "";
+    if (!/^https:\/\/(?:item|brandavenue)\.rakuten\.co\.jp\/[^/?#]+\/[^/?#]+/i.test(url)
+      || !/^https:\/\/(?:[a-z0-9-]+\.)*(?:rakuten\.co\.jp|r10s\.jp|rakuten\.ne\.jp)\//i.test(row.image || "")) continue;
+    const item = coordinateProductForSelection({ ...row, sourceUrl: url, resolvedUrl: url });
+    const key = coordinateProductKey(item), image = normalizeComparableUrl(item.image);
+    const amount = Number(String(item.price || "").replace(/[^\d]/g, ""));
+    if (keys.has(key) || keys.has(image) || (budget && (!amount || amount > budget))) continue;
+    if (!item.name || /キッズ|子供用|子ども用|ジュニア|ペット用|ドール用|メンズ専用|レンタル|中古|訳あり品|ふるさと納税/.test(item.name)) continue;
+    if (slot.query === "ネックレス" && !/ネックレス|ペンダント/.test(item.name)) continue;
+    if (/メンズ|男性用/.test(item.name) && !/レディース|女性用|男女兼用|ユニセックス/.test(item.name)) continue;
+    if (slot.categories && !slot.categories.includes(item.category)) continue;
+    if (slot.query === "ミニスカート" && coordinateCompanionType(item) !== "ミニスカート") continue;
+    if (!slot.categories && /^(その他|ホテル・旅行|インナー|ランジェリー)$/.test(item.category)) continue;
+    keys.add(key);
+    keys.add(image);
+    pool.push(item);
+  }
+  const ranked = [];
+  for (const repeat of [false, true]) {
+    const remaining = pool.filter(p => shown.has(coordinateProductKey(p)) === repeat);
+    while (remaining.length && ranked.length < (slot.categories ? 3 : 6)) {
+      const best = slot.categories ? chooseCoordinateCompanion(remaining, slot, context, selected) : remaining[0];
+      if (!best) break;
+      ranked.push(best);
+      remaining.splice(remaining.indexOf(best), 1);
+    }
+  }
+  return ranked;
+}
+
+function bindCoordinateMarket(importing) {
+  const el = id => document.getElementById(id);
+  const panel = el("coordDiscovery");
+  if (!panel || panel.dataset.bound) return;
+  panel.dataset.bound = "1";
+  const results = el("cdResults"), run = el("cdRun"), applySet = el("cdSet"), status = el("cdStatus");
+  const main = el("coordMainProduct"), target = el("cdTarget"), price = el("cdPrice"), keyword = el("cdKeyword");
+  const cache = new Map(), shown = new Set();
+  let request, anchor, picks = [], retryAfter = 0;
+  const node = (tag, value) => {
+    const child = document.createElement(tag);
+    child.textContent = value;
+    return child;
+  };
+  const reset = () => {
+    request?.abort();
+    request = null;
+    picks = [];
+    results.replaceChildren();
+    status.textContent = "";
+    run.textContent = "楽天市場から自動検索";
+    applySet.hidden = true;
+    el("cdKeywordField").hidden = target.value !== "main";
+  };
+  for (const input of [target, price, main, ...document.querySelectorAll(".coord-picker select, #coordStyle, #coordOccasion, #coordSeason, #coordColorMood, #coordConcern, #coordPriority")]) {
+    input.addEventListener("change", reset);
+  }
+  keyword.addEventListener("input", reset);
+  keyword.addEventListener("keydown", e => {
+    if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); if (!request) run.click(); }
+  });
+  document.querySelectorAll("#autoCoordinate, #generateCoordinate, #coordProductUrl, #coordImportProduct").forEach(control =>
+    control.addEventListener(control.id === "coordProductUrl" ? "input" : "click", reset, true));
+
+  const apply = entries => {
+    if (main.value !== anchor) { reset(); status.textContent = "主役が変わりました。もう一度検索してください。"; return; }
+    if (importing()) return;
+    const interrupted = Boolean(request);
+    request?.abort();
+    coordinateSelectionController?.abort();
+    const matched = entries.map(({slot, item}) => ({
+      slot, item: state.products.find(p => coordinateProductKey(p) === coordinateProductKey(item)) || addRakutenSearchProductToPipeline(item)
+    }));
+    renderCoordinateOptions();
+    for (const {slot, item} of matched) {
+      const control = document.querySelector(slot.selector);
+      control.value = item.id;
+      if (control === main) {
+        clearCoordinateCompanionSelects(false);
+        applyRecommendedCoordinateDefaults(item, false, false);
+        delete main.dataset.generatedFor;
+        delete main.dataset.reselect;
+        target.value = "auto";
+      } else {
+        control.dataset.manual = "true";
+      }
+    }
+    saveState();
+    renderProducts();
+    renderRoomProductOptions();
+    renderAngleOptions();
+    if (matched[0].slot.categories) {
+      request = null;
+      const used = new Set(matched.map(entry => entry.slot.selector));
+      picks = picks.filter(p => !used.has(p.slot.selector));
+      for (const group of [...results.children]) if (used.has(group.dataset.slot)) group.remove();
+      applySet.hidden = picks.length < 2;
+      applySet.textContent = "各カテゴリの先頭 " + picks.length + "点をまとめて使う";
+      run.textContent = "別の候補を探す";
+    } else reset();
+    refreshCoordinatePromptsAfterSettingChange();
+    status.textContent = matched[0].slot.selector === "#coordMainProduct"
+      ? "主役に設定しました。もう一度自動検索すると、この服に合う商品を探せます。"
+      : matched.length + "点をコーデに追加しました。" + (interrupted ? "再検索で残りのアイテムも探せます。" : "選んだ商品は手動選択として残ります。");
+  };
+  applySet.addEventListener("click", () => { if (picks.length) apply(picks); });
+  const show = (slot, items, failed) => {
+    const group = document.createElement("section");
+    group.dataset.slot = slot.selector;
+    group.append(node("strong", slot.title));
+    const grid = node("div", "");
+    grid.className = "cd-grid";
+    for (const item of items) {
+      const card = node("div", ""), link = node("a", ""), img = document.createElement("img");
+      link.href = item.resolvedUrl;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.title = item.name;
+      img.src = item.image;
+      img.alt = "";
+      img.loading = "lazy";
+      img.referrerPolicy = "no-referrer";
+      img.addEventListener("error", () => img.replaceWith(node("small", "商品ページで画像を見る")));
+      const label = item.name.replace(/【[^】]*】/g, "").trim();
+      link.append(img, node("span", label || item.name));
+      const use = node("button", slot.categories ? "コーデに使う" : "主役にする");
+      use.type = "button";
+      use.addEventListener("click", () => apply([{slot, item}]));
+      card.append(link, node("b", item.price || "価格を確認"), use);
+      grid.append(card);
+      shown.add(coordinateProductKey(item));
+    }
+    if (items.length) group.append(grid);
+    else {
+      const more = node("a", "楽天市場で「" + slot.query + "」を見る ↗");
+      more.href = "https://search.rakuten.co.jp/search/mall/" + encodeURIComponent(slot.query) + "/";
+      more.target = "_blank";
+      more.rel = "noopener noreferrer";
+      group.append(node("p", failed ? "検索できませんでした。" : "条件に合う未登録の商品がありません。"), more);
+    }
+    results.append(group);
+  };
+  run.addEventListener("click", async () => {
+    if (request) {
+      request.abort();
+      request = null;
+      run.textContent = "もう一度検索";
+      status.textContent = "検索を止めました。";
+      applySet.hidden = picks.length < 2;
+      return;
+    }
+    if (!cloudSync.configured || !cloudSync.signedIn) { status.textContent = "OPSにログインしてから検索してください。"; return; }
+    if (Date.now() < retryAfter) { status.textContent = "楽天の検索上限に達しました。時間をおいてお試しください。"; return; }
+    if (importing()) { status.textContent = "商品URLの読み込みが終わってから検索してください。"; return; }
+    reset();
+    coordinateSelectionController?.abort();
+    anchor = main.value;
+    const coordinate = getSelectedCoordinate();
+    const current = anchor ? coordinate.mainProduct : null;
+    const context = coordinateSelectionContext(coordinate, state.coordinateSelectionHistory);
+    const manual = new Set([...document.querySelectorAll(".coord-picker select[data-manual]")].map(e => "#" + e.id));
+    const plan = coordinateMarketPlan(current, target.value, target.value === "main" ? keyword.value.trim() : "", context, manual, el("coordOnepiece").value);
+    if (!plan.length) { status.textContent = "主役と手動選択を残せる空き枠がありません。探すものを選び直してください。"; return; }
+    const selected = coordinate.products.filter(p => !plan.some(s => s.categories?.includes(p.category)));
+    const posted = buildOwnRoomPostedMatcher();
+    const controller = new AbortController();
+    request = controller;
+    const signal = controller.signal;
+    run.textContent = "検索を止める";
+    let count = 0, failed = 0, limited = false;
+    try {
+      for (const slot of plan) {
+        status.textContent = (plan.indexOf(slot) + 1) + " / " + plan.length + "　" + slot.query + "を検索中…";
+        let items = [];
+        try {
+          let page = cache.get(slot.query);
+          if (!page || Date.now() - page.at > 300000) {
+            if (slot !== plan[0]) await new Promise(resolve => setTimeout(resolve, 1100));
+            if (signal.aborted) return;
+            const rows = await fetchRakutenProductSearch(slot.query, signal);
+            if (signal.aborted || anchor !== main.value) return;
+            page = { at: Date.now(), rows };
+            if (cache.size >= 20) cache.delete(cache.keys().next().value);
+            if (rows.length) cache.set(slot.query, page);
+          }
+          items = newCoordinateCandidates(page.rows.filter(item => !posted.hasProduct(item)), slot, context, selected, state.products, Number(price.value), shown);
+          if (items.length && slot.categories) {
+            picks.push({slot, item: items[0]});
+            selected.push(items[0]);
+          }
+          count += items.length;
+          show(slot, items, false);
+        } catch (error) {
+          if (signal.aborted) return;
+          failed++;
+          show(slot, [], true);
+          if (isRakutenQuotaError(error)) { retryAfter = Date.now() + 300000; limited = true; break; }
+          if (["SYNC_HTTP_401", "SYNC_HTTP_403", "SYNC_CORS"].includes(error.syncCode)) break;
+        }
+      }
+      const summary = count ? count + "点の候補。価格・在庫は商品ページで確認してください。" : "";
+      status.textContent = summary + (limited ? "楽天の検索上限で停止しました。"
+        : failed && !count ? "検索に失敗しました。時間をおくか、品名だけで試してください。"
+        : failed ? "一部の検索ができませんでした。" : !count ? "予算や探すものを変えてみてください。" : "");
+    } finally {
+      if (request === controller) {
+        request = null;
+        run.textContent = "別の候補を探す";
+        applySet.hidden = picks.length < 2;
+        applySet.textContent = "各カテゴリの先頭 " + picks.length + "点をまとめて使う";
+      }
+    }
+  });
+}
+
+function applyRecommendedCoordinateDefaults(product, notify = true, fill = true) {
   if (!product || product.category === "ホテル・旅行") return;
   const text = `${product.name || ""} ${product.hook || ""} ${product.details?.color || ""} ${product.details?.material || ""}`;
   const setSelect = (id, value) => {
@@ -8532,7 +8771,7 @@ function applyRecommendedCoordinateDefaults(product, notify = true) {
   const pose = applyRandomCoordinatePose(product);
   applyRandomCoordinateLocation();
   setSelect("coordMainProduct", product.id);
-  const recommendation = autoSelectCoordinateItems(false, false);
+  const recommendation = fill ? autoSelectCoordinateItems(false, false) : true;
   if (notify) showToast(`おすすめを自動選択｜${style}・${occasion}・${concern}・${priority}・${pose}`);
   return recommendation;
 }

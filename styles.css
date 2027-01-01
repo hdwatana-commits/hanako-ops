@@ -6524,3 +6524,38 @@ button.chatgpt-transfer-button:disabled {
     padding-bottom: calc(136px + env(safe-area-inset-bottom));
   }
 }
+
+#coordDiscovery {
+  margin: 14px 0; padding: 14px; min-width: 0;
+  background: linear-gradient(135deg, #fff6f4, #f9f6ff);
+  border: 1px solid #ebdce5; border-radius: 16px;
+  color: #382939; font-size: 15px;
+  container-type: inline-size;
+}
+#coordDiscovery [hidden] { display: none !important; }
+#coordDiscovery p { margin: 5px 0 10px; font-size: 13px; line-height: 1.6; color: #6a5060; }
+#coordDiscovery p:empty { display: none; }
+#coordDiscovery .cd-fields, #coordDiscovery .cd-grid {
+  display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 10px;
+}
+#coordDiscovery label { display: block; font-size: 13px; font-weight: 600; min-width: 0; }
+#coordDiscovery :is(select, input, button) {
+  width: 100%; min-width: 0; min-height: 44px; margin: 5px 0; padding: 8px;
+  box-sizing: border-box; border-radius: 10px; letter-spacing: normal;
+}
+#coordDiscovery :is(select, input) { font-size: 16px; }
+#coordDiscovery button { font-size: 14px; white-space: normal; line-height: 1.4; }
+#coordDiscovery section { margin-top: 12px; border-top: 1px solid #e6d8e0; padding-top: 12px; }
+#coordDiscovery .cd-grid { margin-top: 8px; }
+#coordDiscovery .cd-grid > div {
+  min-width: 0; padding: 7px; background: white; border-radius: 12px;
+  display: flex; flex-direction: column; gap: 5px;
+}
+#coordDiscovery a { font-size: 13px; color: #873b5a; overflow-wrap: anywhere; }
+#coordDiscovery .cd-grid a { color: #352737; line-height: 1.45; text-decoration: none; flex: 1; }
+#coordDiscovery .cd-grid span { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+#coordDiscovery .cd-grid img { width: 100%; display: block; aspect-ratio: 1; object-fit: contain; border-radius: 8px; margin-bottom: 6px; }
+#coordDiscovery .cd-grid button { margin: 0; font-size: 13px; color: #843c5e; border: 1px solid #e6c9d5; background: #fff5f9; }
+@container (min-width: 390px) {
+  #coordDiscovery .cd-grid { grid-template-columns: repeat(3, minmax(0,1fr)); }
+}

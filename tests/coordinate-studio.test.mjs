@@ -5,6 +5,7 @@ import vm from "node:vm";
 
 const source = fs.readFileSync(new URL("../app.js", import.meta.url), "utf8");
 const names = `normalizeComparableUrl currentSeason coordinateProductForSelection detectFashionCategory
+  coordinateMarketPlan newCoordinateCandidates
   coordinateProductKey coordinateCompanionType coordinateLookFor coordinateLookKeyword coordinateRecentUse
   coordinateItemColor coordinateCompanionSlots coordinateSelectionContext chooseCoordinateCompanion
   usesCoordinateBudget coordinateBudgetScore loadCoordinateProductImage readCoordinateProductImage
@@ -63,6 +64,30 @@ function studio() {
   control("#coordSeason").value = "冬";
   return ctx;
 }
+
+test("楽天市場の自動検索は手動のバッグと主役を維持し、ワンピにボトムを重ねない", () => {
+  const c = studio();
+  const ctx = {season:"冬", walking:false};
+  const plan = main => c.coordinateMarketPlan(main, "auto", "", ctx, new Set(["#coordBag"]), false);
+  assert.deepEqual(Array.from(plan({category:"ニット"}),s=>s.query),["ミニスカート","パンプス","ネックレス"]);
+  assert.deepEqual(Array.from(plan({category:"ワンピース"}),s=>s.query),["パンプス","ネックレス"]);
+  assert.equal(plan(null)[0].query,"ニット");
+  assert.equal(c.coordinateMarketPlan(null,"main","ワンピース",ctx,new Set(),false)[0].query,"ワンピース");
+});
+
+test("楽天の未登録候補は予算、画像、性別、URLの重複、前回の表示を考慮する", () => {
+  const c=studio(), main=c.state.products[1];
+  const ctx=c.coordinateSelectionContext({mainProduct:main,season:"冬"},[]);
+  const slot=c.coordinateMarketPlan(main,"#coordBottom","",ctx,new Set(),false)[0];
+  const make=(id,extra={})=>({...item(id,"スカート","ミニスカート "+id),price:"4,980円",sourceUrl:"https://item.rakuten.co.jp/shop/"+id+"/",...extra});
+  const items=[make("seen"),make("other"),make("saved"),make("large",{price:"6,001円"}),make("noPrice",{price:""}),
+    make("dup",{image:make("other").image}),make("wrong",{name:"メンズ ミニスカート"}),
+    make("long",{name:"マキシスカート"}),make("external",{sourceUrl:"https://example.org/item/"}),
+    make("fake",{image:"https://rakuten.co.jp.invalid/image"})];
+  const saved=[{url:make("saved").sourceUrl+"?tracking=1"}];
+  const found=c.newCoordinateCandidates(items,slot,ctx,[main],saved,6000,new Set([c.coordinateProductKey(items[0])]));
+  assert.deepEqual(Array.from(found,p=>p.id),["other","seen"]);
+});
 
 test("repeat create keeps the hero and rotates minis, bags and shoes, respecting manual selections", async () => {
   const c = studio();

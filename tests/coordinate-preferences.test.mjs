@@ -53,7 +53,7 @@ test("clearing a loading URL allows a new request and discards the old response"
     coordinateOutput: {}, coordBoard: {}, generateCoordinate() {}, copyCoordinateImagePrompt() {}, openGemini() {},
     shareCoordinateToGemini() {}, downloadCoordinateBoard() {}, previewGeneratedCoordinateImage() {},
     populateCoordinateOverseasCities() {}, applyRandomCoordinateLocation() {}, applyRandomCoordinatePose() {},
-    bindHanakoTeacherSelector() {}, updateHanakoTeacherPreview() {}, clearTimeout, AbortController,
+    bindCoordinateMarket() {}, bindHanakoTeacherSelector() {}, updateHanakoTeacherPreview() {}, clearTimeout, AbortController,
     showCoordinateImportStatus: (message) => messages.push(message),
     normalizeRakutenImportUrl: (value) => value, normalizeCoordinateImportedProduct: (value) => value,
     cloudSync: { configured: true, signedIn: true }, state, coordinateSelectionController: null,

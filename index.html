@@ -11,7 +11,7 @@
     <link id="appManifestLink" rel="manifest" href="manifest.webmanifest">
     <link id="appFavicon" rel="icon" href="icons/icon-192.png" type="image/png">
     <link id="appleTouchIcon" rel="apple-touch-icon" href="icons/icon-192.png">
-    <link rel="stylesheet" href="styles.css?v=460">
+    <link rel="stylesheet" href="styles.css?v=461">
     <script src="config.js?v=222"></script>
     <script src="cloud-sync.js?v=307"></script>
     <script src="ops-engine.js?v=222"></script>
@@ -24,7 +24,7 @@
     <link rel="stylesheet" href="muse-motion.css?v=5">
     <link rel="stylesheet" href="muse-song-dance.css?v=3">
     <link rel="stylesheet" href="sns-studio.css?v=2">
-    <link rel="stylesheet" href="mobile-workspace.css?v=460">
+    <link rel="stylesheet" href="mobile-workspace.css?v=461">
   </head>
   <body>
     <div class="app-shell">
@@ -1528,6 +1528,30 @@
 
               <label class="field-label" for="coordMainProduct">主役商品（必ず画像に使う商品）</label>
               <select id="coordMainProduct"></select>
+              <section class="coord-discovery" id="coordDiscovery" aria-label="楽天市場の未登録候補">
+                <strong>楽天市場で新しいコーデを探す</strong>
+                <p>主役に合う未登録の商品を探します。主役がないときは、服選びから始められます。</p>
+                <div class="cd-fields">
+                  <label>探すもの<select id="cdTarget">
+                    <option value="auto">おまかせ</option>
+                    <option value="main">新しい主役</option>
+                    <option value="#coordBottom">ミニスカート</option>
+                    <option value="#coordTop">トップス</option>
+                    <option value="#coordBag">バッグ</option>
+                    <option value="#coordShoes">シューズ</option>
+                    <option value="#coordAccessory">アクセサリー</option>
+                  </select></label>
+                  <label>1点の予算<select id="cdPrice">
+                    <option value="0">指定なし</option><option value="3000">3,000円まで</option>
+                    <option value="6000">6,000円まで</option><option value="10000">10,000円まで</option>
+                  </select></label>
+                </div>
+                <label id="cdKeywordField" hidden>検索キーワード<input id="cdKeyword" type="search" maxlength="50" placeholder="例　ワンピース、ニット"></label>
+                <button type="button" id="cdRun" class="primary">楽天市場から自動検索</button>
+                <p id="cdStatus" role="status"></p>
+                <button type="button" hidden id="cdSet">おすすめをまとめて使う</button>
+                <div id="cdResults"></div>
+              </section>
               <p class="coord-import-status">トップスやアウターには、ミニスカートを合わせます。「コーデ文と画像ボードを作る」をもう一度押すと、手動で選んだものを残して別の組み合わせを探します。</p>
 
               <div class="coord-picker">
@@ -2042,8 +2066,8 @@
       <p>ブラウザの確認が出たら「開く」を選んでください。反応がない場合は、このPCで整理アプリの「起動.cmd」を実行してください。</p>
       <a href="http://127.0.0.1:4317/" target="_blank" rel="noopener noreferrer">起動済みの画面を開く ↗</a>
     </aside>
-    <script src="app.js?v=460"></script>
-    <script src="mobile-workspace.js?v=460" defer></script>
+    <script src="app.js?v=461"></script>
+    <script src="mobile-workspace.js?v=461" defer></script>
     <script src="room-morning-ui.js?v=1"></script>
     <script type="module" src="sns-studio.mjs?v=2"></script>
     <script type="module" src="reel-maker.mjs?v=29"></script>
