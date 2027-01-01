@@ -469,33 +469,39 @@ nav{position:fixed;z-index:5;bottom:0;left:0;right:0;display:flex;background:#ff
 
 /* Every agent opens a portrait card in the same centered, scrollable modal
    style as the president; account/session data remains read-only. */
-.role-dialog{position:fixed;inset:0;margin:auto;width:min(480px,calc(100% - 24px));max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px);box-sizing:border-box;overflow-y:auto;overscroll-behavior:contain;border-color:#745063;overflow-wrap:anywhere}
+/* Staff profiles share the president's width. The header is outside the scroll area. */
+.role-dialog{--role-cap:min(420px,calc(100vh - 48px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px)));--role-cap:min(420px,calc(100dvh - 48px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px)));position:fixed;inset:max(0px,env(safe-area-inset-top,0px)) max(0px,env(safe-area-inset-right,0px)) max(0px,env(safe-area-inset-bottom,0px)) max(0px,env(safe-area-inset-left,0px));margin:auto;width:min(480px,calc(100% - 28px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)));max-height:var(--role-cap);overflow:hidden;overscroll-behavior:contain;border-color:#745063;overflow-wrap:anywhere}
 .role-dialog:not([open]),.role-dialog[hidden]{display:none!important}
-.role-dialog-inner{padding:16px;min-width:0;box-sizing:border-box}
-.role-dialog .role-close{position:sticky;top:0;margin-left:auto;float:right;min-width:44px;min-height:44px;z-index:2;box-shadow:2px 2px #61455925}
-.role-dialog-eyebrow{padding-right:48px;line-height:1.5;min-height:25px}
-.role-modal-head{clear:both;display:flex;align-items:center;gap:14px;margin:0 0 12px}
-.role-modal-head .pixel-avatar{width:96px;height:102px;flex:0 0 auto;background:#fdf5e4;border:2px solid #a88496;box-shadow:inset 0 3px var(--profile-accent,#d9c9ea),3px 3px #60475625}
+.role-dialog-inner{display:flex;flex-direction:column;max-height:calc(var(--role-cap) - 6px);min-height:0;padding:0;min-width:0;box-sizing:border-box}
+.role-dialog-header{position:relative;flex:none;padding:8px 54px 8px 12px;background:#fff7e5;border-bottom:1px solid #d7bbbe;box-shadow:0 2px 3px #60475612}
+.role-dialog .role-close{position:absolute;right:8px;top:7px;margin:0;float:none;width:44px;height:44px;min-width:44px;min-height:44px;z-index:2;box-shadow:2px 2px #61455925}
+.role-dialog .role-close:focus-visible,.role-dialog #live-detail-body:focus-visible{outline:2px solid #8b3f60;outline-offset:-3px}
+.role-dialog .role-dialog-eyebrow{padding:0;line-height:1.3;min-height:0;margin:0 0 4px;font-size:9px;letter-spacing:.075em}
+.role-dialog #live-detail-body{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scrollbar-gutter:stable;padding:9px 12px 12px}
+.role-modal-head{clear:both;display:flex;align-items:center;gap:9px;margin:0}
+.role-modal-head .pixel-avatar{width:55px;height:59px;flex:0 0 auto;background:#fdf5e4;border:2px solid #a88496;box-shadow:inset 0 3px var(--profile-accent,#d9c9ea),2px 2px #60475625}
 .role-modal-head .pixel-avatar svg{display:block;width:100%;height:100%;image-rendering:pixelated}
-.role-modal-who{min-width:0}.role-modal-who h2{margin:0 0 4px;font-size:25px;line-height:1.2;color:#674057}.role-modal-who p{margin:0 0 6px;font-size:13px;color:#765264;font-weight:700}
-.role-modal-title{display:inline-block;padding:3px 7px;font-size:11px;font-weight:800;border:1px solid #a88496;background:var(--profile-accent,#d9c9ea);line-height:1.4;color:#4a3444}
-.role-modal-bio,.role-modal-facts{background:#fffdf3;border:1px solid #cfaebc;padding:10px 12px;margin:0 0 10px}
-.role-dialog h3{font-size:12px;font-weight:900;line-height:1.4;color:#70495e;margin:0 0 8px}
-.role-modal-bio dl{display:grid;gap:7px;margin:0}.role-modal-bio dl>div{display:grid;grid-template-columns:75px minmax(0,1fr);gap:4px;align-items:start}
-.role-modal-bio dt{font-size:12px;font-weight:800;color:#7a5064}.role-modal-bio dd{font-size:13px;margin:0;line-height:1.5}
-.role-modal-talk{border:2px solid #a88496;background:#fffdf1;box-shadow:inset 0 5px var(--profile-accent,#d9c9ea),2px 2px #60475625;padding:12px;margin:0 0 10px}
-.role-modal-voice{font-size:14px;color:#714961;font-weight:700;line-height:1.55;margin:0 0 5px}
-.role-modal-comment{font-size:14px;font-weight:700;line-height:1.7;white-space:pre-wrap;margin:0}
-.role-modal-source{font-size:11px;color:#6f5263;margin:6px 0 0}.role-modal-state{font-size:13px;font-weight:800;color:#694866;line-height:1.5;margin:0 0 5px}
-.role-modal-facts>.minor{font-size:11px;line-height:1.55;margin:5px 0}.role-modal-record{border-top:1px dashed #dabaca;padding:8px 0 0;margin:8px 0 0}
-.role-modal-record strong{font-size:11px;color:#70495e}.role-modal-record p{font-size:12px;white-space:pre-wrap;line-height:1.6;margin:3px 0 3px}.role-modal-record small{font-size:10px;color:#705a67}
-.role-modal-note{font-size:10px;line-height:1.55;color:#705a67;margin:0}
+.role-modal-who{min-width:0}.role-modal-who h2{margin:0 0 2px;font-size:21px;line-height:1.15;color:#674057}.role-modal-who p{margin:0 0 3px;font-size:11px;line-height:1.35;color:#765264;font-weight:700}
+.role-modal-title{display:inline-block;padding:2px 5px;font-size:10px;font-weight:800;border:1px solid #a88496;background:var(--profile-accent,#d9c9ea);line-height:1.25;color:#4a3444}
+.role-modal-bio,.role-modal-facts{background:#fffdf3;border:1px solid #cfaebc;padding:7px 9px;margin:0 0 7px}
+.role-dialog h3{font-size:12px;font-weight:900;line-height:1.3;color:#70495e;margin:0 0 5px}
+.role-modal-bio dl{display:grid;gap:4px;margin:0}.role-modal-bio dl>div{display:grid;grid-template-columns:66px minmax(0,1fr);gap:4px;align-items:start}
+.role-modal-bio dt{font-size:11px;font-weight:800;color:#7a5064;line-height:1.45}.role-modal-bio dd{font-size:12px;margin:0;line-height:1.45}
+.role-modal-talk{border:2px solid #a88496;background:#fffdf1;box-shadow:inset 0 4px var(--profile-accent,#d9c9ea),2px 2px #60475625;padding:8px 9px;margin:0 0 7px}
+.role-modal-voice{font-size:12px;color:#714961;font-weight:700;line-height:1.4;margin:0 0 4px}
+.role-modal-comment{font-size:13px;font-weight:700;line-height:1.55;white-space:pre-wrap;margin:0}
+.role-modal-source{font-size:11px;color:#6f5263;margin:4px 0 0;line-height:1.35}.role-modal-state{font-size:12px;font-weight:800;color:#694866;line-height:1.45;margin:0 0 3px}
+.role-modal-facts>.minor{font-size:11px;line-height:1.45;margin:4px 0}.role-modal-record{border-top:1px dashed #dabaca;padding:5px 0 0;margin:5px 0 0}
+.role-modal-record strong{font-size:11px;color:#70495e}.role-modal-record p{font-size:12px;white-space:pre-wrap;line-height:1.5;margin:2px 0}.role-modal-record small{font-size:10px;color:#705a67}
+.role-modal-note{font-size:10px;line-height:1.45;color:#705a67;margin:0}
 @media(max-width:600px){
- .role-dialog{width:calc(100% - 18px);max-height:calc(100vh - 16px);max-height:calc(100dvh - 16px)}
- .role-dialog-inner{padding:12px}.role-modal-head{gap:9px;margin-bottom:10px}.role-modal-head .pixel-avatar{width:77px;height:81px}
- .role-modal-who h2{font-size:22px}.role-modal-bio,.role-modal-facts{padding:9px}.role-modal-bio dl>div{grid-template-columns:66px minmax(0,1fr)}.role-modal-comment{font-size:13px}
+ .role-dialog{--role-cap:min(410px,calc(100vh - 48px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px)));--role-cap:min(410px,calc(100dvh - 48px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px)))}
+ .role-dialog-header{padding:8px 54px 7px 10px}.role-dialog #live-detail-body{padding:8px 10px 10px}.role-modal-head .pixel-avatar{width:49px;height:53px}.role-modal-who h2{font-size:20px}.role-modal-bio dl>div{grid-template-columns:60px minmax(0,1fr)}
 }
-
+@media(max-height:420px) and (orientation:landscape){
+ .role-dialog{--role-cap:calc(100vh - 24px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));--role-cap:calc(100dvh - 24px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))}
+ .role-dialog-header{padding-top:4px;padding-bottom:4px}
+}
 
 /* ===== HANAKO TOWN / original retro workplace map =====
    The map is a visualization, not a simulation of actual worker movement. */
