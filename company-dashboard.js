@@ -409,7 +409,8 @@
   function showCeoComment() {
     $("ceo-comment").textContent=ceoMessages[ceoMessageIndex];
   }
-  function showCeo() {
+  function showCeo(opener=null) {
+    if($("profile-position")){showSharedCeo(opener);return;}
     const dialog=$("ceo-dialog");
     if(dialog.open)return;
     const day=Date.parse(dateValue+"T00:00:00Z");
@@ -427,10 +428,10 @@
   function ceoCard(daily=false) {
     const card=el("button","","ceo-card");
     card.type="button";card.setAttribute("aria-label","ハナ社長のプロフィールと社長コメントを表示");
-    card.setAttribute("aria-haspopup","dialog");card.setAttribute("aria-controls","ceo-dialog");
+    card.setAttribute("aria-haspopup","dialog");card.setAttribute("aria-controls",$("profile-position")?"live-detail":"ceo-dialog");
     const copy=el("span","","ceo-card-copy");
     copy.append(el("span",daily?"PRESIDENT  /  社長室":"社長室","ceo-room-label"),el("strong","ハナ社長","ceo-name"),el("small",daily?"プロフィール・社長コメント ›":"プロフィール ›","ceo-action"));
-    card.append(hanaSeated(),copy);card.onclick=showCeo;return card;
+    card.append(hanaSeated(),copy);card.onclick=()=>showCeo(card);return card;
   }
   function ceoRoom(daily=false) {
     const room=el("section","","ceo-room"+(daily?" ceo-overview":""));
@@ -536,7 +537,64 @@
     "ダイチ":["カレーうどんの調査","新商品・店舗・公式情報を探して比較する","地図と食べ歩きノート","新しい手がかりは、根拠と一緒に持ち帰るぞ。","次の調査記録を待機中だよ。"],
     "ソウ":["うどんニュースの構成","Xのニュース・交流文・ROOM紹介案を編集する","うどん鉢とラジオ","読みやすく、楽しいニュースにしたいな。","次の原稿の記録を待っています。"]
   };
-  let roleDetailSignature="",roleDetailOpener=null;
+  let roleDetailSignature="",roleDetailOpener=null,profileName="";
+
+  const profileOrder=()=>["ハナ社長",...organizationRoster.map(role=>role.name)];
+  function updateProfilePager(name){
+    const names=profileOrder(),index=names.indexOf(name),position=$("profile-position");
+    if(!position||index<0)return;
+    const total=names.length,format=n=>String(n).padStart(2,"0");
+    position.textContent=format(index+1)+" / "+format(total);
+    position.setAttribute("aria-label",name+"、"+(index+1)+"人目、全"+total+"人");
+    $("profile-prev")?.setAttribute("aria-label","前の人："+names[(index+total-1)%total]);
+    $("profile-next")?.setAttribute("aria-label","次の人："+names[(index+1)%total]);
+    const eyebrow=$("role-dialog-eyebrow");
+    if(eyebrow)eyebrow.textContent=name==="ハナ社長"?"HANAKO COMPANY / PRESIDENT":"HANAKO COMPANY / STAFF PROFILE";
+  }
+  function openSharedProfile(opener=null){
+    const dialog=$("live-detail");
+    if(opener)roleDetailOpener=opener;
+    if(!dialog.open&&!dialog.hasAttribute("open")){
+      dialog.hidden=false;
+      if(typeof dialog.showModal==="function")dialog.showModal();
+      else dialog.setAttribute("open","");
+      $("close-live-detail").focus?.({preventScroll:true});
+    }
+  }
+  function showSharedCeo(opener=null){
+    const dialog=$("live-detail"),body=$("live-detail-body"),identity=$("role-dialog-identity");
+    if(!identity)return;
+    if(profileName!=="ハナ社長"){
+      profileName="ハナ社長";selectedRole="";roleDetailSignature="";
+      const day=Date.parse(dateValue+"T00:00:00Z");
+      ceoMessageIndex=Number.isFinite(day)?Math.floor(day/86400000)%ceoMessages.length:0;
+      ceoMessageIndex=(ceoMessageIndex+ceoMessages.length)%ceoMessages.length;
+      const head=el("div","","role-modal-head shared-ceo-head"),who=el("div","","role-modal-who");
+      const name=el("h2","ハナ社長");name.id="role-dialog-title";
+      who.append(name,el("p","ハナコカンパニー 代表"),el("span","社長室","role-modal-title"));
+      head.append(hanaSeated(),who);identity.replaceChildren(head);
+      const profile=el("p","読者に役立つ、可愛くて信頼できる発信を目指すハナコカンパニーの社長。ブランドの世界観と運用方針を大切にし、各チームの実行・品質管理は統括のトモに任せています。","shared-ceo-bio");
+      const speech=el("div","","ceo-speech shared-ceo-speech");
+      const comment=el("p",ceoMessages[ceoMessageIndex],"shared-ceo-comment");comment.id="role-dialog-comment";
+      comment.setAttribute("aria-live","polite");
+      const next=el("button","別のひとこと ›","shared-ceo-next");next.type="button";
+      next.onclick=()=>{ceoMessageIndex=(ceoMessageIndex+1)%ceoMessages.length;comment.textContent=ceoMessages[ceoMessageIndex];};
+      speech.append(el("h3","社長コメント（イメージ）"),comment,next);
+      const note=el("p","コメントは会社の方針を表現した演出です。本人の発言記録や実際の業務指示ではなく、タスクの実行・変更は行いません。","minor ceo-note");
+      body.replaceChildren(profile,speech,note);
+      body.scrollTop=0;dialog.style.setProperty("--profile-accent","#edbbd2");
+    }
+    updateProfilePager(profileName);openSharedProfile(opener);
+  }
+  function navigateProfile(delta){
+    const names=profileOrder(),index=names.indexOf(profileName);
+    if(index<0||!$("live-detail").open&&!$("live-detail").hasAttribute("open"))return;
+    const next=names[(index+delta+names.length)%names.length];
+    if(next==="ハナ社長"){showSharedCeo();return;}
+    const role=rosterRoles().find(item=>item.name===next);
+    if(role)showRoleDetail(role);
+  }
+
   const nonEmpty=value=>typeof value==="string"&&value.trim()?value.trim():"";
   const dateInTokyo=value=>value&&Number.isFinite(Date.parse(value))
     ? new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Tokyo",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date(value)):"";
@@ -575,11 +633,13 @@
       &&nonEmpty(role.note)&&candidate.sourceNote===role.note
       ? {text:nonEmpty(candidate.text),asOf:candidate.asOf||""}:null;
     const signature=JSON.stringify([roleKey(role),dateValue,x.key,x.label,x.evidence,x.reason,role.rosterOnly,role.status,evidence,custom]);
-    selectedRole=roleKey(role);
+    const changedPerson=profileName!==role.name;
+    profileName=role.name;selectedRole=roleKey(role);
+    updateProfilePager(profileName);
     if(opener)roleDetailOpener=opener;
     if(signature!==roleDetailSignature){
       const scrollBox=$("role-dialog-identity")?body:dialog;
-      const previousScroll=scrollBox.scrollTop||0;
+      const previousScroll=changedPerson?0:scrollBox.scrollTop||0;
       roleDetailSignature=signature;
       const sprite=pixelPortrait(role);
       const head=el("div","","role-modal-head"), who=el("div","","role-modal-who");
@@ -626,16 +686,11 @@
       dialog.style.setProperty("--profile-accent",accent);
       scrollBox.scrollTop=previousScroll;
     }
-    if(!dialog.open&&!dialog.hasAttribute("open")){
-      dialog.hidden=false;
-      if(typeof dialog.showModal==="function")dialog.showModal();
-      else dialog.setAttribute("open","");
-      $("close-live-detail").focus?.({preventScroll:true});
-    }
+    openSharedProfile(opener);
   }
   function finishRoleDetail() {
     const dialog=$("live-detail"),opener=roleDetailOpener;
-    selectedRole="";roleDetailSignature="";roleDetailOpener=null;
+    selectedRole="";roleDetailSignature="";roleDetailOpener=null;profileName="";
     dialog.hidden=true;$("role-dialog-identity")?.replaceChildren();
     $("live-detail-body").replaceChildren();$("live-detail-body").scrollTop=0;
     if(opener?.isConnected)opener.focus?.({preventScroll:true});
@@ -972,7 +1027,7 @@
     const tag=el("span","","town-nameplate"),signal=el("i","","town-status-dot");
     tag.append(signal,el("span",name,"town-name"));
     card.append(walk,tag);
-    card.setAttribute("aria-haspopup","dialog");card.setAttribute("aria-controls",role?"live-detail":"ceo-dialog");
+    card.setAttribute("aria-haspopup","dialog");card.setAttribute("aria-controls",role||$("profile-position")?"live-detail":"ceo-dialog");
     station.append(card);
     const entry={station,card,signal,role};
     townCards.set(name,entry);
@@ -1010,7 +1065,7 @@
     map.replaceChildren(...rooms);
     // Bind after rooms are attached so parent relationships and bounds are stable.
     for(const [name,entry] of townCards)bindTownCharacter(entry.card,card=>{
-      if(name==="ハナ社長")showCeo();
+      if(name==="ハナ社長")showCeo(card);
       else if(entry.role)showRoleDetail(entry.role,card);
     });
     townBuilt=true;
@@ -1130,6 +1185,8 @@
   if($("jump-town"))$("jump-town").onclick=()=>{chooseMode("town");if(typeof window.scrollTo==="function")window.scrollTo({top:0,behavior:"auto"});};
   for(const id of ["jump-overview","jump-schedule","jump-execution","jump-performance"])$(id).onclick=()=>chooseMode("daily");
   $("close-live-detail").onclick=closeRoleDetail;
+  if($("profile-prev"))$("profile-prev").onclick=()=>navigateProfile(-1);
+  if($("profile-next"))$("profile-next").onclick=()=>navigateProfile(1);
   $("live-detail").addEventListener("close",()=>{if(!$("live-detail").open)finishRoleDetail();});
   $("live-detail").addEventListener("click",event=>{if(event.target===$("live-detail"))closeRoleDetail();});
   $("live-detail").addEventListener("keydown",event=>{if(event.key==="Escape"&&typeof $("live-detail").showModal!=="function"){event.preventDefault();closeRoleDetail();}});
