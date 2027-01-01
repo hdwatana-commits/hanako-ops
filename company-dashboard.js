@@ -362,6 +362,91 @@
     card.append(char,el("strong","","live-name"),el("span","","live-role-title"),el("span","","live-state"),el("small","","live-task"));
     return updateLiveCard(card,role,now);
   }
+  // The progress board counts registered tasks, not staff or posts. Only
+  // explicit completion is counted; scheduled/prepared work never counts.
+  const dotDigits={
+    "0":["01110","11011","11011","11011","11011","11011","01110"],
+    "1":["00100","01100","00100","00100","00100","00100","01110"],
+    "2":["01110","10001","00001","00010","00100","01000","11111"],
+    "3":["11110","00001","00001","01110","00001","00001","11110"],
+    "4":["00010","00110","01010","10010","11111","00010","00010"],
+    "5":["11111","10000","10000","11110","00001","00001","11110"],
+    "6":["01110","10000","10000","11110","10001","10001","01110"],
+    "7":["11111","00001","00010","00100","01000","01000","01000"],
+    "8":["01110","10001","10001","01110","10001","10001","01110"],
+    "9":["01110","10001","10001","01111","00001","00001","01110"],
+    "/":["00001","00001","00010","00100","01000","10000","10000"],
+    "%":["11001","11010","00100","00100","01000","10110","00110"],
+    "-":["00000","00000","00000","11111","00000","00000","00000"]
+  };
+  function dotDisplay(value, label, cls) {
+    const wrap=el("span","","task-dot-number "+cls);
+    wrap.setAttribute("role","img");wrap.setAttribute("aria-label",label);
+    const chars=String(value).split("");
+    const svg=pxNode("svg",{viewBox:"0 0 "+(chars.length*6-1)+" 7","aria-hidden":"true","focusable":"false","shape-rendering":"crispEdges"});
+    chars.forEach((c,i)=>{
+      const rows=dotDigits[c]||dotDigits["-"];
+      rows.forEach((row,y)=>Array.from(row).forEach((on,x)=>{
+        svg.append(pxNode("rect",{x:i*6+x,y,width:".82",height:".82",fill:on==="1"?"currentColor":"#544a46",opacity:on==="1"?1:".38"}));
+      }));
+    });
+    wrap.append(svg);
+    return wrap;
+  }
+  function taskProgress(rows, day) {
+    const dayFmt=new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Tokyo",year:"numeric",month:"2-digit",day:"2-digit"});
+    let total=0,done=0,blocked=0,other=0,undated=0,running=0;
+    const seen=new Set();
+    for(const task of list(rows)){
+      const stamp=typeof task.scheduledAt==="string"&&/T.*(?:Z|[+-]\d{2}:\d{2})$/i.test(task.scheduledAt)?Date.parse(task.scheduledAt):NaN;
+      if(!Number.isFinite(stamp)){undated++;continue;}
+      if(dayFmt.format(stamp)!==day){other++;continue;}
+      // The report merge uses title + scheduledAt as the unique task key.
+      const unique=JSON.stringify([task.title||"",stamp]);
+      if(task.title&&seen.has(unique))continue;
+      if(task.title)seen.add(unique);
+      const kind=state(task.status)[1];
+      total++;
+      if(kind==="done")done++;
+      if(kind==="blocked"||kind==="failed")blocked++;
+      if(kind==="running")running++;
+    }
+    const remaining=total-done;
+    // Avoid rounding 99.x% to 100% before every task is completed.
+    const percent=total?Math.floor(done*100/total):null;
+    return {total,done,remaining,blocked,running,other,undated,percent};
+  }
+  let progressBoardKey=null;
+  function renderTaskBoard() {
+    const board=$("live-task-board"),p=taskProgress(report.tasks,dateValue);
+    const key=JSON.stringify([dateValue,p]);
+    if(progressBoardKey===key&&board.children.length)return;
+    progressBoardKey=key;
+    const title=el("div","","progress-board-top");
+    title.append(el("span","■ DAILY MISSION","progress-board-kicker"),el("span",when(dateValue),"progress-board-date"));
+    const content=el("div","","progress-board-body");
+    const tally=el("div","","progress-board-tally"),rate=el("div","","progress-board-rate");
+    const fraction=p.total?p.done+"/"+p.total:"-/-";
+    tally.append(el("span",(dateValue===tokyoDay()?"今日":"選択日")+"の登録タスク","progress-board-label"),dotDisplay(fraction,p.total?p.done+"件完了、全"+p.total+"件":"対象日のタスク未登録","dot-fraction"),el("small","完了 / 全タスク","progress-board-unit"));
+    const percent=p.percent===null?"--%":p.percent+"%";
+    rate.append(el("span","達成率","progress-board-label"),dotDisplay(percent,p.percent===null?"達成率未確認":"達成率"+p.percent+"パーセント","dot-percent"));
+    const bar=el("div","","progress-board-bar");
+    // Twenty discrete ticks: partial progress is floored, never exaggerated.
+    bar.setAttribute("role","progressbar");bar.setAttribute("aria-label","登録済み日次タスクの達成率");
+    if(p.total){bar.setAttribute("aria-valuemin","0");bar.setAttribute("aria-valuemax",String(p.total));bar.setAttribute("aria-valuenow",String(p.done));bar.setAttribute("aria-valuetext",p.done+"件完了、全"+p.total+"件");}
+    else{bar.setAttribute("aria-valuetext","対象日のタスク未登録");}
+    for(let i=0;i<20;i++)bar.append(el("i","",p.total&&i<Math.floor(20*p.done/p.total)?"lit":""));
+    rate.append(bar);
+    const details=el("div","","progress-board-details");
+    const badgeFor=(label,value,style)=>{const item=el("span","","progress-stat "+style);item.append(el("b",p.total?String(value):"—"),el("small",label));return item;};
+    details.append(badgeFor("残り",p.remaining,"left"),badgeFor("実行中",p.running,"run"),badgeFor("要対応",p.blocked,"blocked"));
+    rate.append(details);
+    content.append(tally,rate);
+    const foot=el("p",p.total?"完了件数は日報の実行記録から集計。未完了には実行中・要対応も含みます。":"この日のタスクは未登録です。", "progress-board-foot");
+    if(p.undated||p.other)foot.textContent+=" 日付未確認 "+p.undated+"件、別日 "+p.other+"件は集計外。";
+    board.replaceChildren(title,content,foot);
+  }
+
   function renderLive() {
     if(!report)return;
     const rows=list(report.roles), groups=new Map(), now=Date.now();
@@ -420,6 +505,7 @@
       map.replaceChildren(...(contents.length?contents:[empty("担当記録が未登録です。")]));
       liveLayoutKey=layoutKey;
     }
+    renderTaskBoard();
     if(selectedRole){const found=rows.find(x=>roleKey(x)===selectedRole);if(found)showRoleDetail(found);else closeRoleDetail();}
   }
   function applyMode() {
@@ -455,9 +541,9 @@
     $("kpis").replaceChildren(rows.length?grid:empty("成果データが未登録です。"));
   }
   function clear(message, login=false) {
-    report=null;reportUpdatedAt="";closeRoleDetail();liveLayoutKey=null;liveCards=[];liveHeadings=new Map();
+    report=null;reportUpdatedAt="";closeRoleDetail();liveLayoutKey=null;liveCards=[];liveHeadings=new Map();progressBoardKey=null;
     $("report").hidden=true;$("jump").hidden=true;
-    for(const id of ["tiles","summary-today","summary-tomorrow","summary-today-date","summary-tomorrow-date","posts","tasks","roles","role-count","kpis","live-hud","live-map","live-clock","live-legend"])$(id).replaceChildren();
+    for(const id of ["tiles","summary-today","summary-tomorrow","summary-today-date","summary-tomorrow-date","posts","tasks","roles","role-count","kpis","live-hud","live-map","live-clock","live-legend","live-task-board"])$(id).replaceChildren();
     $("notice").textContent=message;$("login").hidden=!login;
   }
   function render(row) {
@@ -536,4 +622,5 @@
   window.setInterval(()=>{if(!document.hidden&&!$("refresh").disabled)refresh();},60000);
   refresh({clearFirst:true});
 })();
+
 
