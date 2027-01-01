@@ -740,3 +740,15 @@ nav{position:fixed;z-index:5;bottom:0;left:0;right:0;display:flex;background:#ff
  .town-road-horizontal-1,.town-road-horizontal-2,.town-road-horizontal-3{height:5%}
  .town-road-horizontal-1{top:21.5%}.town-road-horizontal-2{top:45.5%}.town-road-horizontal-3{display:block;top:69.5%}
 }
+
+/* Actual shaped directional pixel portraits: just one facing visible. */
+.town-facing{display:none;width:100%;height:100%;pointer-events:none}
+.town-person[data-direction="front"] .town-facing-front,.town-person[data-direction="back"] .town-facing-back,.town-person[data-direction="left"] .town-facing-left,.town-person[data-direction="right"] .town-facing-right{display:block}
+.open-town-map .town-person.town-roaming .town-sprite{animation:town-open-bob .38s steps(2,end) infinite}
+.open-town-map .town-person.town-returning:not([data-status="blocked"]):not([data-job="president"]) .town-sprite{animation:town-open-bob .38s steps(2,end) infinite}
+@keyframes town-open-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-2px)}}
+@keyframes town-foot-step{0%,100%{transform:translateY(0)}50%{transform:translateY(-2px)}}
+.open-town-map .town-person:is(.town-roaming,.town-returning):not([data-status="blocked"]) .town-step-foot-a{animation:town-foot-step .38s steps(1,end) infinite}
+.open-town-map .town-person:is(.town-roaming,.town-returning):not([data-status="blocked"]) .town-step-foot-b{animation:town-foot-step .38s -.19s steps(1,end) infinite}
+.open-town-map .town-person.town-dragging:not([data-status="blocked"]) .town-step-foot-a{animation:town-foot-step .38s steps(1,end) infinite;animation-play-state:running!important}
+.open-town-map .town-person.town-dragging:not([data-status="blocked"]) .town-step-foot-b{animation:town-foot-step .38s -.19s steps(1,end) infinite;animation-play-state:running!important}
