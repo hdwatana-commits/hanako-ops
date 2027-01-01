@@ -1064,6 +1064,7 @@
     entry.card.classList.remove("town-roaming","town-returning");
     entry.card.classList.add("town-frozen");
     townOffset(entry,(a.left+a.right-b.left-b.right)/2,(a.top+a.bottom-b.top-b.bottom)/2);
+    entry.card.style.setProperty("--drag-x","0px");entry.card.style.setProperty("--drag-y","0px");
     entry.station.classList.add("town-raised");
   }
   function townReset(entry){
@@ -1075,11 +1076,35 @@
   function townReturn(entry){
     townClearRoute(entry);entry.paused=false;
     const a=entry.card.getBoundingClientRect(),b=entry.station.getBoundingClientRect();
-    townDirection(entry,(b.left+b.right-a.left-a.right)/2,(b.top+b.bottom-a.top-a.bottom)/2);
-    entry.card.classList.remove("town-roaming","town-frozen","town-dragging");
-    entry.card.classList.add("town-returning");entry.station.classList.add("town-raised");
-    townOffset(entry,0,0);entry.card.style.setProperty("--drag-x","0px");entry.card.style.setProperty("--drag-y","0px");
-    entry.routeTimer=window.setTimeout(()=>{entry.routeTimer=null;entry.card.classList.remove("town-returning");entry.station.classList.remove("town-raised");entry.card.dataset.direction="front";},560);
+    const x=(a.left+a.right-b.left-b.right)/2,y=(a.top+a.bottom-b.top-b.bottom)/2;
+    const blocked=entry.card.dataset.status==="blocked";
+    if(blocked||mode!=="town"||document.hidden||(motionPreference?.matches&&!motionOverride)||Math.hypot(x,y)<1){
+      townReset(entry);return;
+    }
+    entry.card.classList.remove("town-roaming","town-returning","town-dragging");
+    entry.card.classList.add("town-frozen");entry.station.classList.add("town-raised");
+    townOffset(entry,x,y);entry.card.style.setProperty("--drag-x","0px");entry.card.style.setProperty("--drag-y","0px");
+    entry.card.getBoundingClientRect();
+    entry.card.classList.remove("town-frozen");
+    entry.card.classList.add("town-returning");
+    const points=[];
+    if(Math.abs(x)>=1)points.push([0,y]);
+    if(Math.abs(y)>=1)points.push([0,0]);
+    let prior=[x,y],step=0;
+    const advance=()=>{
+      if(!entry.card.classList.contains("town-returning")||entry.held)return;
+      if(entry.card.dataset.status==="blocked"||mode!=="town"||document.hidden||(motionPreference?.matches&&!motionOverride)){
+        townReset(entry);return;
+      }
+      if(step>=points.length){townReset(entry);return;}
+      const next=points[step++],dx=next[0]-prior[0],dy=next[1]-prior[1];
+      townDirection(entry,dx,dy);
+      const duration=Math.max(.16,Math.hypot(dx,dy)/(townMobile()?38:58));
+      entry.card.style.setProperty("--walk-time",duration+"s");
+      townOffset(entry,next[0],next[1]);prior=next;
+      entry.routeTimer=window.setTimeout(advance,Math.ceil(duration*1000)+30);
+    };
+    advance();
   }
   function stopTownWalks(){
     for(const entry of townCards.values())townReset(entry);
@@ -1117,7 +1142,7 @@
   }
   function townRoamTick(){
     if(mode!=="town"||!report||!townBuilt||document.hidden||townTouchCount>0||motionPreference?.matches&&!motionOverride||$("live-detail")?.open||$("task-progress-dialog")?.open)return;
-    const active=[...townCards.values()].filter(entry=>entry.roaming);if(active.length>=2)return;
+    const active=[...townCards.values()].filter(entry=>entry.roaming||entry.card.classList.contains("town-returning"));if(active.length>=2)return;
     // Visit employees in roster order. Up to two walkers use separated rows
     // so the town looks lively without crowding the shared pathways.
     const entries=[...townCards.values()].filter(entry=>entry.role);
@@ -1143,7 +1168,7 @@
       if(pointer!==null||event.isPrimary===false||(event.pointerType==="mouse"&&event.button!==0))return;
       // Freeze the selected sprite where it is, not back at its original desk.
       townFreeze(entry);entry.held=true;townTouchCount++;
-      for(const other of townCards.values())if(other!==entry&&other.roaming){townFreeze(other);other.paused=true;}
+      for(const other of townCards.values())if(other!==entry&&(other.roaming||other.card.classList.contains("town-returning"))){townFreeze(other);other.paused=true;}
       suppressClick=false;pointer=event.pointerId;moved=false;startX=lastX=event.clientX;startY=lastY=event.clientY;
       bounds=$("town-map").getBoundingClientRect();home=button.getBoundingClientRect();
       try{button.setPointerCapture?.(pointer);}catch{}
@@ -1168,11 +1193,23 @@
       suppressClick=false;onActivate(button);
     });
   }
+  // Individually furnished 16-bit workstation: a proper perspective desk,
+  // drawer, monitor, keyboard and the department-specific work materials.
   function townDesk(job){
     const desk=el("span","","town-desk town-desk-"+job);
     desk.setAttribute("aria-hidden","true");
-    desk.append(el("i","","town-monitor"),el("i","","town-keyboard"),el("i","","town-mug"),el("i","","town-notebook"));
-    return desk;
+    const svg=pxNode("svg",{viewBox:"0 0 40 28","shape-rendering":"crispEdges","aria-hidden":"true"});
+    const r=(x,y,w,h,fill)=>svg.append(pxNode("rect",{x,y,width:w,height:h,fill}));
+    const ink="#55443a",cream="#f4e5bd",wood="#b18151",dark="#805639",pale="#efd09c";
+    r(3,10,36,16,"#58423944");r(0,7,37,18,ink);r(2,8,33,11,wood);r(2,8,33,2,pale);r(2,19,33,3,dark);r(3,22,4,4,ink);r(29,22,5,4,ink);
+    r(27,12,7,8,"#d0a271");r(28,13,5,2,pale);r(29,16,2,1,dark);
+    const screen=job==="creative"?"#b4abc7":job==="research"?"#8cad9c":job==="leader"?"#aabfd2":"#8ca8b3";
+    r(3,0,19,12,ink);r(5,2,15,8,screen);r(6,3,9,1,"#dceddf");r(6,5,12,1,"#e4e6cf");r(6,7,7,1,"#cbdad6");r(10,12,5,2,ink);r(7,14,11,1,ink);
+    r(4,16,15,4,ink);r(5,16,13,2,cream);r(7,17,9,1,"#bfb8a2");
+    if(job==="research"){r(23,11,7,8,cream);r(24,12,5,1,"#829387");r(24,14,4,1,"#a89c86");r(24,16,5,1,"#b0a48d");}
+    else if(job==="creative"){r(24,10,10,7,ink);r(25,11,8,5,"#e9c1c8");r(26,12,2,2,"#b98cb7");r(30,12,2,2,"#829e9a");}
+    else {r(24,10,6,6,ink);r(25,11,4,4,"#e7dfc5");r(30,11,2,3,ink);r(26,12,2,2,"#a87159");}
+    desk.append(svg);return desk;
   }
 
   // Original side/back sprite artwork. Left/right share a proper side view,
@@ -1398,7 +1435,7 @@
   function updateTownCharacter(entry,role,now){
     const observed=liveState(role,now);
     entry.role=role;
-    if(observed.key==="blocked"&&entry.roaming)townReset(entry);
+    if(observed.key==="blocked"&&(entry.roaming||entry.card.classList.contains("town-returning")))townReset(entry);
     if(entry.card.dataset.status!==observed.key)entry.card.dataset.status=observed.key;
     if(entry.station.dataset.status!==observed.key)entry.station.dataset.status=observed.key;
     const label=role.name+"、"+role.role+"、"+observed.label+"。タップでプロフィール。ドラッグは演出で、離すと持ち場へ戻ります。";
