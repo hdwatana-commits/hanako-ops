@@ -578,7 +578,8 @@
     selectedRole=roleKey(role);
     if(opener)roleDetailOpener=opener;
     if(signature!==roleDetailSignature){
-      const previousScroll=dialog.scrollTop||0;
+      const scrollBox=$("role-dialog-identity")?body:dialog;
+      const previousScroll=scrollBox.scrollTop||0;
       roleDetailSignature=signature;
       const sprite=pixelPortrait(role);
       const head=el("div","","role-modal-head"), who=el("div","","role-modal-who");
@@ -618,10 +619,12 @@
         }
       }else facts.append(el("p","この日付の本人担当として紐づく業務メモ・作業ログ・タスク詳細は未登録です。","minor"));
       const disclaimer=el("p","プロフィールと語り口は演出です。業務の内容と状態は選択日の実記録から表示し、予定と成果を区別しています。","role-modal-note");
-      body.replaceChildren(head,bio,talk,facts,disclaimer);
+      const identity=$("role-dialog-identity");
+      if(identity){identity.replaceChildren(head);body.replaceChildren(bio,talk,facts,disclaimer);}
+      else body.replaceChildren(head,bio,talk,facts,disclaimer);
       const accent=pixelTeams[role.team]?.[1]||"#d9c9ea";
       dialog.style.setProperty("--profile-accent",accent);
-      dialog.scrollTop=previousScroll;
+      scrollBox.scrollTop=previousScroll;
     }
     if(!dialog.open&&!dialog.hasAttribute("open")){
       dialog.hidden=false;
@@ -633,7 +636,8 @@
   function finishRoleDetail() {
     const dialog=$("live-detail"),opener=roleDetailOpener;
     selectedRole="";roleDetailSignature="";roleDetailOpener=null;
-    dialog.hidden=true;$("live-detail-body").replaceChildren();
+    dialog.hidden=true;$("role-dialog-identity")?.replaceChildren();
+    $("live-detail-body").replaceChildren();$("live-detail-body").scrollTop=0;
     if(opener?.isConnected)opener.focus?.({preventScroll:true});
   }
   function closeRoleDetail() {
