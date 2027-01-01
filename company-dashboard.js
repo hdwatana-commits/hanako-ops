@@ -280,7 +280,8 @@
       r(12,22,6,2,light);r(13,24,4,3,light);
       if(p.hat==="chef"||name==="ツムギ"){r(11,23,8,5,white);r(12,23,1,4,coat);r(17,23,1,4,coat);}
       if(["アオイ","スミレ","アカネ","ミドリ"].includes(name)){r(11,26,8,1,"#f5cc73");r(14,25,2,2,white);}
-      r(9,28,5,2,ink);r(16,28,5,2,ink);r(10,28,3,1,coat);r(17,28,3,1,coat);
+      layer=group("town-step-foot town-step-foot-a");r(9,28,5,2,ink);r(10,28,3,1,coat);
+      layer=group("town-step-foot town-step-foot-b");r(16,28,5,2,ink);r(17,28,3,1,coat);layer=walk;
       const extra=group("pixel-eyes");layer=extra;
       r(10,13,2,3,ink);r(19,13,2,3,ink);r(10,13,1,1,"#fff");r(19,13,1,1,"#fff");
       layer=walk;
@@ -1069,14 +1070,16 @@
     townClearRoute(entry);entry.paused=false;entry.held=false;
     entry.card.classList.remove("town-roaming","town-returning","town-frozen","town-dragging");
     entry.station.classList.remove("town-raised");
-    townOffset(entry,0,0);entry.card.style.setProperty("--drag-x","0px");entry.card.style.setProperty("--drag-y","0px");
+    townOffset(entry,0,0);entry.card.style.setProperty("--drag-x","0px");entry.card.style.setProperty("--drag-y","0px");entry.card.dataset.direction="front";
   }
   function townReturn(entry){
     townClearRoute(entry);entry.paused=false;
+    const a=entry.card.getBoundingClientRect(),b=entry.station.getBoundingClientRect();
+    townDirection(entry,(b.left+b.right-a.left-a.right)/2,(b.top+b.bottom-a.top-a.bottom)/2);
     entry.card.classList.remove("town-roaming","town-frozen","town-dragging");
     entry.card.classList.add("town-returning");entry.station.classList.add("town-raised");
     townOffset(entry,0,0);entry.card.style.setProperty("--drag-x","0px");entry.card.style.setProperty("--drag-y","0px");
-    entry.routeTimer=window.setTimeout(()=>{entry.routeTimer=null;entry.card.classList.remove("town-returning");entry.station.classList.remove("town-raised");},560);
+    entry.routeTimer=window.setTimeout(()=>{entry.routeTimer=null;entry.card.classList.remove("town-returning");entry.station.classList.remove("town-raised");entry.card.dataset.direction="front";},560);
   }
   function stopTownWalks(){
     for(const entry of townCards.values())townReset(entry);
@@ -1103,7 +1106,7 @@
       if(!entry.roaming||entry.held||entry.card.dataset.status==="blocked"||mode!=="town"||document.hidden||motionPreference?.matches&&!motionOverride){if(!entry.held)townReset(entry);return;}
       if(step>=points.length){townReset(entry);return;}
       const [x,y]=points[step++],dx=(x-prior[0])*bounds.width/100,dy=(y-prior[1])*bounds.height/100;
-      entry.card.style.setProperty("--face",dx<0?"-1":"1");
+      townDirection(entry,dx,dy);
       const duration=Math.max(.42,Math.hypot(dx,dy)/(mobile?38:58));
       entry.card.style.setProperty("--walk-time",duration+"s");
       townOffset(entry,(x-hx)*bounds.width/100,(y-hy)*bounds.height/100);
@@ -1125,7 +1128,7 @@
     }
   }
   function bindTownCharacter(button,onActivate){
-    let pointer=null,moved=false,suppressClick=false,startX=0,startY=0,bounds=null,home=null;
+    let pointer=null,moved=false,suppressClick=false,startX=0,startY=0,lastX=0,lastY=0,bounds=null,home=null;
     const entry=townCards.get(button.dataset.name);
     function finish(event){
       if(pointer===null||pointer!==event.pointerId)return;
@@ -1141,7 +1144,7 @@
       // Freeze the selected sprite where it is, not back at its original desk.
       townFreeze(entry);entry.held=true;townTouchCount++;
       for(const other of townCards.values())if(other!==entry&&other.roaming){townFreeze(other);other.paused=true;}
-      suppressClick=false;pointer=event.pointerId;moved=false;startX=event.clientX;startY=event.clientY;
+      suppressClick=false;pointer=event.pointerId;moved=false;startX=lastX=event.clientX;startY=lastY=event.clientY;
       bounds=$("town-map").getBoundingClientRect();home=button.getBoundingClientRect();
       try{button.setPointerCapture?.(pointer);}catch{}
     });
@@ -1150,6 +1153,7 @@
       const dx=event.clientX-startX,dy=event.clientY-startY;
       if(!moved&&Math.hypot(dx,dy)<7)return;
       if(!moved){moved=true;button.classList.add("town-dragging");entry.station.classList.add("town-raised");}
+      townDirection(entry,event.clientX-lastX,event.clientY-lastY);lastX=event.clientX;lastY=event.clientY;
       if(event.cancelable)event.preventDefault();
       const x=Math.max(bounds.left-home.left+3,Math.min(dx,bounds.right-home.right-3));
       const y=Math.max(bounds.top-home.top+3,Math.min(dy,bounds.bottom-home.bottom-3));
@@ -1170,6 +1174,161 @@
     desk.append(el("i","","town-monitor"),el("i","","town-keyboard"),el("i","","town-mug"),el("i","","town-notebook"));
     return desk;
   }
+
+  // Original side/back sprite artwork. Left/right share a proper side view,
+  // never a mirrored front view. The command room and profiles stay frontal.
+  function townFacingPortrait(role,direction){
+    if(direction==="front")return role?pixelPortrait(role,"span"):hanaSeated();
+    const icon=el("span","","pixel-avatar town-direction-art"+(role?.name==="トモ"?" pixel-cloud":""));
+    icon.setAttribute("aria-hidden","true");icon.dataset.person=role?.name||"ハナ社長";
+    const rear=direction==="back",left=direction==="left",p=role?pixelStaff[role.name]:null;
+    const svg=pxNode("svg",{viewBox:role?"0 0 30 32":"0 0 56 40","shape-rendering":"crispEdges","focusable":"false","aria-hidden":"true"});
+    const root=pxNode("g",left?{transform:role?"translate(30 0) scale(-1 1)":"translate(56 0) scale(-1 1)"}:{});
+    svg.append(root);let layer=root;
+    const ink="#413341",skin="#f9d4aa",shade="#dd9f80",white="#fff9e6",hair=p?.hair||"#65463f",coat=p?.coat||"#d8889a",light=p?.light||"#fff0d9";
+    const r=(x,y,w,h,c)=>layer.append(pxNode("rect",{x,y,width:w,height:h,fill:c}));
+    const path=(d,c)=>layer.append(pxNode("path",{d,fill:c}));
+    const star=(x,y,c)=>{r(x+1,y,1,3,c);r(x,y+1,3,1,c);};
+    const group=cls=>{const g=pxNode("g",{class:cls});root.append(g);return g;};
+    if(!role){
+      // The seated president retains her velvet chair and brown ribbon.
+      if(rear){
+        path("M14 3H42V6H46V28H43V34H13V28H10V6H14Z",ink);
+        r(14,5,28,25,"#a75d75");r(16,7,24,19,"#d8889a");r(17,8,22,3,"#efb2bc");
+        path("M19 6H37V10H40V23H36V26H20V23H16V11H19Z",ink);
+        path("M20 7H36V11H38V22H35V25H21V22H18V12H20Z",hair);
+        r(23,9,3,14,"#957065");r(30,12,3,11,"#957065");r(21,22,13,3,coat);r(26,21,4,5,light);
+        r(14,27,28,5,"#a75d75");r(25,32,6,5,ink);r(19,37,18,2,ink);
+      }else{
+        path("M13 4H27V7H30V25H40V29H35V33H13Z",ink);r(15,6,12,22,"#a75d75");r(17,8,5,17,"#d8889a");r(14,28,23,4,"#d8889a");
+        path("M20 7H35V10H38V14H40V21H36V26H23V24H19V10H20Z",ink);
+        path("M21 8H34V11H36V14H38V20H34V23H24V22H21Z",hair);
+        path("M31 12H36V16H39V20H36V23H30V20H28V15H31Z",skin);r(35,16,2,3,ink);r(36,20,2,1,"#e99c98");
+        r(22,15,4,9,"#957065");r(22,21,3,4,"#d8889a");r(24,24,4,3,light);
+        path("M26 24H34V28H40V31H35V35H28V32H23V27Z",ink);r(26,25,7,5,"#d8889a");r(33,28,5,3,light);
+        r(35,32,4,3,skin);r(35,35,7,2,ink);r(22,32,4,5,ink);r(18,37,14,2,ink);
+      }
+      icon.append(svg);return icon;
+    }
+    r(6,29,18,2,"#9b819333");
+    if(p.kind==="cloud"){
+      if(rear){
+        path("M9 7H12V4H19V6H22V9H25V12H28V21H25V24H5V22H2V15H4V11H7V9H9Z",ink);
+        path("M10 8H13V5H18V7H21V10H24V13H27V20H24V23H6V21H3V16H5V12H8V10H10Z","#f9fdff");
+        path("M3 18H7V20H24V18H27V20H24V23H6V21H3Z","#b8dbed");r(10,10,9,2,"#e3f0fa");r(13,13,4,2,"#d7ebf7");
+        r(8,24,14,3,coat);r(12,25,6,2,light);r(13,27,4,2,ink);star(5,6,"#b9d9f3");star(24,5,"#e9bd60");
+      }else{
+        path("M8 8H11V5H17V7H21V10H24V14H28V21H25V24H7V22H3V16H5V11H8Z",ink);
+        path("M9 9H12V6H16V8H20V11H23V15H27V20H24V23H8V21H4V17H6V12H9Z","#f9fdff");
+        r(8,20,16,3,"#b8dbed");r(20,13,2,3,ink);r(22,17,3,1,"#f4a9b9");r(24,19,2,1,ink);
+        r(10,24,11,3,coat);r(14,25,5,2,light);r(15,27,3,2,"#f5cb55");star(5,5,"#b9d9f3");star(25,8,"#e9bd60");
+      }
+      icon.append(svg);return icon;
+    }
+    const kind=p.kind||"human",human=kind==="human",style=p.style||"short";
+    // Coats, collars, apron ties and alternating boots; rear view never has a face.
+    if(rear){
+      path("M10 21H20V22H23V27H21V29H9V27H7V22H10Z",ink);
+      path("M11 22H19V23H22V26H20V28H10V26H8V23H11Z",coat);
+      r(12,22,6,2,light);r(14,24,2,4,light);
+      if(p.hat==="chef"||p.hat==="scarf"){r(10,25,10,1,white);r(14,24,2,3,white);r(10,26,4,1,white);r(16,26,4,1,white);}
+    }else{
+      path("M11 21H19V22H21V25H23V28H20V29H10V27H8V23H11Z",ink);
+      path("M12 22H18V23H20V26H21V27H19V28H11V26H9V24H12Z",coat);r(17,23,3,4,light);r(11,24,3,4,coat);r(20,25,2,1,skin);
+      if(p.hat==="chef"||p.hat==="scarf")r(18,23,2,5,white);
+    }
+    // Foot pairs are separate groups, stepped in opposite phases by CSS.
+    layer=group("town-step-foot town-step-foot-a");r(rear?9:10,28,5,2,ink);r(rear?10:11,28,3,1,coat);
+    layer=group("town-step-foot town-step-foot-b");r(rear?16:16,28,5,2,ink);r(17,28,3,1,coat);
+    layer=root;
+    if(human){
+      if(rear){
+        path("M9 4H21V6H24V9H25V17H23V21H20V22H10V20H7V17H5V9H7V6H9Z",ink);
+        path("M9 6H21V8H23V10H24V17H22V20H19V21H11V19H8V16H6V10H8V7Z",hair);
+        r(10,8,2,8,light+"55");r(13,7,2,11,light+"33");r(19,8,2,10,ink+"44");
+        if(["long","side","pony","braid","twin"].includes(style)){r(7,16,5,8,ink);r(8,17,3,7,hair);r(20,16,5,8,ink);r(21,17,3,7,hair);r(10,20,12,3,hair);}
+        if(style==="pony"){r(21,12,6,12,ink);r(22,13,4,10,hair);r(21,12,5,2,light);}
+        if(style==="twin"){r(4,12,4,13,ink);r(5,13,2,11,hair);r(22,12,4,13,ink);r(23,13,2,11,hair);r(5,15,2,2,light);r(23,15,2,2,light);}
+        if(style==="braid"){r(20,12,5,14,ink);for(let i=0;i<4;i++)r(21+(i%2),13+i*3,3,2,hair);r(21,25,3,2,light);}
+        if(style==="side"){r(4,13,5,12,ink);r(5,14,3,10,hair);}
+      }else{
+        // Right-facing side silhouette: back of skull, forehead, nose, chin.
+        path("M10 4H20V6H23V9H25V13H27V17H24V20H20V22H12V20H8V17H6V9H8V6H10Z",ink);
+        path("M10 7H20V9H22V13H25V16H23V19H20V20H12V18H9V16H7V10H9Z",skin);
+        path("M10 5H20V7H23V10H20V11H18V14H15V18H10V17H7V9H9Z",hair);
+        r(9,8,2,7,light+"55");r(14,8,1,7,light+"33");r(21,13,2,3,ink);r(21,13,1,1,white);r(22,17,2,1,"#e99c98");r(24,16,2,1,shade);
+        r(15,15,2,3,shade);
+        if(["long","side","pony","braid","twin"].includes(style)){r(6,15,6,9,ink);r(7,16,4,7,hair);}
+        if(style==="pony"){r(3,11,6,13,ink);r(4,12,4,11,hair);r(7,12,3,2,light);}
+        if(style==="twin"){r(4,11,5,14,ink);r(5,12,3,12,hair);r(5,16,3,2,light);r(12,17,3,7,hair);}
+        if(style==="braid"){r(4,14,5,12,ink);for(let i=0;i<4;i++)r(5+i%2,14+i*3,3,2,hair);r(5,25,3,2,light);}
+        if(style==="bob")r(7,11,4,8,hair);
+        if(style==="side"){r(10,14,4,10,ink);r(11,15,2,8,hair);}
+      }
+      if(style==="bun"){r(9,1,8,6,ink);r(10,2,6,4,hair);}
+      if(style==="spike"){r(9,2,2,4,hair);r(13,1,3,5,hair);r(18,3,3,4,hair);}
+    }else{
+      // Animal silhouette: different ears, beak/muzzle and back tail.
+      if(kind==="rabbit"){r(7,0,5,12,ink);r(8,1,3,10,hair);r(rear?18:13,0,5,12,ink);r(rear?19:14,1,3,10,hair);if(!rear)r(15,2,1,7,"#f5c8ca");}
+      if(["fox","cat","owl"].includes(kind)){path("M6 3H10V6H13V10H6Z",ink);r(7,4,2,5,hair);path(rear?"M24 3H20V6H17V10H24Z":"M16 3H20V6H23V10H16Z",ink);r(rear?21:18,5,2,4,hair);}
+      if(kind==="bear"){r(5,5,7,7,ink);r(6,6,5,5,hair);r(rear?19:15,5,7,7,ink);r(rear?20:16,6,5,5,hair);}
+      if(kind==="bird"){r(12,2,3,5,hair);r(15,4,4,4,hair);}
+      const silhouette=rear?"M9 5H21V7H24V10H25V17H23V20H20V22H10V20H7V17H5V10H7V7H9Z":"M9 5H20V7H23V10H25V13H28V17H24V20H20V22H11V20H7V17H5V10H7V7H9Z";
+      path(silhouette,ink);path(rear?"M9 6H21V8H23V11H24V16H22V19H19V21H11V19H8V16H6V11H8V8H9Z":"M9 6H20V8H22V11H24V14H27V16H23V19H19V21H11V19H8V16H6V11H8V8H9Z",hair);
+      if(rear){r(11,9,2,8,light+"77");r(16,10,2,7,light+"44");
+        if(kind==="fox"||kind==="cat"){path("M22 22H25V18H28V24H26V27H22Z",ink);r(23,22,3,4,hair);if(kind==="fox")r(26,19,1,4,white);}
+        if(kind==="rabbit"||kind==="bear"){r(13,25,5,4,ink);r(14,26,3,2,light);}
+        if(kind==="bird"||kind==="owl"){r(11,24,8,4,ink);r(12,25,6,2,light);}
+      }else{
+        if(kind==="fox"){path("M17 14H22V15H27V16H23V19H19V20H15Z",white);}
+        else if(kind==="owl"){r(17,10,6,8,light);r(24,15,4,2,"#e58d36");}
+        else if(kind==="bird"){r(17,15,7,4,light);r(24,14,4,3,"#e58d36");}
+        else{r(20,15,7,4,white);}
+        r(21,12,2,3,ink);r(21,12,1,1,white);r(23,16,2,1,"#e99c98");r(26,15,1,2,ink);
+        if(kind==="fox"||kind==="cat"){r(3,21,4,5,ink);r(4,22,3,3,hair);if(kind==="fox")r(3,21,2,2,white);}
+      }
+    }
+    // Direction-aware accessories retain the existing character palette and motif.
+    switch(p.hat){
+      case "glasses":if(!rear){r(17,12,7,1,ink);r(18,13,1,4,ink);r(23,13,1,4,ink);r(18,17,6,1,ink);r(11,13,7,1,ink);}else{r(6,12,3,1,ink);r(22,12,3,1,ink);}break;
+      case "beret":path("M6 7V5H10V3H23V5H25V9H6Z",ink);r(8,5,16,3,coat);r(15,2,3,1,ink);break;
+      case "flower":star(rear?8:10,5,"#f5b2c8");star(rear?10:12,3,"#f3c474");break;
+      case "ribbon":case "bow":{const x=rear?15:8;r(x-4,3,4,5,ink);r(x+1,3,4,5,ink);r(x-3,4,3,3,light);r(x+1,4,3,3,light);r(x,5,1,2,coat);break;}
+      case "cap":path(rear?"M7 7V4H10V2H22V5H24V8H7Z":"M7 7V4H10V2H22V5H24V8H28V10H18V8H7Z",ink);r(8,5,14,3,coat);r(11,3,10,3,light);if(!rear)r(18,8,9,1,coat);break;
+      case "heart":path("M9 4H12V3H15V6H14V8H12V10H10V8H8V6H9Z",ink);r(10,5,2,3,"#f7a5b9");r(12,4,2,3,"#f7a5b9");break;
+      case "chef":path("M7 8V4H5V1H9V0H13V2H16V0H20V2H24V5H22V9H7Z",ink);path("M8 7V4H6V2H10V1H12V3H17V1H19V3H23V5H21V8H8Z",white);r(9,7,12,1,light);break;
+      case "scarf":r(7,8,15,2,light);r(rear?19:8,9,3,6,coat);break;
+      case "headset":r(7,8,16,2,ink);r(7,11,4,6,ink);r(8,12,2,4,light);if(rear){r(21,11,4,6,ink);r(22,12,2,4,light);}else{r(10,17,9,1,ink);r(18,18,4,1,ink);}break;
+      case "leaf":path("M8 2H13V6H11V8H7V5H8Z",ink);r(9,3,3,3,light);break;
+      case "star":star(9,4,"#eebc57");star(11,2,white);break;
+      case "sun":star(9,3,"#f4bd61");r(10,4,3,3,light);star(13,7,"#ffd18a");break;
+      case "crown":path("M8 2H10V4H14V1H17V4H21V2H23V8H8Z",ink);path("M9 3H10V5H15V2H16V5H22V7H9Z","#e8b655");r(15,5,2,2,light);break;
+      case "moon":path("M9 2H13V4H11V7H14V9H10V8H8V4H9Z","#f1ca64");break;
+      case "spark":star(9,3,"#f4cf68");star(12,8,light);break;
+      case "band":r(7,9,16,2,light);if(rear)r(13,9,4,2,coat);else r(20,8,3,3,coat);break;
+    }
+    // The tool appears held at the near side or from behind, with its own shape.
+    layer=group("pixel-tool");const x=rear?4:22,paper="#fff8dc";
+    switch(p.prop){
+      case "chart":r(x,21,8,9,ink);r(x+1,22,6,6,paper);r(x+2,25,1,2,coat);r(x+4,24,1,3,"#4a9d8b");r(x+6,23,1,4,"#de8f55");break;
+      case "palette":r(x,22,8,6,ink);r(x+1,23,6,4,paper);r(x+2,23,2,1,"#e38fa5");r(x+4,25,2,1,"#7fbc8c");break;
+      case "bag":r(x+2,20,5,3,ink);r(x,23,8,7,ink);r(x+1,24,6,5,light);r(x+3,25,2,2,coat);break;
+      case "mail":r(x,22,8,6,ink);r(x+1,23,6,4,paper);r(x+2,24,4,1,coat);r(x+3,25,2,1,coat);break;
+      case "book":r(x,21,8,8,ink);r(x+1,22,3,6,paper);r(x+4,22,3,6,light);r(x+4,22,1,6,coat);break;
+      case "lens":r(x+1,20,6,7,ink);r(x+2,21,4,5,"#aee3eb");r(x+3,22,2,1,white);r(x+6,26,2,3,coat);break;
+      case "pen":r(x+5,19,2,10,ink);r(x+5,19,1,7,light);r(x,25,4,5,paper);r(x+1,26,2,1,coat);break;
+      case "camera":r(x,22,8,7,ink);r(x+1,23,6,5,coat);r(x+3,21,3,2,ink);r(x+3,24,4,4,ink);r(x+4,25,2,2,"#acdce6");break;
+      case "spoon":r(x+5,18,3,5,ink);r(x+6,19,1,3,"#d7ae73");r(x+6,23,1,7,ink);break;
+      case "speech":r(x,20,8,7,ink);r(x+1,21,6,5,paper);r(x+2,27,2,2,ink);for(let i=0;i<3;i++)r(x+2+i*2,23,1,1,coat);break;
+      case "bottle":r(x+2,19,3,3,ink);r(x,22,7,8,ink);r(x+1,23,5,6,light);r(x+2,25,3,2,paper);break;
+      case "bowl":r(x,23,8,2,ink);r(x+1,25,6,3,ink);r(x+2,28,4,1,ink);r(x+1,24,6,1,"#f7cb77");r(x+2,25,4,2,"#e79c52");r(x+2,21,1,2,white);r(x+5,20,1,3,white);break;
+    }
+    icon.append(svg);return icon;
+  }
+  function townDirection(entry,dx,dy){
+    if(Math.abs(dx)+Math.abs(dy)<1)return;
+    entry.card.dataset.direction=Math.abs(dx)>Math.abs(dy)?(dx<0?"left":"right"):(dy<0?"back":"front");
+  }
   function townStation(role,index){
     const name=role?.name||"ハナ社長",job=townJob(role);
     const station=el("div","","town-station");
@@ -1182,7 +1341,12 @@
     card.style.setProperty("--town-cycle",(7.5+index%5*.75)+"s");
     card.style.setProperty("--town-dir",index%2?"-1":"1");
     const walk=el("span","","town-traveler"),sprite=el("span","","town-sprite");
-    sprite.append(role?pixelPortrait(role,"span"):hanaSeated());walk.append(sprite,el("i","","town-glint"));
+    card.dataset.direction="front";
+    for(const direction of ["front","back","left","right"]){
+      const facing=el("span","","town-facing town-facing-"+direction);
+      facing.dataset.direction=direction;facing.append(townFacingPortrait(role,direction));sprite.append(facing);
+    }
+    walk.append(sprite,el("i","","town-glint"));
     const tag=el("span","","town-nameplate"),signal=el("i","","town-status-dot");
     tag.append(signal,el("span",name,"town-name"));
     card.append(walk,tag);
