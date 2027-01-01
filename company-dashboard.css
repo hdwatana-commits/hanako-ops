@@ -635,3 +635,16 @@ nav{position:fixed;z-index:5;bottom:0;left:0;right:0;display:flex;background:#ff
 }
 
 @media(min-width:721px) and (max-height:745px){.town-person{--town-sprite-size:27px}.town-person[data-job="president"]{--town-sprite-size:43px}.town-room-header{padding:1px 3px}.town-stations{gap:1px 3px}}
+
+/* Profile picker: a fixed, reachable footer; no underlying map changes. */
+.role-dialog .profile-pagination{flex:none;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:7px;padding:5px 10px;background:#fff7e5;border-top:1px solid #d7bbbe;box-shadow:0 -2px 3px #60475612}
+.profile-pagination button{min-width:0;min-height:44px;padding:5px 3px;border:2px solid #b48b9b;border-radius:3px;background:#fffdf3;color:#75475e;font-size:12px;font-weight:800;line-height:1.25;box-shadow:1px 2px #71526020;white-space:nowrap}
+.profile-pagination button:active{transform:translateY(1px);box-shadow:none;background:#fae2e8}
+.profile-pagination button:focus-visible{outline:2px solid #8b3f60;outline-offset:1px}
+#profile-position{font:800 11px/1.2 ui-monospace,monospace;white-space:nowrap;letter-spacing:.05em;color:#795269;text-align:center}
+.role-dialog .shared-ceo-head .ceo-pixel{width:75px;height:54px;flex:none}
+.role-dialog .shared-ceo-bio{font-size:13px;line-height:1.6;margin:0 0 8px}
+.role-dialog .shared-ceo-speech{padding:8px 9px}
+.role-dialog .shared-ceo-comment{font-size:13px;font-weight:700;line-height:1.55;margin:0 0 7px}
+.role-dialog .shared-ceo-next{display:block;margin-left:auto;min-height:44px;padding:5px 9px;border:2px solid #a96d8c;border-radius:2px;background:#fff9f0;color:#784665;font-size:12px}
+@media(max-width:370px){.role-dialog .profile-pagination{gap:4px;padding:4px 7px}.profile-pagination button{font-size:11px}#profile-position{font-size:10px}}
