@@ -76,7 +76,10 @@ export function replyFormatIssue(text,max,nickname='',comment='',post=''){
     ? withoutNickname.replace(/(GIF\s*検索(?:欄)?(?:から|で|に|を開いて|して)?[、, 　]*)「@hanako47258」(?=って|と|を|で|と入力|を入力)/iu,'$1検索語')
     : withoutNickname;
   if(/```|[@＠]|(?:〇|○|◯|×|X){2,}/u.test(checked)||/\S+(?:さん|くん|君|ちゃん|様)/u.test(addressText))return '形式・呼びかけ';
-  const contactText=withoutEnglishMeetingGreeting(text).replace(/忘年会|新年会|飲み会|発表会|演奏会|音楽会|運動会/gu,'');
+  // A general observation about trust is not a request to meet the commenter.
+  const contactText=withoutEnglishMeetingGreeting(text)
+    .replace(/人に出会う(?=の(?:は|って)(?:本当に|なかなか|そう)?(?:難しい|むずかしい|簡単じゃない|簡単ではない))/gu,'人を見つける')
+    .replace(/忘年会|新年会|飲み会|発表会|演奏会|音楽会|運動会/gu,'');
   if(/会[うえいお]|逢|デート|電話|通話|連絡先|待ち合わせ|(?<![a-z])(?:DM|LINE)(?![a-z])|\b(?:meet|meeting|date|call|phone|whatsapp|telegram)\b|见面|見面|전화|만나|迎えに(?:来て|きて|来てもら|きてもら|行こ|いこ)|(?:八百屋|店|駅|改札|公園|家).{0,10}(?:待って(?:る|て)|待つ)/iu.test(contactText))return '対面・連絡に関する禁止表現';
   return '';
 }

@@ -1,6 +1,22 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {replyFormatIssue,threadChoiceReply,verifiedOwnerReply} from '../reply-validation.mjs';
+import {hasInstagramPromotion,wrongInstagramReply} from '../reply-rules.mjs';
+test('接続できなかった感想とInstagramへの誘導を区別する',()=>{
+ const empathy='インスタ全然繋がらなくて困っちゃったよね。';
+ assert.equal(hasInstagramPromotion(empathy),false);
+ assert.equal(wrongInstagramReply('Instagramにアクセスできなかったんだね🥲',false),false);
+ for(const tail of ['インスタも見に来てね','プロフィールから見てね',' https://www.instagram.com/hanako47258/',' @hanako47258']){
+  assert.equal(wrongInstagramReply(empathy+tail,false),true);
+ }
+});
+test('心を許せる人についての共感を認め、対面や直接連絡の提案は保留する',()=>{
+ const empathy='心から安心できる人に出会うのは本当に難しいよね。';
+ assert.equal(replyFormatIssue(empathy,180),'');
+ for(const t of [empathy+'私と会おう','二人で会いたいね',empathy+'電話しよう','渋谷で出会えるかも']){
+  assert.equal(replyFormatIssue(t,180),'対面・連絡に関する禁止表現');
+ }
+});
 test('人数の変化と個人への呼びかけを区別する',()=>{
  const comment='フォロワーさんは増えたけど、馴染みさんが増えたのかな？';
  const answer='フォロワーさんが増えても、初めての人に届くかは別だね。\n馴染みさんが増えたのもうれしいな☺️';

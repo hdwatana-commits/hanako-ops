@@ -39,7 +39,7 @@ export function isEmojiOnly(value) {
   if(!text)return false;
   // Recognize a small set of eye-mouth-eye faces, never arbitrary Latin letters.
   if(/^[oOｏＯ][（(][＾^][oOｏＯ][＾^][)）][oOｏＯ]$/u.test(text))return true;
-  const withoutFaces=text.replace(/[（(]\s*i[_＿]i\s*[)）]|T[_﹏︿.\-]T|Q[_﹏︿.\-]Q|\^[_oO\-]\^|-_-|>[_\-]<|;[_\-];/gu,'');
+  const withoutFaces=text.replace(/[（(][*＊]?≧[▽∇∀]≦[*＊]?[)）][bｂ]?|[（(]\s*i[_＿]i\s*[)）]|T[_﹏︿.\-]T|Q[_﹏︿.\-]Q|\^[_oO\-]\^|-_-|>[_\-]<|;[_\-];/gu,'');
   if(withoutFaces!==text){
     const rest=withoutFaces.replace(/[\s()（）\[\]{}\\\/＼／|~〜…･・^*+\-=.,:;!?！？'"`´＾ー￣＿─━┌┐└┘┏┓┗┛▓▒░█]/gu,'');
     return !rest||isEmojiOnly(rest);
@@ -194,6 +194,13 @@ export function reduceAhiOpening(text,commentId){
  return value.replace(/^あひ[っッ][\p{P}\p{S}\p{M}\s\u200d]*/u,'').trimStart()||'💕';
 }
 export const INSTAGRAM_URL='https://www.instagram.com/hanako47258/';
-export function hasInstagramPromotion(text){return /instagram|インスタ|hanako47258\s*(?:の)?\s*(?:IG|ig)|\bIG\b/iu.test(String(text||''));}
+export function hasInstagramPromotion(text){
+  const value=String(text||'');
+  const mention=/instagram|インスタ|hanako47258\s*(?:の)?\s*(?:IG|ig)|\bIG\b/iu;
+  if(!mention.test(value))return false;
+  // Acknowledging an outage alone does not advertise the account.
+  if(/https?:|www\.|[＠@]|プロフィール|リンク|フォロー|見に|見て|チェック|来てね|アクセスして|検索|誘導|ストーリー|ハイライト|アカウント/iu.test(value))return true;
+  return mention.test(value.replace(/(?:インスタ(?:グラム)?|Instagram)(?:が|は|に|も)?[、, 　]*(?:全然|なかなか)?(?:繋がらなかった|つながらなかった|繋がらなくて|つながらなくて|アクセスできなかった|アクセスできなくて|開けなかった|開けなくて)/giu,''));
+}
 export function wrongInstagramReply(text,allowed){const value=String(text||'');return hasInstagramPromotion(value)&&(!allowed||!value.includes(INSTAGRAM_URL)||[...value.matchAll(/https?:\/\/[^\s♡♥💕☺️😊🥰。！!]+/gu)].some(m=>m[0]!==INSTAGRAM_URL));}
 
