@@ -109,16 +109,165 @@
       return card;
     }):[empty("タスク実行記録が未登録です。")]));
   }
-  function robotFor(role, tag="div") {
-    const colors=["rose","lavender","peach","mint","blue","gold"];
-    const source=text(role.team)+text(role.name);
-    const pick=Array.from(source).reduce((n,c)=>n+c.codePointAt(0),0)%colors.length;
-    const icon=el(tag,"","robot-icon "+colors[pick]);
+  // Original 16-bit-inspired, grid-aligned sprites. Each named staff member
+  // has a dedicated silhouette, wardrobe and job-related prop. No external art.
+  const pixelStaff={
+    "トモ": {kind:"cloud",hair:"#c3dcf4",coat:"#6f91cd",light:"#c1dcfa",prop:"star",title:"雲の指揮者"},
+    "シオン":{hair:"#394e71",coat:"#4b789e",light:"#80c4e4",style:"short",hat:"glasses",prop:"chart",title:"データ博士"},
+    "イロハ":{hair:"#7a3d79",coat:"#9468bc",light:"#d7aae4",style:"side",hat:"beret",prop:"palette",title:"アートディレクター"},
+    "アヤメ":{hair:"#57324f",coat:"#ac6289",light:"#f3b6cb",style:"long",hat:"flower",prop:"bag",title:"お買い物案内人"},
+    "コハク":{kind:"fox",hair:"#be762e",coat:"#ad7350",light:"#ffd99a",prop:"mail",title:"お返事きつね"},
+    "アオイ":{hair:"#704461",coat:"#ae507e",light:"#f6c2d9",style:"bob",hat:"ribbon",prop:"book",title:"スタイル編集長"},
+    "セナ":{hair:"#af693f",coat:"#cf8d79",light:"#f9c4b4",style:"pony",hat:"cap",prop:"lens",title:"トレンド探偵"},
+    "ユイ":{hair:"#5c405c",coat:"#8e4974",light:"#e3a6c8",style:"twin",hat:"bow",prop:"pen",title:"ことばのデザイナー"},
+    "リン":{hair:"#8d5d4f",coat:"#c36c84",light:"#ffd1ce",style:"long",hat:"heart",prop:"camera",title:"コーデ写真家"},
+    "ミドリ":{hair:"#3e634c",coat:"#4c8560",light:"#acd2a5",style:"bun",hat:"chef",prop:"spoon",title:"キッチン料理長"},
+    "ナギ":{kind:"owl",hair:"#646a44",coat:"#89935e",light:"#dceab3",prop:"lens",title:"整理整頓の調査員"},
+    "ツムギ":{hair:"#786141",coat:"#6b956c",light:"#d1e4ac",style:"braid",hat:"scarf",prop:"pen",title:"台所メモ職人"},
+    "コト":{hair:"#3e6665",coat:"#508d7e",light:"#9ad7bf",style:"short",hat:"headset",prop:"speech",title:"暮らしの聞き役"},
+    "マナ":{hair:"#83653d",coat:"#69975d",light:"#d4e692",style:"bob",hat:"leaf",prop:"camera",title:"キッチン写真家"},
+    "コハル":{kind:"bear",hair:"#a86738",coat:"#ce8747",light:"#ffd6a4",prop:"book",title:"育児メモのくま先生"},
+    "ヒナ":{kind:"bird",hair:"#d99438",coat:"#d68a47",light:"#ffe4a0",prop:"lens",title:"ひよこ研究員"},
+    "ノノ":{hair:"#b4724c",coat:"#ce875b",light:"#ffd3aa",style:"twin",hat:"star",prop:"pen",title:"やさしいメモ作家"},
+    "メイ":{kind:"rabbit",hair:"#d2a07a",coat:"#e3a06e",light:"#ffddb6",prop:"speech",title:"お話うさぎ"},
+    "ニコ":{hair:"#af6c43",coat:"#c88753",light:"#ffe4af",style:"bun",hat:"sun",prop:"camera",title:"にこにこ絵本係"},
+    "スミレ":{hair:"#544472",coat:"#946bb7",light:"#ddc3ff",style:"long",hat:"crown",prop:"bottle",title:"スキンケア編集長"},
+    "レイ":{hair:"#384962",coat:"#736aaf",light:"#c3bbfa",style:"short",hat:"glasses",prop:"lens",title:"美容成分研究員"},
+    "ミオ":{hair:"#825b9c",coat:"#b382ce",light:"#eed0ff",style:"bob",hat:"moon",prop:"pen",title:"美容メモ作家"},
+    "サラ":{hair:"#574d8b",coat:"#8d87c8",light:"#cfccff",style:"pony",hat:"headset",prop:"speech",title:"美容の相談係"},
+    "リオ":{hair:"#8a6889",coat:"#bc83b8",light:"#f0c7f2",style:"side",hat:"spark",prop:"camera",title:"透明感クリエイター"},
+    "アカネ":{kind:"cat",hair:"#b95343",coat:"#cb6350",light:"#ffd2a3",prop:"bowl",title:"カレー隊長"},
+    "ダイチ":{hair:"#74543f",coat:"#ad7640",light:"#f2c67c",style:"spike",hat:"cap",prop:"lens",title:"カレーうどん探検家"},
+    "ソウ":{hair:"#4d4148",coat:"#c87944",light:"#ffc991",style:"short",hat:"band",prop:"bowl",title:"うどんニュース係"}
+  };
+  const pixelTeams={
+    "統括":["command","#c6dff8","SKY HQ"],"本部":["hq","#d9c9ea","STRATEGY"],
+    "ファッション":["fashion","#edbbd2","STYLE"],"キッチン":["kitchen","#b5d2ab","KITCHEN"],
+    "子育て":["child","#efba85","LITTLE DAYS"],"美容":["beauty","#cbb8e6","BEAUTY"],
+    "カレーうどん":["curry","#eeb578","CURRY UDON"]
+  };
+  const PX_NS="http://www.w3.org/2000/svg";
+  const pxNode=(tag,attrs={})=>{
+    const n=document.createElementNS(PX_NS,tag);
+    for(const [key,value] of Object.entries(attrs))n.setAttribute(key,String(value));
+    return n;
+  };
+  function pixelPortrait(role,tag="div") {
+    const name=text(role.name), p=(Object.prototype.hasOwnProperty.call(pixelStaff,name)?pixelStaff[name]:null)||{hair:"#67576b",coat:"#8592aa",light:"#d0d9e8",style:"bob",hat:"star",prop:"book",title:"スタッフ"};
+    const icon=el(tag,"","pixel-avatar"+(p.kind==="cloud"?" pixel-cloud":""));
     icon.setAttribute("aria-hidden","true");
-    const antenna=el("i","","antenna"), face=el("span","","face");
-    face.append(el("b"),el("b"),el("i","","smile"));
-    icon.append(antenna,face);
-    return icon;
+    icon.dataset.person=name;icon.title=p.title;
+    const svg=pxNode("svg",{viewBox:"0 0 30 32","shape-rendering":"crispEdges","focusable":"false"});
+    const ink="#413341", skin="#f9d4aa", shade="#dd9f80", blush="#e99c98", white="#fff9e6", hair=p.hair, coat=p.coat, light=p.light;
+    let layer=svg;
+    const group=cls=>{const g=pxNode("g",{class:cls});svg.append(g);return g;};
+    const r=(x,y,w,h,c)=>layer.append(pxNode("rect",{x,y,width:w,height:h,fill:c}));
+    const path=(d,c)=>layer.append(pxNode("path",{d,fill:c}));
+    const star=(x,y,c)=>{r(x+1,y,1,3,c);r(x,y+1,3,1,c);};
+    // ground and shoes are part of each original sprite, not status symbols.
+    r(6,29,18,2,"#9b819333");
+    const walk=group("pixel-walk");
+    layer=walk;
+    if(p.kind==="cloud"){
+      path("M9 7H12V4H19V6H22V9H25V12H28V21H25V24H5V22H2V15H4V11H7V9H9Z",ink);
+      path("M10 8H13V5H18V7H21V10H24V13H27V20H24V23H6V21H3V16H5V12H8V10H10Z","#f9fdff");
+      path("M3 18H7V20H24V18H27V20H24V23H6V21H3Z","#b8dbed");
+      r(10,13,2,3,ink);r(19,13,2,3,ink);r(8,17,3,1,"#f4a9b9");r(21,17,3,1,"#f4a9b9");r(13,18,5,1,ink);r(14,19,3,1,ink);
+      r(9,24,12,3,coat);r(12,25,6,2,light);
+      r(13,26,4,3,ink);r(14,26,2,2,"#f5cb55");
+      star(24,5,"#e9bd60");star(3,6,"#b9d9f3");
+    } else {
+      // Different hairstyles and animal heads have distinct stepped outlines.
+      const kind=p.kind||"human";
+      if(kind==="human"){
+        if(["long","side","pony","braid","twin"].includes(p.style)){
+          path("M7 5H23V8H25V20H22V24H7V22H5V10H7Z",ink);
+          path("M8 6H22V9H24V19H21V23H8V21H6V11H8Z",hair);
+        }
+        if(p.style==="pony"){r(24,10,3,10,ink);r(25,11,2,8,hair);r(24,20,2,3,ink);}
+        if(p.style==="twin"){r(4,10,4,12,ink);r(22,10,4,12,ink);r(5,11,2,10,hair);r(23,11,2,10,hair);r(5,15,2,2,light);r(23,15,2,2,light);}
+        if(p.style==="bun"){r(11,1,8,5,ink);r(12,2,6,3,hair);}
+        if(p.style==="side"){r(4,13,5,10,ink);r(5,14,3,8,hair);}
+        if(p.style==="braid"){r(23,12,4,12,ink);r(24,13,2,9,hair);r(23,21,3,1,light);}
+        path("M9 4H21V6H24V9H25V16H23V20H20V22H10V20H7V17H5V9H7V6H9Z",ink);
+        path("M9 7H21V9H23V16H21V19H19V20H11V19H9V16H7V10H9Z",skin);
+        path("M8 7H10V5H20V6H23V8H24V12H21V9H18V11H13V9H10V13H7V9H8Z",hair);
+        if(p.style==="spike"){r(9,2,2,4,hair);r(13,1,3,5,hair);r(18,3,3,4,hair);}
+        if(p.style==="bob"){r(6,12,3,7,hair);r(22,11,2,8,hair);}
+        if(p.style==="short"){r(9,5,12,2,hair);r(9,7,2,4,hair);r(18,8,4,2,hair);}
+        r(10,10,4,1,white+"55");
+        r(9,17,3,1,blush);r(19,17,3,1,blush);r(13,18,4,1,shade);
+      } else {
+        if(kind==="rabbit"){
+          r(7,0,6,13,ink);r(17,0,6,13,ink);r(8,1,4,11,hair);r(18,1,4,11,hair);r(9,2,2,8,"#f5c8ca");r(19,2,2,8,"#f5c8ca");
+        }else if(["fox","cat","owl"].includes(kind)){
+          path("M5 3H9V6H12V9H7V12H5ZM25 3H21V6H18V9H23V12H25Z",ink);
+          path("M6 4H8V7H10V9H6ZM24 4H22V7H20V9H24Z",hair);
+          r(7,7,2,3,"#f7be9e");r(21,7,2,3,"#f7be9e");
+        } else if(kind==="bear"){
+          r(4,5,7,7,ink);r(19,5,7,7,ink);r(5,6,5,5,hair);r(20,6,5,5,hair);r(6,7,3,3,light);r(21,7,3,3,light);
+        } else if(kind==="bird"){r(12,2,3,5,hair);r(15,4,4,4,hair);}
+        path("M9 5H21V7H24V10H25V17H23V20H20V22H10V20H7V17H5V10H6V7H9Z",ink);
+        path("M9 6H21V8H23V11H24V16H22V19H19V21H11V19H8V16H6V11H7V8H9Z",hair);
+        if(kind==="fox"){path("M6 12H10V15H13V17H17V15H20V12H24V17H22V19H19V21H11V19H8V17H6Z",white);}
+        else if(kind==="owl"){r(7,10,7,8,light);r(16,10,7,8,light);r(9,9,3,1,light);r(18,9,3,1,light);}
+        else if(kind==="bird"){r(8,15,14,5,light);}
+        else{r(10,15,10,5,white);r(12,14,6,2,white);}
+        r(14,16,2,1,ink);r(15,17,1,2,ink);r(13,19,4,1,ink);
+        if(kind==="bird"||kind==="owl"){r(13,15,4,2,"#e58d36");r(14,17,2,1,"#a7652c");}
+        r(8,16,2,1,blush);r(20,16,2,1,blush);
+      }
+      // clothing: stepped sleeves, collar, belt or apron, visible boots.
+      path("M10 21H20V22H23V27H21V29H9V27H7V22H10Z",ink);
+      path("M11 22H19V23H22V26H20V28H10V26H8V23H11Z",coat);
+      r(12,22,6,2,light);r(13,24,4,3,light);
+      if(p.hat==="chef"||name==="ツムギ"){r(11,23,8,5,white);r(12,23,1,4,coat);r(17,23,1,4,coat);}
+      if(["アオイ","スミレ","アカネ","ミドリ"].includes(name)){r(11,26,8,1,"#f5cc73");r(14,25,2,2,white);}
+      r(9,28,5,2,ink);r(16,28,5,2,ink);r(10,28,3,1,coat);r(17,28,3,1,coat);
+      const extra=group("pixel-eyes");layer=extra;
+      r(10,13,2,3,ink);r(19,13,2,3,ink);r(10,13,1,1,"#fff");r(19,13,1,1,"#fff");
+      layer=walk;
+      switch(p.hat){
+        case "glasses":r(8,12,6,1,ink);r(17,12,6,1,ink);r(8,13,1,4,ink);r(13,13,1,4,ink);r(17,13,1,4,ink);r(22,13,1,4,ink);r(8,17,6,1,ink);r(17,17,6,1,ink);r(14,14,3,1,ink);break;
+        case "beret":path("M6 7V5H10V3H23V5H25V9H6Z",ink);path("M7 7V6H11V4H22V6H24V8H7Z",coat);r(15,2,3,1,ink);break;
+        case "flower":star(21,5,"#f5b2c8");star(23,3,"#f3c474");r(23,6,2,2,white);break;
+        case "ribbon":case "bow":path("M4 4H8V6H12V3H16V9H12V7H8V10H4Z",ink);r(5,5,3,4,light);r(12,4,3,4,light);r(8,6,4,2,coat);break;
+        case "cap":path("M7 7V4H10V2H22V5H24V8H28V10H17V8H7Z",ink);r(8,5,14,3,coat);r(11,3,10,3,light);r(17,8,10,1,coat);break;
+        case "heart":path("M20 4H23V3H26V6H25V8H23V10H21V8H19V6H20Z",ink);r(21,5,2,3,"#f7a5b9");r(23,4,2,3,"#f7a5b9");break;
+        case "chef":path("M7 8V4H5V1H9V0H13V2H16V0H20V2H24V5H22V9H7Z",ink);path("M8 7V4H6V2H10V1H12V3H17V1H19V3H23V5H21V8H8Z",white);r(9,7,12,1,light);break;
+        case "scarf":r(8,8,14,2,light);r(22,9,2,5,coat);break;
+        case "headset":r(7,8,16,2,ink);r(5,11,3,6,ink);r(22,11,3,6,ink);r(6,12,2,4,light);r(23,12,2,4,light);r(22,17,4,1,ink);r(20,18,3,1,ink);break;
+        case "leaf":path("M21 2H26V6H24V8H20V5H21Z",ink);r(22,3,3,3,light);r(20,6,4,1,coat);break;
+        case "star":star(22,4,"#eebc57");star(24,2,white);break;
+        case "sun":star(21,3,"#f4bd61");r(22,4,3,3,light);star(25,7,"#ffd18a");break;
+        case "crown":path("M8 2H10V4H14V1H17V4H21V2H23V8H8Z",ink);path("M9 3H10V5H15V2H16V5H22V7H9Z","#e8b655");r(15,5,2,2,light);break;
+        case "moon":path("M21 2H25V4H23V7H26V9H22V8H20V4H21Z","#f1ca64");break;
+        case "spark":star(22,3,"#f4cf68");star(25,8,light);break;
+        case "band":r(7,9,16,2,light);r(13,8,4,4,coat);r(14,9,2,2,white);break;
+      }
+      // separate hands move at integer pixel steps.
+      const left=group("pixel-hand pixel-hand-left");layer=left;r(5,22,3,5,ink);r(6,23,2,2,coat);r(6,25,2,1,skin);
+      const right=group("pixel-hand pixel-hand-right");layer=right;r(22,22,3,5,ink);r(22,23,2,2,coat);r(22,25,2,1,skin);
+    }
+    // Distinct equipment, placed at the character's side.
+    const item=group("pixel-tool");layer=item;
+    const tool=p.prop, metal="#395467", paper="#fff8dc";
+    switch(tool){
+      case "chart":r(22,21,8,9,ink);r(23,22,6,6,paper);r(24,25,1,2,coat);r(26,24,1,3,"#4a9d8b");r(28,23,1,4,"#de8f55");break;
+      case "palette":path("M22 21H28V22H30V27H28V29H23V27H21V23H22Z",ink);r(22,23,7,4,paper);r(23,23,2,1,"#e38fa5");r(26,24,2,1,"#7fbc8c");r(23,26,2,1,"#dfb44e");break;
+      case "bag":r(22,21,6,2,ink);r(21,23,8,7,ink);r(22,24,6,5,light);r(24,25,2,2,coat);break;
+      case "mail":r(21,22,9,6,ink);r(22,23,7,4,paper);path("M22 23H23V24H24V25H27V24H28V23H29V24H28V25H27V26H24V25H23V24H22Z",coat);break;
+      case "book":r(21,21,9,8,ink);r(22,22,3,6,paper);r(26,22,3,6,light);r(25,22,1,6,coat);r(23,24,1,1,coat);r(27,24,1,1,coat);break;
+      case "lens":path("M23 20H28V21H29V26H28V27H26V29H24V27H23V26H22V21H23Z",ink);r(23,21,5,5,"#aee3eb");r(24,22,2,1,"#fff");r(27,26,2,3,coat);break;
+      case "pen":r(25,19,2,10,ink);r(25,19,1,7,light);r(25,29,1,1,ink);r(21,25,4,5,paper);r(22,26,2,1,coat);break;
+      case "camera":r(21,22,9,7,ink);r(22,23,7,5,coat);r(24,21,3,2,ink);r(24,24,4,4,ink);r(25,25,2,2,"#acdce6");r(28,23,1,1,paper);break;
+      case "spoon":r(26,18,3,5,ink);r(27,19,1,3,"#d7ae73");r(27,23,1,7,ink);break;
+      case "speech":r(21,20,9,7,ink);r(22,21,7,5,paper);r(23,27,2,2,ink);r(23,23,1,1,coat);r(25,23,1,1,coat);r(27,23,1,1,coat);break;
+      case "bottle":r(24,19,3,3,ink);r(22,22,7,8,ink);r(23,23,5,6,light);r(24,25,3,2,paper);r(25,20,1,2,coat);break;
+      case "bowl":r(21,23,9,2,ink);r(22,25,7,3,ink);r(23,28,5,1,ink);r(22,24,7,1,"#f7cb77");r(23,25,5,2,"#e79c52");r(24,21,1,2,"#fff1c5");r(27,20,1,3,"#fff1c5");break;
+      case "star":star(25,9,"#e8b956");star(22,6,"#fae5a4");break;
+    }
+    icon.append(svg);return icon;
   }
   function renderRoles() {
     const rows=list(report.roles), groups=new Map();
@@ -131,7 +280,7 @@
         const card=el("article","","role");
         const identity=el("div","","role-identity"),label=el("div");
         label.append(el("strong",text(role.name)),el("p",text(role.role)));
-        identity.append(robotFor(role),label);
+        identity.append(pixelPortrait(role),label);
         card.append(identity,badge(role.status));
         if(role.note)card.append(el("p",role.note,"role-bubble"));
         if(role.verifiedAt||role.asOf)card.append(el("p","確認 "+jst(role.verifiedAt||role.asOf)));
@@ -169,7 +318,7 @@
     const x=liveState(role), body=$("live-detail-body");
     selectedRole=roleKey(role);
     const head=el("div","","live-detail-head");
-    head.append(robotFor(role),el("div",text(role.name)+"  /  "+text(role.team)+"・"+text(role.role)));
+    head.append(pixelPortrait(role),el("div",text(role.name)+"  /  "+text(role.team)+"・"+text(role.role)));
     const stateRow=el("p",x.label+"　"+x.evidence,"live-detail-state");
     const liveTask=el("p",typeof role.liveTask==="string"&&role.liveTask.trim()?"確認済み作業記録： "+role.liveTask:"確認済みの現在作業：未取得");
     const daily=el("p","日報上の業務記録： "+state(role.status)[0]+(role.note?" ／ "+role.note:""),"live-detail-daily");
@@ -206,9 +355,8 @@
   }
   function liveCard(role,now) {
     const card=el("button");card.type="button";
-    const avatar=robotFor(role,"span"),props=el("span","","live-props");
-    props.append(el("i","","desk"),el("i","","arm arm-left"),el("i","","arm arm-right"),
-      el("i","","motion-spark spark-left"),el("i","","motion-spark spark-right"));
+    const avatar=pixelPortrait(role,"span"),props=el("span","","live-props");
+    props.append(el("i","","pixel-desk"),el("i","","pixel-monitor"),el("i","","pixel-spark pixel-spark-a"),el("i","","pixel-spark pixel-spark-b"));
     const char=el("span","","live-character");
     char.append(props,avatar,el("span","","live-signal"));
     card.append(char,el("strong","","live-name"),el("span","","live-role-title"),el("span","","live-state"),el("small","","live-task"));
@@ -250,16 +398,22 @@
       liveCards=[];liveHeadings=new Map();
       for(const [team,staff] of ranked){
         const wing=el("section","","live-wing");
+        const room=(Object.prototype.hasOwnProperty.call(pixelTeams,team)?pixelTeams[team]:null)||["other","#d6c6d6","OFFICE"];wing.dataset.room=room[0];wing.style.setProperty("--room-color",room[1]);
         if(team==="統括")wing.className+=" command-wing";
         else if(team==="本部")wing.className+=" hq-wing";
         const heading=el("div","","wing-heading"), count=el("small",headingText(staff));
-        heading.append(el("h3",team),count);liveHeadings.set(team,count);
+        const roomLabel=el("span",room[2],"wing-room-label");
+        heading.append(el("h3",team),roomLabel,count);liveHeadings.set(team,count);
         const grid=el("div","","wing-grid");
         for(const role of staff){const card=liveCard(role,now);grid.append(card);liveCards.push(card);}
         wing.append(heading,grid);
         (team==="統括"?commander:team==="本部"?hq:branches).append(wing);
       }
       const contents=[];
+      const lobby=el("div","","pixel-lobby");lobby.setAttribute("aria-hidden","true");
+      lobby.append(el("span","","pixel-window"),el("span","HANAKO COMPANY","pixel-office-sign"),el("span","","pixel-window"));
+      lobby.append(el("i","","pixel-plant plant-left"),el("i","","pixel-plant plant-right"));
+      if(ranked.length)contents.push(lobby);
       if(commander.children.length)contents.push(commander);
       if(hq.children.length)contents.push(hq);
       if(branches.children.length)contents.push(branches);
@@ -382,3 +536,4 @@
   window.setInterval(()=>{if(!document.hidden&&!$("refresh").disabled)refresh();},60000);
   refresh({clearFirst:true});
 })();
+
