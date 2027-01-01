@@ -759,37 +759,103 @@
     wrap.append(svg);
     return wrap;
   }
-  function taskProgress(rows, day) {
+  function taskDayRows(rows,day){
     const dayFmt=new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Tokyo",year:"numeric",month:"2-digit",day:"2-digit"});
-    let total=0,done=0,blocked=0,other=0,undated=0,running=0;
-    const seen=new Set();
+    let other=0,undated=0;const tasks=[],seen=new Set();
     for(const task of list(rows)){
       const stamp=typeof task.scheduledAt==="string"&&/T.*(?:Z|[+-]\d{2}:\d{2})$/i.test(task.scheduledAt)?Date.parse(task.scheduledAt):NaN;
       if(!Number.isFinite(stamp)){undated++;continue;}
       if(dayFmt.format(stamp)!==day){other++;continue;}
-      // The report merge uses title + scheduledAt as the unique task key.
       const unique=JSON.stringify([task.title||"",stamp]);
       if(task.title&&seen.has(unique))continue;
       if(task.title)seen.add(unique);
+      tasks.push(task);
+    }
+    return {tasks,other,undated};
+  }
+  function taskProgress(rows, day) {
+    const {tasks,other,undated}=taskDayRows(rows,day);
+    let total=tasks.length,done=0,blocked=0,running=0;
+    for(const task of tasks){
       const kind=state(task.status)[1];
-      total++;
       if(kind==="done")done++;
       if(kind==="blocked"||kind==="failed")blocked++;
       if(kind==="running")running++;
     }
     const remaining=total-done;
-    // Avoid rounding 99.x% to 100% before every task is completed.
     const percent=total?Math.floor(done*100/total):null;
     return {total,done,remaining,blocked,running,other,undated,percent};
+  }
+  let taskDetailKey="",taskDetailOpener=null;
+  function renderTaskDetails(){
+    const dialog=$("task-progress-dialog"),body=$("task-dialog-body"),summary=$("task-dialog-summary");
+    if(!dialog||!body||!summary||!report)return;
+    const p=taskProgress(report.tasks,dateValue),{tasks}=taskDayRows(report.tasks,dateValue);
+    const key=JSON.stringify([dateValue,p,tasks]);
+    if(key===taskDetailKey)return;
+    taskDetailKey=key;const y=body.scrollTop||0;
+    summary.textContent=when(dateValue)+"　"+(p.total?p.done+" / "+p.total+"件完了　達成率 "+p.percent+"%":"登録タスクなし・達成率未確認");
+    const groups=[
+      ["done","完了",["done"]],
+      ["running","実行中",["running"]],
+      ["attention","要対応・失敗",["blocked","failed"]],
+      ["recorded","予約・公開確認（完了判定外）",["scheduled","published"]],
+      ["pending","予定・未実行／準備中",["pending","prepared","draft"]],
+      ["unknown","未確認",["unverified"]]
+    ];
+    const blocks=[];
+    const note=el("p","登録タスクの実行記録から集計。『完了』の記録のみ達成率に含めます。予定と公開確認、未確認の状態は区別しています。","task-dialog-note");
+    blocks.push(note);
+    if(p.total){
+      for(const [style,title,kinds] of groups){
+        const records=tasks.filter(task=>kinds.includes(state(task.status)[1])).sort((a,b)=>Date.parse(a.scheduledAt)-Date.parse(b.scheduledAt));
+        const section=el("section","","task-dialog-group "+style);
+        section.append(el("h3",title+"　"+records.length+"件"));
+        for(const task of records){
+          const row=el("article","","task-dialog-item");
+          const meta=el("div","","task-dialog-meta");
+          meta.append(badge(task.status),el("span","担当 "+(nonEmpty(task.owner)||"未確認")),el("span","予定 "+jst(task.scheduledAt)));
+          row.append(meta,el("strong",nonEmpty(task.title)||"名称未登録"));
+          row.append(el("p",nonEmpty(task.note)||"詳細記録なし","task-dialog-text"));
+          if(task.verifiedAt||task.asOf)row.append(el("small","確認 "+jst(task.verifiedAt||task.asOf)));
+          else row.append(el("small","確認時刻未登録"));
+          section.append(row);
+        }
+        blocks.push(section);
+      }
+    }else blocks.push(empty("この日に紐づくタスクは未登録です。未実行という意味ではありません。"));
+    if(p.undated||p.other)blocks.push(el("p","集計対象外：日付未確認 "+p.undated+"件／別日 "+p.other+"件","task-dialog-note"));
+    body.replaceChildren(...blocks);body.scrollTop=y;
+  }
+  function showTaskDetails(){
+    const dialog=$("task-progress-dialog"),body=$("task-dialog-body");
+    if(!dialog||!body||!report||dialog.open)return;
+    taskDetailOpener=$("live-task-board");taskDetailKey="";body.scrollTop=0;
+    renderTaskDetails();dialog.hidden=false;
+    if(typeof dialog.showModal==="function")dialog.showModal();else dialog.setAttribute("open","");
+    $("close-task-progress")?.focus?.({preventScroll:true});
+  }
+  function finishTaskDetails(){
+    const dialog=$("task-progress-dialog"),body=$("task-dialog-body"),opener=taskDetailOpener;
+    if(!dialog)return;dialog.hidden=true;taskDetailKey="";taskDetailOpener=null;
+    if(body){body.replaceChildren();body.scrollTop=0;}
+    if(opener?.isConnected)opener.focus?.({preventScroll:true});
+  }
+  function closeTaskDetails(){
+    const dialog=$("task-progress-dialog");if(!dialog)return;
+    if(typeof dialog.close==="function"){if(dialog.open)dialog.close();}
+    else dialog.removeAttribute("open");
+    finishTaskDetails();
   }
   let progressBoardKey=null;
   function renderTaskBoard() {
     const board=$("live-task-board"),p=taskProgress(report.tasks,dateValue);
+    if($("task-progress-dialog")?.open)renderTaskDetails();
     const key=JSON.stringify([dateValue,p]);
     if(progressBoardKey===key&&board.children.length)return;
     progressBoardKey=key;
     const title=el("div","","progress-board-top");
-    title.append(el("span","■ DAILY MISSION","progress-board-kicker"),el("span",when(dateValue),"progress-board-date"));
+    title.append(el("span","■ DAILY MISSION","progress-board-kicker"),el("span",when(dateValue)+"　詳細 ›","progress-board-date"));
     const content=el("div","","progress-board-body");
     const tally=el("div","","progress-board-tally"),rate=el("div","","progress-board-rate");
     const fraction=p.total?p.done+"/"+p.total:"-/-";
@@ -1096,6 +1162,60 @@
       :"この日付の業務記録を表示しています。現在の実稼働とは別で、動きは演出です。";
   }
 
+  // One shared music control for the two game views. Never autoplay.
+  let gameBgmBusy=false,gameBgmVisible=false;
+  function updateBgmUi(message=""){
+    const api=window.HanakoBGM,toggle=$("bgm-toggle"),track=$("bgm-track"),volume=$("bgm-volume"),status=$("bgm-status");
+    if(!toggle||!track||!volume||!status)return;
+    const ready=!!api,playing=ready&&api.isPlaying();
+    toggle.textContent=playing?"♫ BGM ON":"♫ BGM OFF";
+    toggle.setAttribute("aria-pressed",String(playing));
+    toggle.setAttribute("aria-label",playing?"BGMを停止":"BGMを再生");
+    toggle.disabled=!ready||gameBgmBusy;track.disabled=!ready||gameBgmBusy;volume.disabled=!ready;
+    if(ready){
+      track.value=api.getSelected();volume.value=String(Math.round(api.getVolume()*100));
+      $("bgm-volume-value").textContent=volume.value+"%";
+    }
+    status.textContent=message||(ready?"":"BGMは現在利用できません");
+  }
+  function syncGameBgm(visible){
+    gameBgmVisible=visible&&!!report;
+    const row=$("game-bgm");if(row)row.hidden=!gameBgmVisible;
+    const api=window.HanakoBGM;
+    if(!gameBgmVisible&&api?.isPlaying()){
+      // Stop when leaving the game views or losing access to the report.
+      Promise.resolve(api.stop()).then(()=>updateBgmUi()).catch(()=>updateBgmUi("停止状態を確認できません"));
+    }
+  }
+  function bindGameBgm(){
+    const row=$("game-bgm"),api=window.HanakoBGM;
+    if(!row)return;
+    const toggle=$("bgm-toggle"),track=$("bgm-track"),volume=$("bgm-volume");
+    if(!api||!toggle||!track||!volume){updateBgmUi();return;}
+    track.replaceChildren(...api.tracks.map(item=>new Option(item.title,item.id)));
+    updateBgmUi();
+    toggle.onclick=async()=>{
+      if(gameBgmBusy||!gameBgmVisible)return;
+      gameBgmBusy=true;updateBgmUi();
+      let message="";
+      try{
+        const wasPlaying=api.isPlaying();
+        const ok=await (wasPlaying?api.stop():api.start(track.value));
+        if(ok===false)message=wasPlaying?"停止状態を確認できません":"再生できませんでした";
+        if(!gameBgmVisible&&api.isPlaying())await api.stop();
+      }catch{message="BGMを操作できませんでした";}
+      finally{gameBgmBusy=false;updateBgmUi(message);}
+    };
+    track.onchange=async()=>{
+      if(gameBgmBusy)return;
+      const chosen=track.value;gameBgmBusy=true;updateBgmUi();
+      let message="";
+      try{if(await api.select(chosen)===false)message="曲を切り替えられませんでした";if(!gameBgmVisible&&api.isPlaying())await api.stop();}
+      catch{message="曲を切り替えられませんでした";}
+      finally{gameBgmBusy=false;updateBgmUi(message);}
+    };
+    volume.oninput=()=>{api.setVolume(Number(volume.value)/100);$("bgm-volume-value").textContent=String(Math.round(api.getVolume()*100))+"%";};
+  }
   function applyMode() {
     const live=mode==="live",town=mode==="town",daily=!live&&!town;
     for(const id of ["overview","schedule","execution","performance"])$(id).hidden=!daily;
@@ -1108,6 +1228,8 @@
     $("jump-town")?.setAttribute("aria-pressed",String(town));
     if(document.body){document.body.classList.toggle("live-mode",live||town);document.body.classList.toggle("town-mode",town);}
     if(daily)closeRoleDetail();
+    if(!live)closeTaskDetails();
+    syncGameBgm(live||town);
   }
   function chooseMode(value) {
     mode=value;
@@ -1133,7 +1255,7 @@
     $("kpis").replaceChildren(rows.length?grid:empty("成果データが未登録です。"));
   }
   function clear(message, login=false) {
-    report=null;reportUpdatedAt="";closeRoleDetail();closeCeo();liveLayoutKey=null;liveCards=[];liveHeadings=new Map();progressBoardKey=null;townBuilt=false;townCards.clear();
+    report=null;reportUpdatedAt="";closeRoleDetail();closeCeo();closeTaskDetails();syncGameBgm(false);liveLayoutKey=null;liveCards=[];liveHeadings=new Map();progressBoardKey=null;townBuilt=false;townCards.clear();
     $("report").hidden=true;$("jump").hidden=true;
     for(const id of ["tiles","summary-today","summary-tomorrow","summary-today-date","summary-tomorrow-date","posts","tasks","roles","role-count","kpis","live-hud","live-map","live-clock","live-legend","live-task-board","town-map","town-hud","town-clock","town-caption"])$(id)?.replaceChildren();
     $("notice").textContent=message;$("login").hidden=!login;
@@ -1184,6 +1306,15 @@
   $("jump-live").onclick=()=>{chooseMode("live");if(typeof window.scrollTo==="function")window.scrollTo({top:0,behavior:"auto"});};
   if($("jump-town"))$("jump-town").onclick=()=>{chooseMode("town");if(typeof window.scrollTo==="function")window.scrollTo({top:0,behavior:"auto"});};
   for(const id of ["jump-overview","jump-schedule","jump-execution","jump-performance"])$(id).onclick=()=>chooseMode("daily");
+  const taskBoard=$("live-task-board"),taskModal=$("task-progress-dialog");
+  if(taskBoard&&taskModal){
+    taskBoard.onclick=showTaskDetails;
+    taskBoard.addEventListener("keydown",event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();showTaskDetails();}});
+    $("close-task-progress").onclick=closeTaskDetails;
+    taskModal.addEventListener("close",()=>{if(!taskModal.open)finishTaskDetails();});
+    taskModal.addEventListener("click",event=>{if(event.target===taskModal)closeTaskDetails();});
+    taskModal.addEventListener("keydown",event=>{if(event.key==="Escape"&&typeof taskModal.showModal!=="function"){event.preventDefault();closeTaskDetails();}});
+  }
   $("close-live-detail").onclick=closeRoleDetail;
   if($("profile-prev"))$("profile-prev").onclick=()=>navigateProfile(-1);
   if($("profile-next"))$("profile-next").onclick=()=>navigateProfile(1);
@@ -1206,6 +1337,7 @@
   if(typeof motionPreference?.addEventListener==="function")motionPreference.addEventListener("change",syncMotionPreference);
   else if(typeof motionPreference?.addListener==="function")motionPreference.addListener(syncMotionPreference);
   syncMotionPreference();
+  bindGameBgm();
   $("previous").onclick=()=>choose(shiftDay(dateValue,-1));$("next").onclick=()=>choose(shiftDay(dateValue,1));
   $("today").onclick=()=>choose(tokyoDay());$("day").onchange=()=>choose($("day").value);
   $("refresh").onclick=()=>refresh();
