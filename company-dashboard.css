@@ -755,7 +755,7 @@ nav{position:fixed;z-index:5;bottom:0;left:0;right:0;display:flex;background:#ff
 
 /* Hanako Company Atelier: hand-drawn original tile art, full-size accessible
    through the same existing character and task interfaces. No internal walls. */
-.town-map.open-town-map{background-color:#c5a37a;background-image:url("town-map-atelier-desktop.svg?v=1")!important;background-size:100% 100%!important;background-repeat:no-repeat;box-shadow:inset 0 0 0 2px #756254;border-color:#5a4940}
+.town-map.open-town-map{background-color:#c5a37a;background-image:url("town-map-atelier-desktop.svg?v=2")!important;background-size:100% 100%!important;background-repeat:no-repeat;box-shadow:inset 0 0 0 2px #756254;border-color:#5a4940}
 .open-town-map .town-open-scenery{display:none}
 .open-town-map .town-landmark-art{display:none}
 .open-town-map .town-landmark{justify-content:center}
@@ -767,7 +767,7 @@ nav{position:fixed;z-index:5;bottom:0;left:0;right:0;display:flex;background:#ff
 .open-town-map .town-person.town-returning:not([data-status="blocked"]):not([data-job="president"]) .town-sprite{animation:town-open-bob .38s steps(2,end) infinite}
 .open-town-map .town-station::before{background:#58413731}
 @media(max-width:720px){
- .town-map.open-town-map{background-image:url("town-map-atelier-mobile.svg?v=1")!important}
+ .town-map.open-town-map{background-image:url("town-map-atelier-mobile.svg?v=2")!important}
  .open-town-map .town-landmark-sign{font-size:9px;padding:2px 4px;border-width:1px;box-shadow:inset 0 2px var(--landmark-color),1px 1px #57403880}
  .open-town-map .town-desk{height:19px;width:29px;left:1px;top:14%}
 }
