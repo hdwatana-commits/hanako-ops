@@ -7,10 +7,10 @@
   <meta name="referrer" content="no-referrer">
   <meta name="robots" content="noindex,nofollow">
   <title>ハナコカンパニー | Hanako Style Studio</title>
-  <link rel="stylesheet" href="company-dashboard.css?v=8">
+  <link rel="stylesheet" href="company-dashboard.css?v=9">
   <script src="config.js?v=222"></script>
   <script src="cloud-sync.js?v=307"></script>
-  <script defer src="company-dashboard.js?v=9"></script>
+  <script defer src="company-dashboard.js?v=10"></script>
 </head>
 <body>
   <header><a href="./index.html">‹ OPSに戻る</a><span>閲覧専用</span></header>
@@ -42,13 +42,9 @@
         <div id="live-hud" class="live-hud" aria-label="稼働状況の集計"></div>
         <button type="button" id="motion-opt-in" class="motion-opt-in" aria-pressed="false" hidden>この画面のアニメを表示</button>
         <p class="live-legend" id="live-legend">最新の観測記録に基づく表示です。</p>
-        <aside id="live-detail" class="live-detail" aria-live="polite" hidden>
-          <button type="button" id="close-live-detail" aria-label="担当の詳細を閉じる">×</button>
-          <div id="live-detail-body"></div>
-        </aside>
         <div id="live-map" class="live-map"></div>
         <section id="live-task-board" class="live-task-board" aria-label="日次タスク達成状況"></section>
-        <p class="live-help">ハナ社長をタップするとプロフィールとコメントを表示。担当をタップして作業の内容と時刻を確認。アニメーションはキャラクターの演出です。実際の稼働は状態ラベルと確認時刻をご覧ください。</p>
+        <p class="live-help">ハナ社長をタップするとプロフィールとコメントを表示。担当をタップするとプロフィール・記録に基づくひとこと・作業の内容と時刻を表示。アニメーションはキャラクターの演出です。実際の稼働は状態ラベルと確認時刻をご覧ください。</p>
       </section>
       <section id="overview" class="section">
         <div class="section-title"><div><p class="eyebrow">01 / DAILY REPORT</p><h2>日報・予定の要点</h2></div></div>
@@ -83,6 +79,13 @@
     </div>
   </main>
 
+  <dialog id="live-detail" class="ceo-dialog role-dialog" aria-labelledby="role-dialog-title" aria-describedby="role-dialog-comment" aria-modal="true" hidden>
+    <section class="ceo-dialog-inner role-dialog-inner">
+      <button type="button" class="ceo-close role-close" id="close-live-detail" aria-label="担当プロフィールを閉じる" autofocus>×</button>
+      <p class="eyebrow role-dialog-eyebrow">HANAKO COMPANY / STAFF PROFILE</p>
+      <div id="live-detail-body"></div>
+    </section>
+  </dialog>
   <dialog id="ceo-dialog" class="ceo-dialog" aria-labelledby="ceo-dialog-title" aria-describedby="ceo-profile">
     <section class="ceo-dialog-inner">
       <button type="button" class="ceo-close" id="close-ceo" aria-label="社長プロフィールを閉じる" autofocus>×</button>
