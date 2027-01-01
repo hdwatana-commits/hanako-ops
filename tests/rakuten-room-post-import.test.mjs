@@ -94,7 +94,7 @@ test('検索結果はアフィリエイトURLとは別に市場の商品URLを�
 });
 
 test('検索は商品ごとに価格と画像を紐づけ、計測用URLと通常URLを重複させない',async()=>{
-  const ld=schema({'@type':'ItemList',itemListElement:[{item:{'@type':'Product',name:'白いニット',url:productUrl+'?scid=example',image:[image],offers:{price:3400}}}]});
+  const ld=schema({'@type':'ItemList',itemListElement:[{item:{'@type':'Product',name:'白いニット',url:productUrl+'?scid=example',image:[image],offers:{price:3400},aggregateRating:{ratingValue:4.6,reviewCount:38}}}]});
   const card=(url,name,pic,price)=>'<div class="dui-card searchresultitem test"><a href="'+url+'"><img src="'+pic+'" alt="'+name+'"></a><span data-price="'+price+'"></span></div>';
   const other=productUrl+'other/';
   const h=ld+card(productUrl,'白いニット',image,3400)+card(other,'黒いニット',image+'?other',4900);
@@ -104,6 +104,9 @@ test('検索は商品ごとに価格と画像を紐づけ、計測用URLと通�
   });
   assert.equal(r.status,200);
   assert.deepEqual(r.body.results.map(p=>[p.name,p.price,p.image]),[['白いニット','3,400円',image],['黒いニット','4,900円',image+'?other']]);
+  assert.equal(r.body.results[0].details.rating,"4.6");
+  assert.equal(r.body.results[0].details.reviewCount,"38");
+  assert.equal(r.body.results[1].details.rating,"");
 });
 
 test('楽天の検索拒否と入力エラーを区別し、上限時は別経路を試さない',async()=>{

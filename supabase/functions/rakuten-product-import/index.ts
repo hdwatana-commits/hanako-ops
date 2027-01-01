@@ -511,6 +511,8 @@ function extractSearchResults(html: string, keyword: string) {
       itemUrl: node.url,
       image: node.image,
       price: node.offers?.price || node.lowPrice,
+      reviewAverage: node.aggregateRating?.ratingValue,
+      reviewCount: node.aggregateRating?.reviewCount,
       shopName: node.brand?.name || "",
       caption: node.description || "",
     });

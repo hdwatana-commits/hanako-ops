@@ -6547,6 +6547,13 @@ button.chatgpt-transfer-button:disabled {
 #coordDiscovery button { font-size: 14px; white-space: normal; line-height: 1.4; }
 #coordDiscovery section { margin-top: 12px; border-top: 1px solid #e6d8e0; padding-top: 12px; }
 #coordDiscovery .cd-grid { margin-top: 8px; }
+#coordDiscovery #cdSets button {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 2px 8px; padding: 9px 12px; color: #60304d; background: white; border: 1px solid #dfc9d7;
+}
+#coordDiscovery #cdSets button:first-child { background: #803952; color: white; border-color: #803952; }
+#coordDiscovery #cdSets span { font-size: 13px; font-weight: 500; }
+#coordDiscovery .cd-grid small { font-size: 12px; color: #803952; font-weight: 700; }
 #coordDiscovery .cd-grid > div {
   min-width: 0; padding: 7px; background: white; border-radius: 12px;
   display: flex; flex-direction: column; gap: 5px;

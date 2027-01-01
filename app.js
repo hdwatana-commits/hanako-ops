@@ -8113,6 +8113,9 @@ function detectFashionCategory(value) {
 
 function coordinateProductForSelection(product) {
   if (!product) return null;
+  if (product.category === "腕時計" && /アクセサリー・腕時計\s*(?:ネックレス|ペンダント)/.test(product.name || "")) {
+    return { ...product, category: "アクセサリー" };
+  }
   // 過去に肩のデザインや「インナーパンツ付き」で誤分類された商品も、登録データを壊さず補正。
   if (["バッグ", "アクセサリー", "インナー", "その他", "スーツ・フォーマル"].includes(product.category)) {
     const category = detectFashionCategory(product.name);
@@ -8492,12 +8495,19 @@ function coordinateMarketPlan(main, target, keyword, context, manual, onepiece) 
   if (target === "main" || (!main && target === "auto")) {
     return [mainSlot(keyword || (context.season === "冬" ? "ニット" : "ブラウス"))];
   }
+  const look = context.look || {};
+  const bag = context.roomy ? "トートバッグ" : context.resort ? "ショルダーバッグ"
+    : ["ミニバッグ", "ハンドバッグ"].includes(look.bag) ? look.bag : "ショルダーバッグ";
+  const shoes = context.rain ? "レインシューズ" : context.walking ? "スニーカー"
+    : context.formal ? "パンプス" : /ブーツ/.test(look.shoes) && /秋|冬/.test(context.season) ? "ショートブーツ"
+      : ["ローファー", "スニーカー"].includes(look.shoes) ? look.shoes : "パンプス";
+  const hair = /ハイネック|タートル|ボウタイ|襟付き|ビジュー/.test(main?.name || "") || /バレエ|プレッピー/.test(context.style);
   const types = {
     "#coordBottom": ["ミニスカート", "ミニスカート"],
-    "#coordTop": ["トップス", "ブラウス"],
-    "#coordBag": ["バッグ", context.roomy ? "トートバッグ" : "ショルダーバッグ"],
-    "#coordShoes": ["シューズ", context.rain ? "レインシューズ" : context.walking ? "スニーカー" : "パンプス"],
-    "#coordAccessory": ["アクセサリー", "ネックレス"],
+    "#coordTop": ["トップス", context.season === "冬" && !context.formal ? "ニット" : "ブラウス"],
+    "#coordBag": ["バッグ", bag],
+    "#coordShoes": ["シューズ", shoes],
+    "#coordAccessory": ["アクセサリー", hair ? "ヘアアクセサリー" : "ネックレス"],
   };
   if (!main) return [mainSlot(types[target][1])];
   return coordinateCompanionSlots(main.category)
@@ -8506,7 +8516,7 @@ function coordinateMarketPlan(main, target, keyword, context, manual, onepiece) 
     .map(slot => ({ ...slot, title: types[slot.selector][0], query: types[slot.selector][1] }));
 }
 
-function newCoordinateCandidates(items, slot, context, selected, saved, budget, shown) {
+function newCoordinateCandidates(items, slot, context, selected, saved, budget, shown, outfits = []) {
   const keys = new Set(saved.flatMap(p => [coordinateProductKey(p), normalizeComparableUrl(p.image)]).filter(Boolean));
   const pool = [];
   for (const row of items) {
@@ -8519,7 +8529,11 @@ function newCoordinateCandidates(items, slot, context, selected, saved, budget, 
     if (keys.has(key) || keys.has(image) || (budget && (!amount || amount > budget))) continue;
     if (!item.name || /キッズ|子供用|子ども用|ジュニア|ペット用|ドール用|メンズ専用|レンタル|中古|訳あり品|ふるさと納税/.test(item.name)) continue;
     if (slot.query === "ネックレス" && !/ネックレス|ペンダント/.test(item.name)) continue;
-    if (/メンズ|男性用/.test(item.name) && !/レディース|女性用|男女兼用|ユニセックス/.test(item.name)) continue;
+    if (slot.query === "ヘアアクセサリー" && item.category !== "ヘアアクセサリー") continue;
+    if (/福袋(?!.*(?:対象|クーポン))|練習用|ダンス専用|靴のみの販売では/.test(item.name)) continue;
+    const mens = item.name.search(/メンズ|男性用|\bMEN(?:'S|S)?\b/i);
+    const womens = item.name.search(/レディース|女性用|男女兼用|ユニセックス|\bWOMEN\b/i);
+    if (mens >= 0 && (womens < 0 || womens > mens)) continue;
     if (slot.categories && !slot.categories.includes(item.category)) continue;
     if (slot.query === "ミニスカート" && coordinateCompanionType(item) !== "ミニスカート") continue;
     if (!slot.categories && /^(その他|ホテル・旅行|インナー|ランジェリー)$/.test(item.category)) continue;
@@ -8531,7 +8545,8 @@ function newCoordinateCandidates(items, slot, context, selected, saved, budget, 
   for (const repeat of [false, true]) {
     const remaining = pool.filter(p => shown.has(coordinateProductKey(p)) === repeat);
     while (remaining.length && ranked.length < (slot.categories ? 3 : 6)) {
-      const best = slot.categories ? chooseCoordinateCompanion(remaining, slot, context, selected) : remaining[0];
+      const variant = ranked.length;
+      const best = slot.categories ? chooseCoordinateCompanion(remaining, slot, { ...context, variant }, outfits[variant] || selected) : remaining[0];
       if (!best) break;
       ranked.push(best);
       remaining.splice(remaining.indexOf(best), 1);
@@ -8540,12 +8555,28 @@ function newCoordinateCandidates(items, slot, context, selected, saved, budget, 
   return ranked;
 }
 
+function coordinateMarketSets(groups) {
+  if (groups.length < 2) return [];
+  const seen = new Set();
+  const sets = [];
+  for (const [index, title] of ["A おすすめ", "B 甘め", "C すっきり"].entries()) {
+    const entries = groups.map(({slot, items}) => ({slot, item: items[index % items.length]}));
+    const key = JSON.stringify(entries.map(e => coordinateProductKey(e.item)));
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const prices = entries.map(e => Number(String(e.item.price || "").normalize("NFKC").replace(/[^0-9]/g, "")));
+    const total = prices.every(n => n > 0) ? prices.reduce((sum, n) => sum + n, 0) : 0;
+    sets.push({index, title, entries, total});
+  }
+  return sets;
+}
+
 function bindCoordinateMarket(importing) {
   const el = id => document.getElementById(id);
   const panel = el("coordDiscovery");
   if (!panel || panel.dataset.bound) return;
   panel.dataset.bound = "1";
-  const results = el("cdResults"), run = el("cdRun"), applySet = el("cdSet"), status = el("cdStatus");
+  const results = el("cdResults"), run = el("cdRun"), sets = el("cdSets"), status = el("cdStatus");
   const main = el("coordMainProduct"), target = el("cdTarget"), price = el("cdPrice"), keyword = el("cdKeyword");
   const cache = new Map(), shown = new Set();
   let request, anchor, picks = [], retryAfter = 0;
@@ -8561,7 +8592,7 @@ function bindCoordinateMarket(importing) {
     results.replaceChildren();
     status.textContent = "";
     run.textContent = "楽天市場から自動検索";
-    applySet.hidden = true;
+    sets.replaceChildren();
     el("cdKeywordField").hidden = target.value !== "main";
   };
   for (const input of [target, price, main, ...document.querySelectorAll(".coord-picker select, #coordStyle, #coordOccasion, #coordSeason, #coordColorMood, #coordConcern, #coordPriority")]) {
@@ -8606,8 +8637,7 @@ function bindCoordinateMarket(importing) {
       const used = new Set(matched.map(entry => entry.slot.selector));
       picks = picks.filter(p => !used.has(p.slot.selector));
       for (const group of [...results.children]) if (used.has(group.dataset.slot)) group.remove();
-      applySet.hidden = picks.length < 2;
-      applySet.textContent = "各カテゴリの先頭 " + picks.length + "点をまとめて使う";
+      renderSets();
       run.textContent = "別の候補を探す";
     } else reset();
     refreshCoordinatePromptsAfterSettingChange();
@@ -8615,15 +8645,30 @@ function bindCoordinateMarket(importing) {
       ? "主役に設定しました。もう一度自動検索すると、この服に合う商品を探せます。"
       : matched.length + "点をコーデに追加しました。" + (interrupted ? "再検索で残りのアイテムも探せます。" : "選んだ商品は手動選択として残ります。");
   };
-  applySet.addEventListener("click", () => { if (picks.length) apply(picks); });
+  const renderSets = () => {
+    sets.replaceChildren();
+    for (const {index, title, entries, total} of coordinateMarketSets(picks)) {
+      const button = node("button", title);
+      button.type = "button";
+      button.id = index === 0 ? "cdSet" : "cdSet" + index;
+      const sum = total ? "　約" + total.toLocaleString("ja-JP") + "円" : "";
+      button.append(node("span", entries.length + "点を使う" + sum));
+      button.addEventListener("click", () => apply(entries));
+      sets.append(button);
+    }
+  };
   const show = (slot, items, failed) => {
     const group = document.createElement("section");
     group.dataset.slot = slot.selector;
     group.append(node("strong", slot.title));
     const grid = node("div", "");
     grid.className = "cd-grid";
-    for (const item of items) {
+    for (const [i,item] of items.entries()) {
       const card = node("div", ""), link = node("a", ""), img = document.createElement("img");
+      if (slot.categories) {
+        const label = ["A おすすめ", "B 甘め", "C すっきり"][i];
+        card.append(node("small", items.length === 1 ? "共通" : items.length === 2 && i === 0 ? "A・C 共通" : label));
+      }
       link.href = item.resolvedUrl;
       link.target = "_blank";
       link.rel = "noopener noreferrer";
@@ -8658,7 +8703,7 @@ function bindCoordinateMarket(importing) {
       request = null;
       run.textContent = "もう一度検索";
       status.textContent = "検索を止めました。";
-      applySet.hidden = picks.length < 2;
+      renderSets();
       return;
     }
     if (!cloudSync.configured || !cloudSync.signedIn) { status.textContent = "OPSにログインしてから検索してください。"; return; }
@@ -8674,6 +8719,7 @@ function bindCoordinateMarket(importing) {
     const plan = coordinateMarketPlan(current, target.value, target.value === "main" ? keyword.value.trim() : "", context, manual, el("coordOnepiece").value);
     if (!plan.length) { status.textContent = "主役と手動選択を残せる空き枠がありません。探すものを選び直してください。"; return; }
     const selected = coordinate.products.filter(p => !plan.some(s => s.categories?.includes(p.category)));
+    const outfits = Array.from({length: 3}, () => [...selected]);
     const posted = buildOwnRoomPostedMatcher();
     const controller = new AbortController();
     request = controller;
@@ -8695,10 +8741,10 @@ function bindCoordinateMarket(importing) {
             if (cache.size >= 20) cache.delete(cache.keys().next().value);
             if (rows.length) cache.set(slot.query, page);
           }
-          items = newCoordinateCandidates(page.rows.filter(item => !posted.hasProduct(item)), slot, context, selected, state.products, Number(price.value), shown);
+          items = newCoordinateCandidates(page.rows.filter(item => !posted.hasProduct(item)), slot, context, selected, state.products, Number(price.value), shown, outfits);
           if (items.length && slot.categories) {
-            picks.push({slot, item: items[0]});
-            selected.push(items[0]);
+            picks.push({slot, items});
+            outfits.forEach((look, i) => look.push(items[i % items.length]));
           }
           count += items.length;
           show(slot, items, false);
@@ -8718,8 +8764,7 @@ function bindCoordinateMarket(importing) {
       if (request === controller) {
         request = null;
         run.textContent = "別の候補を探す";
-        applySet.hidden = picks.length < 2;
-        applySet.textContent = "各カテゴリの先頭 " + picks.length + "点をまとめて使う";
+        renderSets();
       }
     }
   });
@@ -8924,17 +8969,28 @@ function coordinateLookFor(coordinate, season, history) {
     ["チェック", "サッチェルバッグ", "メリージェーン"],
     ["ティアード", "リボンバッグ", "バレエシューズ"],
   ];
-  const text = main.name || "";
+  // Keep indices 0–7 compatible with saved looks. Rotate the bag and shoe
+  // pairings independently after each round of eight skirt silhouettes.
+  const text = String(main.name || "").replace(/【[^】]*】/g, " ");
+  const style = coordinate.style || "";
   const start = /ボア|ブルゾン|シャギー|オーバーサイズ|ゆったり|ビッグシルエット/.test(text) ? 0
     : /ロゴ|ポロ|スウェット|カーディガン/.test(text) ? 1
       : /リボン|フリル|レース|ボウタイ/.test(text) ? 5
         : /ジャケット|パール|きれいめ/.test(text) ? 3
-          : /キャミ|Tシャツ|スニーカー|パーカー/i.test(text) ? 4 : 2;
+          : /キャミ|Tシャツ|スニーカー|パーカー/i.test(text) ? 4
+            : /プレッピー|通学|クラシカル/.test(style) ? 1
+              : /バレエ|ロマンティック/.test(style) ? 7
+                : /モード|韓国|骨格ウェーブ/.test(style) ? 0
+                  : /上品|ホテル|きれいめ/.test(style) ? 3
+                    : /カジュアル/.test(style) ? 4 : 2;
   const key = coordinateProductKey(main);
   const same = history.find((row) => row?.mainKey === key && Number.isInteger(row.look));
-  let index = same ? (same.look + 1) % looks.length : start;
-  if (history[0]?.look === index) index = (index + 1) % looks.length;
-  const [skirt, bag, shoes] = looks[index];
+  let index = same ? (same.look + 1) % 32 : start;
+  if (history[0]?.look % 8 === index % 8) index = (index + 1) % 32;
+  const round = Math.floor(index / 8);
+  const skirt = looks[index % 8][0];
+  const bag = looks[(index + [0, 3, 5, 6][round]) % 8][1];
+  const shoes = looks[(index + [0, 2, 7, 4][round]) % 8][2];
   return { index, skirt, bag, shoes };
 }
 
@@ -8954,7 +9010,8 @@ function coordinateSelectionContext(coordinate, history) {
   const look = coordinateLookFor(coordinate, season, recent);
   const miniPreferred = Boolean(look) || !work;
   return {
-    season, formal, rain, resort, casual, walking, roomy, miniPreferred, colorMood, look,
+    season, formal, rain, resort, casual, walking, roomy, miniPreferred, colorMood, look, style,
+    wave: /骨格ウェーブ|ハイウエスト|脚長|腰位置|重心/.test([style, concern, priority, coordinate.mainProduct?.name].join(" ")),
     mainKey: coordinate.mainProduct ? coordinateProductKey(coordinate.mainProduct) : "",
     history: recent,
     types: {
@@ -9026,15 +9083,17 @@ function buildCoordinateRakutenQuery(slot, context) {
 }
 
 function coordinateItemColor(product) {
-  const value = product.details?.color || product.name || "";
+  const value = String(product.details?.color || product.name || "")
+    .replace(/ブラックフライデー|黒字|赤字|白髪|白金|青山|黒田|白色灯|ホワイトデー/gi, "");
   const colors = [
     ["白", /ホワイト|アイボリー|生成り|エクリュ|白/], ["黒", /ブラック|黒/],
     ["茶", /ベージュ|ブラウン|キャメル|モカ|茶色/], ["灰", /グレー|シルバー|灰色/],
     ["紺", /ネイビー|紺/], ["青", /ブルー|水色|青/], ["桃", /ピンク|ラベンダー|パープル/],
     ["緑", /グリーン|ミント|カーキ/], ["赤", /レッド|ボルドー|赤/], ["黄", /イエロー|マスタード|黄色/],
   ];
-  return colors.map(([color, pattern]) => ({ color, index: String(value).search(pattern) }))
-    .filter(({ index }) => index >= 0).sort((a, b) => a.index - b.index)[0]?.color || "";
+  // A listing with several colourways doesn't identify the one in the photo.
+  const matches = colors.filter(([, pattern]) => pattern.test(value));
+  return matches.length === 1 ? matches[0][0] : "";
 }
 
 function usesCoordinateBudget(slot) {
@@ -9048,6 +9107,61 @@ function coordinateBudgetScore(price) {
   // Within the target band, let color, silhouette and recent use decide.
   if (distance <= 1000) return 7 - distance / 1000;
   return Math.max(-5, 6 - (distance - 1000) / 200);
+}
+
+function coordinateStyleScore(product, context, selected, color, palette) {
+  const describe = p => [p.name, p.details?.material].join(" ").normalize("NFKC")
+    .replace(/【[^】]*(?:クーポン|OFF|限定価格|ポイント)[^】]*】/gi, " ")
+    .replace(/ネックレス|ブレスレット|フィットネス|レースアップ/g, " ");
+  const text = describe(product);
+  const prior = selected.map(describe);
+  const hero = prior[0] || "";
+  const print = /花柄|小花|ボーダー|チェック柄|千鳥|ドット柄|水玉|ストライプ|レオパード|総柄|アニマル柄/;
+  const simple = /無地|シンプル|プレーン|ミニマル|ベーシック/;
+  const sweet = /リボン|フリル|チュール|レース|パール|サテン|ビジュー|バレエ|ハート|ティアード|メリージェーン/;
+  const clean = /スクエア|レザー|直線|タイト|台形|ローファー|ポインテッド|スムース|細身|華奢/;
+  const neutral = ["白", "黒", "茶", "灰", "紺"];
+  const dark = ["黒", "紺", "灰"];
+  const light = ["白", "茶", "桃"];
+  let score = 0;
+  if (/メンズ|男性用|\bMEN(?:'S|S)?\b/i.test(text)) score -= 7;
+  if (context.roomy && product.category === "バッグ") {
+    if (/大容量|大きめ|A4|収納力|仕切り|マチ広/i.test(text)) score += 4;
+    else if (/ランチバッグ|ミニトート|小さめ/.test(text)) score -= 4;
+  }
+  if (color && !palette.has(color) && palette.size >= 3) score -= 9;
+  if (context.colorMood === "差し色をひとつ" && color && !neutral.includes(color)
+    && [...palette].every(c => neutral.includes(c)) && /バッグ|シューズ|アクセサリー/.test(product.category)) score += 5;
+  if (prior.some(t => print.test(t))) score += print.test(text) ? -9 : simple.test(text) ? 4 : 1;
+  if (sweet.test(hero) && (simple.test(text) || clean.test(text))) score += 3;
+  if (prior.filter(t => sweet.test(t)).length >= 2 && sweet.test(text)) score -= 7;
+  const metal = t => /ゴールド|金色/.test(t) === /シルバー|銀色/.test(t) ? "" : /ゴールド|金色/.test(t) ? "gold" : "silver";
+  const hardware = metal(text), previous = prior.map(metal).find(Boolean);
+  if (hardware && previous) score += hardware === previous ? 3 : -3;
+  if (context.wave) {
+    if (product.category === "スカート") score += /ハイウエスト|ハイウェスト|腰高|脚長/.test(text) ? 6 : /ローライズ/.test(text) ? -6 : 0;
+    if (/トップス|ニット/.test(product.category) && /ショート丈|クロップド|コンパクト/.test(text)) score += 4;
+    if (product.category === "バッグ" && !context.roomy && /ミニ|小さめ/.test(text)) score += 3;
+  }
+  const style = context.style || "";
+  if (/プレッピー|通学|クラシカル/.test(style) && /プリーツ|チェック|ローファー|サッチェル/.test(text)) score += 5;
+  if (/淡色|パリ/.test(style) && light.includes(color)) score += 4;
+  if (/上品|ホテル|きれいめ/.test(style) && /パール|細身|ツイード|レザー|ポインテッド/.test(text)) score += 4;
+  if (/韓国|モード|ミニマル/.test(style) && (clean.test(text) || simple.test(text))) score += 4;
+  if (/カジュアル/.test(style) && /デニム|キャンバス|スニーカー|ナイロン/.test(text)) score += 4;
+  if (context.variant === 1) {
+    if (sweet.test(text) || /フレア|ふんわり|丸み|ギャザー|フェミニン|ガーリー|フラワー|キルティング/.test(text)) score += 8;
+    if (light.includes(color)) score += 4;
+  } else if (context.variant === 2) {
+    if (simple.test(text) || clean.test(text)) score += 8;
+    if (dark.includes(color)) score += 4;
+    if (sweet.test(text) || print.test(text)) score -= 3;
+  } else if (/ガーリー|甘め|バレエ|ロマンティック/.test(style) && sweet.test(text)) score += 3;
+  // Only a tie-breaker when both review fields are present.
+  const rating = Number(product.details?.rating);
+  const reviews = Number(String(product.details?.reviewCount || "").replace(/,/g, ""));
+  if (rating > 0 && rating <= 5 && reviews >= 10) score += Math.min(1, (rating - 4) * Math.min(1, reviews / 50));
+  return score;
 }
 
 function chooseCoordinateCompanion(products, slot, context, selected) {
@@ -9080,7 +9194,7 @@ function chooseCoordinateCompanion(products, slot, context, selected) {
     if (context.season === "冬" && /サンダル|接触冷感|かごバッグ|ノースリーブ/.test(text)) continue;
     if (context.rain && (type === "サンダル" || /スエード|かご/.test(text))) continue;
     let fit = typeRank < 0 ? 0 : Math.max(2, 6 - typeRank);
-    if (keyword && (type === keyword || text.includes(keyword))) fit += 9;
+    if (keyword && (type === keyword || text.includes(keyword))) fit += context.variant ? 3 : 9;
     if (mini && !context.miniPreferred) fit -= 10;
     if (mini && roomyTop && /台形|タイト|ラップ/.test(text)) fit += 2;
     if (slot.selector === "#coordTop" && selected[0]?.category === "アウター") {
@@ -9098,6 +9212,7 @@ function chooseCoordinateCompanion(products, slot, context, selected) {
     if (context.colorMood === "淡色ワントーン" && color) fit += ["白", "茶", "灰"].includes(color) ? 3 : -2;
     if (context.colorMood === "白ベースで明るく" && color === "白") fit += 3;
     if (context.colorMood === "黒・濃色で引き締め" && ["黒", "紺"].includes(color)) fit += 3;
+    fit += coordinateStyleScore(product, context, selected, color, selectedColors);
     // 直前の同じ品は代替がある限り避ける。形違い・同じ主役で未使用の品も優先。
     if (usesCoordinateBudget(slot)) fit += coordinateBudgetScore(product.price);
     const previous = context.history[0]?.[slot.selector];

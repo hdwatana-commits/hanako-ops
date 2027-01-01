@@ -86,7 +86,7 @@ const { chooseCoordinateCompanion, coordinateSelectionContext, buildCoordinateRa
   loadFunctions([
     "chooseCoordinateCompanion", "coordinateSelectionContext", "buildCoordinateRakutenQuery",
     "coordinateProductKey", "coordinateCompanionType", "coordinateRecentUse", "coordinateItemColor",
-    "usesCoordinateBudget", "coordinateBudgetScore",
+    "usesCoordinateBudget", "coordinateBudgetScore", "coordinateStyleScore",
     "normalizeComparableUrl", "currentSeason", "coordinateLookFor", "coordinateLookKeyword",
   ]);
 
