@@ -7,10 +7,11 @@
   <meta name="referrer" content="no-referrer">
   <meta name="robots" content="noindex,nofollow">
   <title>ハナコカンパニー | Hanako Style Studio</title>
-  <link rel="stylesheet" href="company-dashboard.css?v=12">
+  <link rel="stylesheet" href="company-dashboard.css?v=13">
   <script src="config.js?v=222"></script>
   <script src="cloud-sync.js?v=307"></script>
-  <script defer src="company-dashboard.js?v=13"></script>
+  <script defer src="company-bgm.js?v=1"></script>
+  <script defer src="company-dashboard.js?v=14"></script>
 </head>
 <body>
   <header><a href="./index.html">‹ OPSに戻る</a><span>閲覧専用</span></header>
@@ -35,6 +36,12 @@
         <button type="button" id="show-live" aria-pressed="false">🤖 稼働状況</button>
         <button type="button" id="show-town" aria-pressed="false">🏡 タウン</button>
       </div>
+      <div id="game-bgm" class="game-bgm" role="group" aria-label="ゲームBGM" hidden>
+        <button type="button" id="bgm-toggle" aria-pressed="false" aria-label="BGMを再生">♫ BGM OFF</button>
+        <label class="bgm-track-label"><span>曲</span><select id="bgm-track" aria-label="BGMの曲"></select></label>
+        <label class="bgm-volume-label"><span>音量</span><input id="bgm-volume" type="range" min="0" max="100" step="5" value="40" aria-label="BGM音量"><output id="bgm-volume-value">40%</output></label>
+        <span id="bgm-status" class="bgm-status" role="status"></span>
+      </div>
       <section id="live-room" class="section live-room" hidden aria-label="エージェント稼働状況">
         <div class="live-heading">
           <div><p class="eyebrow">HANAKO COMPANY / CONTROL ROOM</p><h2>ハナコカンパニー司令室</h2></div>
@@ -44,7 +51,7 @@
         <button type="button" id="motion-opt-in" class="motion-opt-in" aria-pressed="false" hidden>この画面のアニメを表示</button>
         <p class="live-legend" id="live-legend">最新の観測記録に基づく表示です。</p>
         <div id="live-map" class="live-map"></div>
-        <section id="live-task-board" class="live-task-board" aria-label="日次タスク達成状況"></section>
+        <section id="live-task-board" class="live-task-board" role="button" tabindex="0" aria-haspopup="dialog" aria-controls="task-progress-dialog" aria-label="日次タスク達成状況の詳細を表示"></section>
         <p class="live-help">ハナ社長をタップするとプロフィールとコメントを表示。担当をタップするとプロフィール・記録に基づくひとこと・作業の内容と時刻を表示。アニメーションはキャラクターの演出です。実際の稼働は状態ラベルと確認時刻をご覧ください。</p>
       </section>
       <section id="town-room" class="section town-room" hidden aria-label="ハナコタウンの会社マップ">
@@ -107,6 +114,17 @@
         <span id="profile-position" aria-live="polite">01 / 28</span>
         <button type="button" id="profile-next">次の人 ▶</button>
       </div>
+    </section>
+  </dialog>
+  <dialog id="task-progress-dialog" class="ceo-dialog role-dialog task-progress-dialog" aria-labelledby="task-dialog-title" aria-describedby="task-dialog-summary" aria-modal="true" hidden>
+    <section class="ceo-dialog-inner role-dialog-inner">
+      <div class="role-dialog-header task-dialog-header">
+        <button type="button" class="ceo-close role-close" id="close-task-progress" aria-label="タスク詳細を閉じる" autofocus>×</button>
+        <p class="eyebrow role-dialog-eyebrow">HANAKO COMPANY / DAILY MISSION</p>
+        <h2 id="task-dialog-title">タスク達成状況</h2>
+        <p id="task-dialog-summary"></p>
+      </div>
+      <div id="task-dialog-body" tabindex="0" role="region" aria-label="実タスクの記録（スクロール）"></div>
     </section>
   </dialog>
   <dialog id="ceo-dialog" class="ceo-dialog" aria-labelledby="ceo-dialog-title" aria-describedby="ceo-profile">
