@@ -684,3 +684,59 @@ nav{position:fixed;z-index:5;bottom:0;left:0;right:0;display:flex;background:#ff
  .role-dialog #task-dialog-body{padding:8px 10px 10px}
 }
 @media(max-width:370px){.game-bgm{gap:2px 3px}.game-bgm select{width:101px}.game-bgm input[type="range"]{width:43px}}
+
+/* Open town: a single grass-and-stone RPG courtyard, with no room dividers.
+   Landmarks are decorative; the routes are free across the full map. */
+.town-map.open-town-map{display:block;grid-template:none;padding:0;height:clamp(410px,55vh,505px);height:clamp(410px,55dvh,505px);background-color:#b6d294;background-image:linear-gradient(90deg,transparent 29%,#e6cda0 29% 37%,transparent 37% 63%,#e6cda0 63% 71%,transparent 71%),linear-gradient(0deg,transparent 30%,#e6cda0 30% 38%,transparent 38% 63%,#e6cda0 63% 71%,transparent 71%),repeating-linear-gradient(0deg,#6a93441c 0 1px,transparent 1px 14px),repeating-linear-gradient(90deg,#dff0b326 0 7px,transparent 7px 14px);background-size:100% 100%,100% 100%,14px 14px,14px 14px;box-shadow:inset 0 0 0 3px #8caf76}
+.open-town-map .town-landmark,.open-town-map .town-nature,.open-town-map .town-station{position:absolute;left:var(--town-desktop-x);top:var(--town-desktop-y);transform:translate(-50%,-50%)}
+.town-open-scenery{position:absolute;inset:0;pointer-events:none;z-index:0}
+.town-landmark{display:flex;align-items:center;gap:4px;z-index:1;pointer-events:none}
+.town-landmark-sign{background:#f8eac0;border:2px solid #79674c;padding:3px 5px;font-size:11px;font-weight:900;white-space:nowrap;color:#584638;box-shadow:inset 0 3px var(--landmark-color),2px 2px #765b4933}
+.town-landmark-art{width:86px;height:28px;background:#f8eac055;display:block}
+.town-landmark-art svg{width:100%;height:100%;image-rendering:pixelated;display:block}
+.town-landmark[data-landmark="lounge"] .town-landmark-art{width:116px;height:36px}
+.town-landmark[data-landmark="lounge"] .town-landmark-sign{background:#ffedbf}
+.open-town-map .town-station{display:grid;place-items:center;width:64px;height:50px;border:0;z-index:3}
+.open-town-map .town-station::before{left:9%;right:9%;bottom:4px;height:4px;background:#52754330}
+.open-town-map .town-station.town-raised{z-index:12}
+.open-town-map .town-person{--roam-x:0px;--roam-y:0px;--walk-time:.8s;--face:1;width:100%;height:100%;max-width:none;max-height:none;transform:translate(calc(var(--roam-x) + var(--drag-x)),calc(var(--roam-y) + var(--drag-y)));background:transparent}
+.open-town-map .town-person[data-job="president"]{--town-sprite-size:43px}
+.open-town-map .town-desk{left:2px;top:23%;height:19px;max-width:48px;z-index:0}
+.open-town-map .town-person.town-roaming{transition:transform var(--walk-time) linear;cursor:grab}
+.open-town-map .town-person.town-roaming .town-traveler,.open-town-map .town-person.town-roaming .town-sprite .pixel-avatar,.open-town-map .town-person.town-roaming .town-sprite .pixel-hand-right,.open-town-map .town-person.town-roaming .town-sprite .pixel-tool{animation:none}
+.open-town-map .town-person.town-roaming .town-sprite{animation:town-open-step .34s steps(2,end) infinite}
+@keyframes town-open-step{0%,100%{transform:translateY(0) scaleX(var(--face))}50%{transform:translateY(-3px) scaleX(var(--face))}}
+.open-town-map .town-person.town-frozen,.open-town-map .town-person.town-dragging{transition:none!important}
+.open-town-map .town-person.town-frozen .town-traveler,.open-town-map .town-person.town-frozen .town-sprite,.open-town-map .town-person.town-frozen .town-sprite *{animation-play-state:paused!important}
+.town-nature{display:block;font-style:normal;image-rendering:pixelated}
+.town-nature-tree{width:25px;height:32px;background:linear-gradient(90deg,transparent 41%,#8c6846 41% 59%,transparent 59%);clip-path:polygon(36% 0,64% 0,64% 10%,84% 10%,84% 23%,100% 23%,100% 67%,86% 67%,86% 80%,63% 80%,63% 100%,37% 100%,37% 80%,14% 80%,14% 67%,0 67%,0 23%,16% 23%,16% 10%,36% 10%);background-color:#4f8f51;box-shadow:inset 6px 4px #7fb55d,inset -5px -6px #326e44}
+.town-nature-flowers{width:23px;height:12px;background:radial-gradient(circle at 25% 25%,#fff1aa 2px,transparent 3px),radial-gradient(circle at 63% 65%,#f8e3dd 3px,transparent 4px),radial-gradient(circle at 91% 15%,#df8ca4 2px,transparent 3px);border-bottom:2px solid #749c54}
+.town-nature-pond{width:78px;height:48px;background:repeating-linear-gradient(0deg,#8bc4c1 0 6px,#9ed4d0 6px 8px);border:3px solid #678b7f;clip-path:polygon(10% 0,90% 0,90% 10%,100% 10%,100% 90%,90% 90%,90% 100%,10% 100%,10% 90%,0 90%,0 10%,10% 10%);box-shadow:inset 3px 3px #d2e8bd}
+.town-nature-well{width:27px;height:27px;border:4px solid #96816e;background:#86b7bc;box-shadow:inset 0 0 0 2px #d8e1c8,3px 3px #6a895d66}
+.town-nature-well:after{content:"";position:absolute;inset:-7px -3px auto;height:7px;background:#c59568;border:2px solid #765d46}
+.town-nature-bench{width:40px;height:13px;border:2px solid #7d5f48;background:#c99c6c;box-shadow:inset 0 3px #e5bc86,2px 3px #5d815966}
+.town-nature-sign{width:20px;height:15px;background:#efcf92;border:2px solid #82674b;box-shadow:0 5px 0 -3px #82674b}
+@media(max-width:720px){
+ .town-map.open-town-map{height:clamp(420px,58vh,505px);height:clamp(420px,58dvh,505px);background-image:linear-gradient(90deg,transparent 46%,#e6cda0 46% 54%,transparent 54%),linear-gradient(0deg,transparent 26%,#e6cda0 26% 30%,transparent 30% 50%,#e6cda0 50% 54%,transparent 54% 74%,#e6cda0 74% 78%,transparent 78%),repeating-linear-gradient(0deg,#6a93441c 0 1px,transparent 1px 10px),repeating-linear-gradient(90deg,#dff0b326 0 5px,transparent 5px 10px);background-size:100% 100%,100% 100%,10px 10px,10px 10px}
+ .open-town-map .town-landmark,.open-town-map .town-nature,.open-town-map .town-station{left:var(--town-mobile-x);top:var(--town-mobile-y)}
+ .town-landmark{gap:2px}.town-landmark-sign{font-size:8px;padding:2px 3px;border-width:1px}.town-landmark-art{width:45px;height:18px}.town-landmark[data-landmark="lounge"] .town-landmark-art{width:54px;height:20px}
+ .open-town-map .town-station{width:41px;height:37px}
+ .open-town-map .town-person{--town-sprite-size:23px}.open-town-map .town-person[data-job="president"]{--town-sprite-size:34px}
+ .open-town-map .town-desk{left:1px;top:25%;height:12px;max-width:28px}
+ .town-nature-tree{width:15px;height:20px;box-shadow:inset 3px 2px #7fb55d,inset -3px -4px #326e44}
+ .town-nature-flowers{width:15px;height:9px}.town-nature-pond{width:46px;height:28px;border-width:2px}.town-nature-well{width:17px;height:17px;border-width:3px}.town-nature-bench{width:24px;height:8px}.town-nature-sign{width:14px;height:10px}
+}
+@media(max-width:370px){.open-town-map .town-station{width:36px;height:35px}.open-town-map .town-person{--town-sprite-size:21px}.open-town-map .town-person[data-job="president"]{--town-sprite-size:31px}.town-landmark-sign{font-size:7px}.town-landmark-art{width:36px;height:16px}.town-map.open-town-map{height:clamp(405px,58vh,475px);height:clamp(405px,58dvh,475px)}}
+@media(prefers-reduced-motion:reduce){body:not(.motion-override) .open-town-map .town-person{transition:none!important;animation:none!important}}
+
+.open-town-map{background-image:repeating-linear-gradient(0deg,#6a93441c 0 1px,transparent 1px 14px),repeating-linear-gradient(90deg,#dff0b326 0 7px,transparent 7px 14px)!important;background-size:14px 14px,14px 14px!important}
+.town-road{position:absolute;display:block;background-color:#ecd7a9;background-image:repeating-linear-gradient(0deg,#ad906129 0 1px,transparent 1px 8px),repeating-linear-gradient(90deg,#fff0ca55 0 6px,transparent 6px 12px);box-shadow:inset 0 2px #f6e6bf,inset 0 -2px #ad906144;pointer-events:none}
+.town-road-vertical-1,.town-road-vertical-2{top:0;height:100%;width:8%;box-shadow:inset 2px 0 #c1a576,inset -2px 0 #f5e6c1}
+.town-road-vertical-1{left:29%}.town-road-vertical-2{left:63%}
+.town-road-horizontal-1,.town-road-horizontal-2,.town-road-horizontal-3{left:0;width:100%;height:7%}
+.town-road-horizontal-1{top:29.5%}.town-road-horizontal-2{top:61.5%}.town-road-horizontal-3{display:none}
+@media(max-width:720px){
+ .town-road-vertical-1{left:46%;width:8%}.town-road-vertical-2{display:none}
+ .town-road-horizontal-1,.town-road-horizontal-2,.town-road-horizontal-3{height:5%}
+ .town-road-horizontal-1{top:21.5%}.town-road-horizontal-2{top:45.5%}.town-road-horizontal-3{display:block;top:69.5%}
+}
