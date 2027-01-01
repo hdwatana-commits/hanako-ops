@@ -286,25 +286,37 @@
     icon.setAttribute("aria-hidden","true");
     const svg=pxNode("svg",{viewBox:"0 0 56 40","shape-rendering":"crispEdges","focusable":"false","aria-hidden":"true"});
     const ink="#49313d",hair="#65463f",shine="#957065",pink="#d8889a",rose="#a75d75",cream="#fff0d9",skin="#f5cda9",blush="#e6a0a0";
-    const rect=(x,y,width,height,fill)=>svg.append(pxNode("rect",{x,y,width,height,fill}));
-    const path=(d,fill)=>svg.append(pxNode("path",{d,fill}));
+    let layer=svg;
+    const group=(className,parent=svg)=>{const g=pxNode("g",{class:className});parent.append(g);return g;};
+    const rect=(x,y,width,height,fill)=>layer.append(pxNode("rect",{x,y,width,height,fill}));
+    const path=(d,fill)=>layer.append(pxNode("path",{d,fill}));
     // Tall velvet chair: headrest, arms and base.
     path("M15 4H41V7H44V28H42V35H14V28H12V7H15Z",ink);
     rect(15,7,26,24,rose);rect(18,8,20,20,pink);rect(18,8,20,1,"#f0b2bb");rect(14,24,5,6,rose);rect(37,24,5,6,rose);
     rect(15,31,26,3,ink);rect(25,34,6,2,ink);rect(20,36,16,1,ink);
-    // Long brown hair and stepped fringe, cream jacket and pale ribbon.
+    // Animate just the head, not the chair, desk or card. Every movement is
+    // a whole pixel in the 56x40 viewbox; the seated silhouette stays intact.
+    const head=group("ceo-head-bob");layer=head;
+    // Long brown hair and stepped fringe; the ribbon follows her head.
     path("M22 7H34V9H37V12H39V23H37V27H35V29H21V27H18V14H19V10H22Z",ink);
     path("M23 8H33V10H36V13H38V22H36V26H34V28H22V26H19V14H20V11H23Z",hair);
     path("M22 13H34V14H36V21H34V24H31V25H25V24H22V22H20V15H22Z",skin);
     path("M21 13H23V10H33V11H36V14H37V16H34V14H31V16H28V14H24V16H21Z",hair);
     rect(24,10,8,1,shine);rect(22,11,2,1,shine);
     rect(20,17,1,7,shine);rect(36,17,1,7,shine);
+    layer=group("ceo-eyes-open",head);
     rect(23,17,2,3,ink);rect(31,17,2,3,ink);rect(23,17,1,1,"#fff9ee");rect(31,17,1,1,"#fff9ee");
+    layer=group("ceo-eyes-closed",head);layer.setAttribute("opacity","0");
+    // A pair of little upward-smile eyelids rather than disappearing eyes.
+    rect(23,18,2,1,ink);rect(22,19,1,1,ink);rect(25,19,1,1,ink);
+    rect(31,18,2,1,ink);rect(30,19,1,1,ink);rect(33,19,1,1,ink);
+    layer=head;
     rect(22,21,3,1,blush);rect(31,21,3,1,blush);rect(27,22,3,1,rose);rect(28,23,1,1,"#df9b8d");
     // Ribbon and petite pearl earrings, no crown (a company president).
     path("M34 9H36V11H39V9H42V14H39V12H36V14H34Z",ink);
     rect(35,10,2,3,pink);rect(40,10,1,3,pink);rect(37,11,3,1,"#f6c0cd");
     rect(21,22,1,1,"#fff6db");rect(35,22,1,1,"#fff6db");
+    layer=svg;
     path("M24 25H32V26H35V28H37V33H19V28H21V26H24Z",ink);
     path("M24 26H32V27H34V29H36V32H20V29H22V27H24Z",cream);
     rect(25,26,6,2,"#e8ae9f");rect(26,28,4,1,pink);rect(27,29,2,2,rose);
@@ -314,10 +326,27 @@
     rect(10,38,3,2,ink);rect(43,38,3,2,ink);
     rect(3,29,50,3,ink);rect(4,28,48,2,"#f5d1a7");rect(5,28,46,1,"#ffe5c6");rect(6,31,44,1,"#b47763");
     // Resting hands, paperwork, tea and a little nameplate.
-    rect(21,27,4,2,skin);rect(31,27,4,2,skin);
+    rect(21,27,4,2,skin);
+    layer=group("ceo-hand-rest");rect(31,27,4,2,skin);
+    // Two poses share the same sleeve connection; hand waving never detaches.
+    layer=group("ceo-hand-wave");layer.setAttribute("opacity","0");
+    path("M32 27H34V25H36V23H38V20H40V19H42V20H43V24H41V26H39V28H35V29H32Z",ink);
+    path("M33 27H35V25H37V23H39V24H40V25H38V27H35V28H33Z",cream);
+    rect(39,20,3,4,skin);rect(38,22,1,2,skin);rect(40,24,1,1,skin);
+    rect(39,23,1,1,blush);
+    layer=svg;
+    // A tiny pink heart appears beside her wave, not on top of the face.
+    layer=group("ceo-wave-heart");layer.setAttribute("opacity","0");
+    path("M46 12H48V13H49V12H51V13H52V15H51V16H50V17H48V16H47V15H45V13H46Z",rose);
+    path("M46 13H48V14H49V13H51V15H50V16H48V15H46Z",pink);
+    rect(46,13,1,1,"#ffe2e5");
+    layer=svg;
     rect(9,25,6,3,ink);rect(10,25,4,2,"#fff5e3");rect(11,24,2,1,"#b66f5d");rect(15,25,2,2,ink);rect(15,25,1,1,cream);
     rect(39,26,9,3,ink);rect(40,26,7,2,"#fdf0db");rect(41,27,3,1,rose);
     rect(22,33,12,3,ink);rect(23,34,10,1,"#f8d79a");rect(26,34,4,1,rose);
+    // Subtle tea steam keeps the scene cozy; all pixels stay inside the viewbox.
+    layer=group("ceo-tea-steam");layer.setAttribute("opacity","0");
+    rect(11,22,1,2,"#fff5e3");rect(12,19,1,2,"#fff5e3");
     icon.append(svg);return icon;
   }
   function showCeoComment() {

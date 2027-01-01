@@ -427,3 +427,42 @@ nav{position:fixed;z-index:5;bottom:0;left:0;right:0;display:flex;background:#ff
  .ceo-role-grid .ceo-pixel{width:42px;height:31px}
  .ceo-role-grid .ceo-card{gap:3px}
 }
+
+/* Hana stays seated: blinking, a tiny nod, a wave and a quiet heart loop.
+   Animated SVG subgroups never alter card boxes, widths or office topology. */
+.ceo-pixel .ceo-head-bob{animation:ceo-head-nod 6s steps(1,end) infinite}
+.ceo-pixel .ceo-eyes-open{animation:ceo-blink-open 4.8s steps(1,end) infinite}
+.ceo-pixel .ceo-eyes-closed{animation:ceo-blink-closed 4.8s steps(1,end) infinite}
+.ceo-pixel .ceo-hand-rest{animation:ceo-wave-rest 6s steps(1,end) infinite}
+.ceo-pixel .ceo-hand-wave{animation:ceo-wave-hand 6s steps(1,end) infinite}
+.ceo-pixel .ceo-wave-heart{animation:ceo-wave-heart 6s steps(1,end) infinite}
+.ceo-pixel .ceo-tea-steam{animation:ceo-steam 3s steps(1,end) infinite}
+@keyframes ceo-head-nod{
+ 0%,100%{transform:translate(0,0)}
+ 12%{transform:translate(0,-1px)} 21%{transform:translate(0,0)}
+ 33%{transform:translate(0,1px)} 40%{transform:translate(0,0)}
+ 57%{transform:translate(-1px,-1px)} 72%{transform:translate(0,0)}
+ 85%{transform:translate(0,-1px)} 93%{transform:translate(0,0)}
+}
+@keyframes ceo-blink-open{0%,34%,39%,84%,89%,100%{opacity:1}35%,36%,37%,85%,86%,87%{opacity:0}}
+@keyframes ceo-blink-closed{0%,34%,39%,84%,89%,100%{opacity:0}35%,36%,37%,85%,86%,87%{opacity:1}}
+@keyframes ceo-wave-rest{0%,100%{opacity:1}52%,83%{opacity:1}53%,82%{opacity:0}}
+@keyframes ceo-wave-hand{
+ 0%,52%,83%,100%{opacity:0;transform:translate(0,0)}
+ 53%,63%,74%,82%{opacity:1;transform:translate(0,0)}
+ 58%,69%,78%{opacity:1;transform:translate(0,-1px)}
+}
+@keyframes ceo-wave-heart{
+ 0%,54%,82%,100%{opacity:0;transform:translate(0,0)}
+ 55%{opacity:1;transform:translate(0,0)}
+ 65%{opacity:1;transform:translate(0,-1px)}
+ 75%{opacity:.85;transform:translate(0,-2px)}
+}
+@keyframes ceo-steam{
+ 0%,100%{opacity:0;transform:translate(0,0)}
+ 24%{opacity:.8;transform:translate(0,0)}
+ 50%{opacity:.65;transform:translate(0,-1px)}
+ 75%{opacity:.35;transform:translate(0,-2px)}
+}
+/* Keep the same OS accessibility preference and explicit override as staff. */
+@media(prefers-reduced-motion:reduce){body:not(.motion-override) .ceo-pixel svg g{animation:none!important}}
