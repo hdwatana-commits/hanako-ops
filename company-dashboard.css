@@ -466,3 +466,32 @@ nav{position:fixed;z-index:5;bottom:0;left:0;right:0;display:flex;background:#ff
 }
 /* Keep the same OS accessibility preference and explicit override as staff. */
 @media(prefers-reduced-motion:reduce){body:not(.motion-override) .ceo-pixel svg g{animation:none!important}}
+
+/* Every agent opens a portrait card in the same centered, scrollable modal
+   style as the president; account/session data remains read-only. */
+.role-dialog{position:fixed;inset:0;margin:auto;width:min(480px,calc(100% - 24px));max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px);box-sizing:border-box;overflow-y:auto;overscroll-behavior:contain;border-color:#745063;overflow-wrap:anywhere}
+.role-dialog:not([open]),.role-dialog[hidden]{display:none!important}
+.role-dialog-inner{padding:16px;min-width:0;box-sizing:border-box}
+.role-dialog .role-close{position:sticky;top:0;margin-left:auto;float:right;min-width:44px;min-height:44px;z-index:2;box-shadow:2px 2px #61455925}
+.role-dialog-eyebrow{padding-right:48px;line-height:1.5;min-height:25px}
+.role-modal-head{clear:both;display:flex;align-items:center;gap:14px;margin:0 0 12px}
+.role-modal-head .pixel-avatar{width:96px;height:102px;flex:0 0 auto;background:#fdf5e4;border:2px solid #a88496;box-shadow:inset 0 3px var(--profile-accent,#d9c9ea),3px 3px #60475625}
+.role-modal-head .pixel-avatar svg{display:block;width:100%;height:100%;image-rendering:pixelated}
+.role-modal-who{min-width:0}.role-modal-who h2{margin:0 0 4px;font-size:25px;line-height:1.2;color:#674057}.role-modal-who p{margin:0 0 6px;font-size:13px;color:#765264;font-weight:700}
+.role-modal-title{display:inline-block;padding:3px 7px;font-size:11px;font-weight:800;border:1px solid #a88496;background:var(--profile-accent,#d9c9ea);line-height:1.4;color:#4a3444}
+.role-modal-bio,.role-modal-facts{background:#fffdf3;border:1px solid #cfaebc;padding:10px 12px;margin:0 0 10px}
+.role-dialog h3{font-size:12px;font-weight:900;line-height:1.4;color:#70495e;margin:0 0 8px}
+.role-modal-bio dl{display:grid;gap:7px;margin:0}.role-modal-bio dl>div{display:grid;grid-template-columns:75px minmax(0,1fr);gap:4px;align-items:start}
+.role-modal-bio dt{font-size:12px;font-weight:800;color:#7a5064}.role-modal-bio dd{font-size:13px;margin:0;line-height:1.5}
+.role-modal-talk{border:2px solid #a88496;background:#fffdf1;box-shadow:inset 0 5px var(--profile-accent,#d9c9ea),2px 2px #60475625;padding:12px;margin:0 0 10px}
+.role-modal-voice{font-size:14px;color:#714961;font-weight:700;line-height:1.55;margin:0 0 5px}
+.role-modal-comment{font-size:14px;font-weight:700;line-height:1.7;white-space:pre-wrap;margin:0}
+.role-modal-source{font-size:11px;color:#6f5263;margin:6px 0 0}.role-modal-state{font-size:13px;font-weight:800;color:#694866;line-height:1.5;margin:0 0 5px}
+.role-modal-facts>.minor{font-size:11px;line-height:1.55;margin:5px 0}.role-modal-record{border-top:1px dashed #dabaca;padding:8px 0 0;margin:8px 0 0}
+.role-modal-record strong{font-size:11px;color:#70495e}.role-modal-record p{font-size:12px;white-space:pre-wrap;line-height:1.6;margin:3px 0 3px}.role-modal-record small{font-size:10px;color:#705a67}
+.role-modal-note{font-size:10px;line-height:1.55;color:#705a67;margin:0}
+@media(max-width:600px){
+ .role-dialog{width:calc(100% - 18px);max-height:calc(100vh - 16px);max-height:calc(100dvh - 16px)}
+ .role-dialog-inner{padding:12px}.role-modal-head{gap:9px;margin-bottom:10px}.role-modal-head .pixel-avatar{width:77px;height:81px}
+ .role-modal-who h2{font-size:22px}.role-modal-bio,.role-modal-facts{padding:9px}.role-modal-bio dl>div{grid-template-columns:66px minmax(0,1fr)}.role-modal-comment{font-size:13px}
+}
