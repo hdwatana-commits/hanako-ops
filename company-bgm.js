@@ -11,7 +11,15 @@ const M = [
  // Three original location themes; no samples or external music.
  {id:'resort',title:'波音と白いテラス',description:'海辺のリゾート、南国のそよ風',bpm:92,w:.031,mode:6,ch:[[51,58,63,67,74],[48,55,60,63,70],[53,60,65,68,75],[46,53,58,62,67],[55,62,67,70,74],[49,56,61,65,72],[46,53,58,62,68],[51,58,63,67,72]],m:[[0,75,79,0,77,74,70,0],[72,0,75,72,0,67,70,0],[77,0,80,77,75,0,72,0],[74,77,0,79,77,74,0,70],[74,79,82,0,79,77,74,0],[72,0,77,75,72,0,68,0],[70,74,77,0,75,74,70,0],[67,0,70,75,72,0,70,0]]},
  {id:'skyscraper',title:'摩天楼の琥珀灯',description:'夜景と琥珀の照明、上品なジャズラウンジ',bpm:88,w:.024,mode:7,ch:[[49,56,61,65,72],[54,61,66,70,77],[51,58,63,66,73],[56,63,68,72,78],[53,60,65,68,75],[46,53,58,62,68],[56,63,68,72,77],[49,56,61,65,70]],m:[[0,77,80,0,75,73,0,72],[70,0,73,77,82,0,80,0],[78,0,73,75,0,70,73,0],[72,75,78,0,77,75,72,0],[75,77,0,80,78,0,75,72],[74,0,77,80,0,77,74,0],[72,0,75,77,80,0,78,0],[77,73,0,70,68,0,65,0]]},
- {id:'future',title:'オーロラ・フロート',description:'未来の空中庭園、浮遊する穏やかな光',bpm:70,w:.017,mode:8,ch:[[52,59,64,68,78],[54,61,66,69,76],[49,56,61,64,71],[57,64,69,73,80],[52,59,64,66,71],[47,54,59,63,69],[54,61,66,69,76],[52,59,64,68,71]],m:[[76,0,0,83,0,78,0,0],[81,0,78,0,76,0,0,0],[73,0,0,80,78,0,76,0],[81,0,88,0,85,0,0,0],[83,0,78,0,76,0,0,0],[75,0,81,0,78,0,0,0],[76,0,0,81,78,0,0,0],[80,0,78,0,76,0,0,0]]}
+ {id:'future',title:'オーロラ・フロート',description:'未来の空中庭園、浮遊する穏やかな光',bpm:70,w:.017,mode:8,ch:[[52,59,64,68,78],[54,61,66,69,76],[49,56,61,64,71],[57,64,69,73,80],[52,59,64,66,71],[47,54,59,63,69],[54,61,66,69,76],[52,59,64,68,71]],m:[[76,0,0,83,0,78,0,0],[81,0,78,0,76,0,0,0],[73,0,0,80,78,0,76,0],[81,0,88,0,85,0,0,0],[83,0,78,0,76,0,0,0],[75,0,81,0,78,0,0,0],[76,0,0,81,78,0,0,0],[80,0,78,0,76,0,0,0]]},
+ // Additional original songs for the town jukebox. Each has eight distinct bars.
+ {id:'pixeltech',title:'ピクセル・ラッシュ',description:'158 BPM｜高速ピコピコ・テクノ',bpm:158,w:.054,mode:9,ch:[[38,50,53,57,60],[38,50,53,57,64],[34,46,50,53,57],[36,48,52,55,62],[38,50,53,57,60],[41,53,57,60,67],[43,55,58,62,65],[45,57,61,64,67]],m:[[74,77,0,81,76,74,72,77],[74,81,79,77,76,0,72,69],[70,74,77,0,79,77,74,72],[76,79,0,74,72,76,79,0],[74,77,81,86,84,81,77,76],[77,81,84,0,88,84,81,79],[82,79,74,77,79,0,74,70],[73,76,79,81,76,73,69,0]]},
+ {id:'discohouse',title:'ハートビート・テラス',description:'124 BPM｜四つ打ち・きらめきハウス',bpm:124,w:.046,mode:10,ch:[[45,57,61,64,71],[43,55,59,62,66],[42,54,57,61,64],[38,50,54,57,61],[47,59,62,66,69],[40,52,56,59,62],[43,55,59,62,66],[45,57,61,64,73]],m:[[0,76,0,73,71,0,76,81],[79,0,74,0,71,74,78,0],[73,0,76,78,0,76,73,69],[0,74,78,0,81,78,76,0],[74,78,81,0,83,81,78,76],[76,0,80,83,0,81,76,0],[79,0,78,74,71,0,74,76],[81,0,76,73,0,71,73,0]]},
+ {id:'rainletter',title:'雨上がりの手紙',description:'64 BPM｜切なく優しいピアノ風バラード',bpm:64,w:.052,mode:11,ch:[[48,55,60,63,67],[44,51,56,60,63],[51,58,63,67,70],[46,53,58,62,65],[41,48,53,56,60],[44,51,56,60,65],[43,50,55,59,62],[48,55,60,63,67]],m:[[75,0,0,79,77,0,75,0],[72,0,0,75,77,0,79,0],[82,0,79,0,77,75,0,0],[77,0,74,0,70,0,0,0],[72,0,77,0,80,79,77,0],[75,0,72,0,68,0,72,0],[74,0,77,0,79,0,83,0],[84,0,0,79,75,0,72,0]]},
+ {id:'ribbonroad',title:'リボンの向こうへ',description:'104 BPM｜口ずさめる明るい冒険メロディ',bpm:104,w:.052,mode:12,ch:[[55,62,67,71,74],[52,59,64,67,71],[48,55,60,64,67],[50,57,62,66,69],[47,54,59,62,66],[48,55,60,64,67],[50,57,62,66,69],[55,62,67,71,74]],m:[[79,0,83,86,84,83,79,0],[76,79,83,81,0,79,76,0],[76,0,84,86,84,79,76,0],[78,81,86,0,81,78,74,0],[78,0,83,86,0,83,81,78],[79,84,88,0,84,81,79,0],[81,0,86,88,86,81,78,74],[79,83,86,0,83,81,79,0]]},
+ {id:'neonorbit',title:'ネオンの流星',description:'116 BPM｜疾走するレトロ・シンセウェーブ',bpm:116,w:.042,mode:13,ch:[[42,54,57,61,64],[38,50,54,57,64],[45,57,61,64,71],[40,52,56,59,66],[35,47,50,54,57],[38,50,54,57,61],[37,49,53,56,59],[42,54,57,61,64]],m:[[0,0,73,76,78,0,73,0],[69,0,74,76,0,78,76,0],[81,76,0,73,0,76,81,83],[80,0,78,76,0,71,73,0],[74,0,78,81,0,78,76,0],[78,0,81,85,84,81,78,0],[77,80,83,0,85,83,80,0],[78,0,76,73,69,0,66,0]]},
+ {id:'dawnwindow',title:'朝焼けの窓辺',description:'68 BPM｜あたたかな鐘と広がる旋律',bpm:68,w:.043,mode:14,ch:[[50,57,62,66,69],[47,54,59,62,66],[43,50,55,59,62],[45,52,57,61,64],[47,54,59,62,69],[43,50,55,59,66],[45,52,57,61,67],[50,57,62,66,69]],m:[[0,78,0,81,0,76,74,0],[71,0,78,0,81,0,78,0],[79,0,0,76,74,0,71,0],[73,0,76,0,81,0,79,0],[78,0,0,83,81,0,78,0],[74,0,79,0,83,81,79,0],[76,0,0,81,79,0,76,0],[78,81,0,78,74,0,0,0]]}
+
 ];
 let c, master, timer, chosen=M[0], vol=.4, playing=false, pending=false, epoch=0, step=0, next=0;const voices=new Set;
 const clamp=x=>Math.max(0,Math.min(1,Number.isFinite(+x)?+x:.4));
@@ -19,7 +27,62 @@ const hz=n=>440*2**((n-69)/12);
 function init(){if(c)return;const AC=g.AudioContext||g.webkitAudioContext;if(!AC)throw Error('Web Audio unavailable');c=new AC;master=c.createGain();master.gain.value=vol*.7;const f=c.createBiquadFilter();f.type='lowpass';f.frequency.value=5800;f.Q.value=.35;master.connect(f);f.connect(c.destination);}
 function tone(n,t,d,type,amp){if(!n)return;let o=c.createOscillator(),v=c.createGain();o.type=type;o.frequency.value=hz(n);v.gain.setValueAtTime(.0001,t);v.gain.linearRampToValueAtTime(amp,t+.015);v.gain.exponentialRampToValueAtTime(Math.max(.0001,amp*.58),t+Math.max(.025,d*.48));v.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(v);v.connect(master);const item={o,v,t};voices.add(item);o.onended=()=>{voices.delete(item);try{o.disconnect();v.disconnect()}catch(e){}};o.start(t);o.stop(t+d+.004);}
 function clear(){if(timer){g.clearInterval(timer);timer=null}if(c){let t=c.currentTime;for(const {o,v,t:a} of voices){try{v.gain.cancelScheduledValues(t);if(a>t){v.gain.setValueAtTime(.0001,t);o.stop(t)}else{v.gain.setValueAtTime(Math.max(.0001,v.gain.value),t);v.gain.linearRampToValueAtTime(.0001,t+.015);o.stop(t+.019)}}catch(e){}}}}
+
+function pulse(t,amp=.12,len=.115){const o=c.createOscillator(),v=c.createGain();o.type='sine';o.frequency.setValueAtTime(142,t);o.frequency.exponentialRampToValueAtTime(43,t+len*.72);v.gain.setValueAtTime(.0001,t);v.gain.linearRampToValueAtTime(amp,t+.006);v.gain.exponentialRampToValueAtTime(.0001,t+len);o.connect(v);v.connect(master);const item={o,v,t};voices.add(item);o.onended=()=>{voices.delete(item);try{o.disconnect();v.disconnect()}catch(e){}};o.start(t);o.stop(t+len+.004);}
+function originalBeat(t,b,p,h,k,dt,mel,x){
+ const long=(p<6&&!x.m[b][p+1]&&!x.m[b][p+2])?2.65:(p<7&&!x.m[b][p+1])?1.7:.85;
+ // Four distinct percussion/bass textures, soft voices, and no external assets.
+ if(k===9){
+  if(p%2===0)pulse(t,.14,.10);else tone(99,t,.045,'triangle',.014);
+  tone([h[0],h[0],h[1],h[0],h[0],h[3]-12,h[1],h[0]][p],t,dt*.7,'triangle',.076);
+  const a=h[[1,2,3,4,3,2,4,3][p]];
+  tone(a+12,t+dt*.48,dt*.46,'square',.022);
+  tone(mel,t,dt*.61,'square',x.w);
+  if(mel&&b>=4)tone(mel-12,t+dt*.13,dt*.56,'triangle',.018);
+  if(p===3||p===7)tone(103,t,.035,'sine',.018);
+ }
+ if(k===10){
+  if(p%2===0)pulse(t,.13,.12);
+  else {tone(96,t,.055,'triangle',.026);tone(107,t+.013,.033,'sine',.013);}
+  if(p===2||p===6){tone(46,t,.075,'triangle',.025);tone(91,t,.055,'square',.009);}
+  if(p===1||p===3||p===5||p===7)tone(p===7?h[3]-12:p===3?h[0]+12:h[0],t,dt*.88,'triangle',.104);
+  if(p===1||p===5||p===7){for(let q=1;q<5;q++)tone(h[q]+(q===1?12:0),t,dt*.71,'triangle',.023);}
+  tone(mel,t,dt*(p<7&&!x.m[b][p+1]?1.5:.72),'triangle',.084);
+  if(mel)tone(mel+12,t+dt*.25,dt*.62,'sine',.012);
+ }
+ if(k===11){
+  if(p===0){tone(h[0],t,dt*7.1,'sine',.09);tone(h[3]-12,t+.035,dt*6.9,'triangle',.028);}
+  if(p===0||p===1||p===3||p===5||p===6)tone(h[[1,2,1,3,1,4,2,1][p]],t,dt*1.6,'triangle',.046);
+  tone(mel,t,dt*long,'triangle',.077);
+  tone(mel,t+.009,dt*long*.79,'sine',.037);
+  if(mel&&p<5&&(b===2||b===4||b===6))tone(mel-12,t+dt*.32,dt*.86,'sine',.016);
+ }
+ if(k===12){
+  if(p===0||p===4)tone(p===0?h[0]:h[3]-12,t,dt*3.1,'triangle',.093);
+  if(p%2===0)tone(h[[1,2,2,3,3,4,4,1][p]],t,dt*1.35,'triangle',.034);
+  else tone(h[[1,4,2,3,2,4,3,1][p]],t,dt*.6,'square',.021);
+  if(p===2||p===6)pulse(t,.035,.08);
+  tone(mel,t,dt*long*.85,'triangle',.073);tone(mel,t,dt*.63,'square',.025);
+  if(mel&&b>=4&&p%2===0)tone(mel-12,t+.03,dt*.77,'triangle',.018);
+ }
+ if(k===13){
+  if(p%2===0)pulse(t,.10,.12);
+  if(p===2||p===6)tone(87,t,.08,'triangle',.028);
+  tone([h[0],h[0]+12,h[0],h[3]-12,h[0],h[0]+12,h[0],h[1]][p],t,dt*.83,'triangle',.09);
+  tone(h[[1,3,4,2,1,3,4,2][p]]+12,t+dt*.5,dt*.44,'sine',.035);
+  if(p===0){tone(h[2],t,dt*7.5,'triangle',.026);tone(h[3],t,dt*7.5,'sine',.035);}
+  tone(mel,t,dt*long*.85,'sawtooth',.037);tone(mel,t,dt*long,'triangle',.039);
+ }
+ if(k===14){
+  if(p===0){tone(h[0],t,dt*7.5,'sine',.091);tone(h[2],t+.04,dt*7.2,'triangle',.031);tone(h[3],t+.08,dt*7,'sine',.028);}
+  if(p===1||p===3||p===5||p===7)tone(h[[1,2,1,3,1,4,2,3][p]],t,dt*1.58,'sine',.046);
+  tone(mel,t,dt*long,'sine',.072);tone(mel,t,dt*long*.8,'triangle',.029);
+  if(mel&&p<6)tone(mel+12,t+dt*.35,dt*1.04,'sine',.016);
+ }
+}
+
 function beat(t,i){const x=chosen,b=Math.floor(i/8),p=i%8,h=x.ch[b],k=x.mode,dt=30/x.bpm,mel=x.m[b][p];
+ if(k>=9){originalBeat(t,b,p,h,k,dt,mel,x);return;}
  const duration=(k>=4?((p<6&&!x.m[b][p+1]&&!x.m[b][p+2])?2.55:(p<7&&!x.m[b][p+1])?1.64:.83):k===2?(!x.m[b][p+1]&&p<7?1.7:.84):k===3?(!x.m[b][p+1]&&p<7?1.5:.82):k===1?.62:.83)*dt;
  tone(mel,t+(k===7&&p%2?dt*.16:0),duration,k===8?'sine':k===2||k===3||k===6||k===7?'triangle':'square',k===2?.16:k===3?.135:k===6?.089:k===7?.064:k===8?.074:x.w);
  if(k>=4&&k<=5)tone(mel,t,duration,'triangle',.047);
@@ -45,3 +108,4 @@ async function select(id){if(!choose(id))return false;if(playing)return start();
 function setVolume(x){vol=clamp(x);if(master){let t=c.currentTime;master.gain.cancelScheduledValues(t);master.gain.setTargetAtTime(vol*.7,t,.03)}return vol}
 g.HanakoBGM={tracks:M.map(({id,title,description})=>({id,title,description})),start,select,stop,setVolume,isPlaying:()=>playing,getSelected:()=>chosen.id,getVolume:()=>vol};g.addEventListener('pagehide',()=>stop());
 })(window);
+
