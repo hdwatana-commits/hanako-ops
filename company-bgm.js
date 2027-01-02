@@ -120,7 +120,7 @@ async function start(id){
 }
 async function stop(){++epoch;pending=false;playing=false;clear();return true}
 async function select(id){if(!choose(id))return false;if(playing||pending)return start();return true}
-function setVolume(x){vol=clamp(x);if(master){let t=c.currentTime;for(const gain of [master,fileMaster]){if(!gain)continue;gain.gain.cancelScheduledValues(t);gain.gain.setTargetAtTime(vol*.7,t,.03)}}if(mapVoice&&c){const t=c.currentTime;mapVoice.gain.gain.cancelScheduledValues(t);mapVoice.gain.gain.setTargetAtTime(vol*.5,t,.012)}return vol}
+function setVolume(x){vol=clamp(x);if(master){let t=c.currentTime;for(const gain of [master,fileMaster]){if(!gain)continue;gain.gain.cancelScheduledValues(t);gain.gain.setTargetAtTime(vol*.7,t,.03)}}if(mapVoice&&c){const t=c.currentTime;mapVoice.gain.gain.cancelScheduledValues(t);mapVoice.gain.gain.setTargetAtTime(vol*.5,t,.012)}if(tapVoice&&c){const t=c.currentTime;tapVoice.gain.gain.cancelScheduledValues(t);tapVoice.gain.gain.setTargetAtTime(vol*.5,t,.012)}return vol}
 function setPersonalTracks(rows,loader){
  const selected=chosen.id;
  personalTracks=Array.isArray(rows)?rows.filter(x=>x&&typeof x.id==='string'&&/^personal:[a-z0-9_-]{1,48}$/.test(x.id)&&typeof x.title==='string').map(x=>({...x,personal:true,description:'本人の音源'})):[];
@@ -161,7 +161,7 @@ async function prepareMapEffect(){
 }
 async function playMapEffect(phase){
  if(phase!=="close"&&phase!=="open")return false;
- cancelMapEffect();const mine=mapEffectEpoch,started=performance.now();
+ cancelTapEffect();cancelMapEffect();const mine=mapEffectEpoch,started=performance.now();
  if(vol<=0||!await prepareMapEffect()||mine!==mapEffectEpoch||performance.now()-started>150||vol<=0)return false;
  try{
   const source=c.createBufferSource(),gain=c.createGain();source.buffer=mapBuffers.get(phase);
@@ -172,6 +172,41 @@ async function playMapEffect(phase){
   source.start();return true;
  }catch{if(mine===mapEffectEpoch)cancelMapEffect();return false;}
 }
-g.HanakoBGM={mapTiming,prepareMapEffect,playMapEffect,cancelMapEffect,get tracks(){return allTracks().map(({id,title,description})=>({id,title,description}))},setPersonalTracks,start,select,stop,setVolume,isPlaying:()=>playing,getSelected:()=>chosen.id,getVolume:()=>vol};g.addEventListener('pagehide',()=>{cancelMapEffect();stop();});
+// T1: selected original 75ms pulse/triangle pip; one voice per UI action.
+let tapBuffer=null,tapVoice=null,tapEpoch=0;
+function makeTapBuffer(){
+ const rate=44100,d=.075,n=Math.round(d*rate),out=c.createBuffer(1,n,rate),samples=out.getChannelData(0);
+ let phase=0,peak=0;const duty=.50,balance=.90;
+ const pulse=Array.from({length:20},(_,h)=>h?2*Math.sin(Math.PI*h*duty)/(Math.PI*h):0);
+ const triangle=Array.from({length:20},(_,h)=>h%2?8/(Math.PI*Math.PI*h*h)*(-1)**((h-1)/2):0);
+ for(let i=0;i<n;i++){
+  const t=i/rate,f=980*Math.pow(930/980,t/d);phase+=f/rate;let y=0;
+  for(let h=1;h<20&&h*f<14500;h++)y+=balance*pulse[h]*Math.cos(2*Math.PI*h*(phase-duty/2))+(1-balance)*triangle[h]*Math.sin(2*Math.PI*h*phase);
+  y*=Math.sin(Math.PI/2*Math.min(1,t/.004))**2*Math.sin(Math.PI/2*Math.min(1,Math.max(0,(d-t)/.024)))**2;
+  samples[i]=y;peak=Math.max(peak,Math.abs(y));
+ }
+ const scale=.34/(peak+1e-12);for(let i=0;i<n;i++)samples[i]*=scale;
+ return out;
+}
+function cancelTapEffect(){
+ ++tapEpoch;const v=tapVoice;tapVoice=null;
+ if(v){try{v.source.stop();}catch{}try{v.source.disconnect();v.gain.disconnect();}catch{}}
+}
+async function prepareTapEffect(){
+ try{init();if(c.state!=="running")await c.resume();if(c.state!=="running")return false;
+  if(!tapBuffer)tapBuffer=makeTapBuffer();return true;
+ }catch{return false;}
+}
+async function playTapEffect(){
+ if(vol<=0||mapVoice)return false;
+ cancelTapEffect();const mine=tapEpoch,start=performance.now();
+ if(!await prepareTapEffect()||mine!==tapEpoch||performance.now()-start>120||vol<=0||mapVoice)return false;
+ try{
+  const source=c.createBufferSource(),gain=c.createGain();source.buffer=tapBuffer;gain.gain.value=vol*.5;source.connect(gain);gain.connect(c.destination);
+  const v={source,gain};tapVoice=v;source.onended=()=>{if(tapVoice===v)tapVoice=null;try{source.disconnect();gain.disconnect();}catch{}};
+  source.start();return true;
+ }catch{if(mine===tapEpoch)cancelTapEffect();return false;}
+}
+g.HanakoBGM={prepareTapEffect,playTapEffect,cancelTapEffect,mapTiming,prepareMapEffect,playMapEffect,cancelMapEffect,get tracks(){return allTracks().map(({id,title,description})=>({id,title,description}))},setPersonalTracks,start,select,stop,setVolume,isPlaying:()=>playing,getSelected:()=>chosen.id,getVolume:()=>vol};g.addEventListener('pagehide',()=>{cancelTapEffect();cancelMapEffect();stop();});
 })(window);
 
