@@ -96,10 +96,13 @@
       noise(t+.15,.12,.048,4500,"highpass",.018);
     },
     thunder(t){
-      noise(t,.11,.20,1700,"lowpass");
-      sweep(t,.20,"square",310,83,.16,.006);
-      noise(t+.105,.13,.12,950,"lowpass",.012);
-      sweep(t+.075,.16,"triangle",160,61,.12,.014);
+      // むむっ: bright crack, falling electric zap, then a short rolling
+      // noise tail. Upper harmonics remain clear on tiny phone speakers.
+      noise(t,.070,.33,2300,"highpass",.002);
+      sweep(t,.16,"square",900,155,.24,.003,310);
+      noise(t+.035,.29,.27,2400,"lowpass",.006);
+      sweep(t+.075,.25,"triangle",215,82,.16,.006);
+      noise(t+.15,.22,.14,1150,"lowpass",.007);
     },
     steam(t){
       sweep(t,.13,"square",165,192,.14,.015,270);
@@ -107,10 +110,11 @@
       noise(t+.065,.18,.065,2100,"highpass",.02);
     },
     stomp(t){
-      sweep(t,.12,"triangle",210,73,.21,.006);
-      noise(t,.045,.09,900,"lowpass");
-      sweep(t+.10,.13,"triangle",176,65,.19,.006);
-      noise(t+.10,.06,.08,800,"lowpass");
+      // ぷんっ: a two-part comic "bu-buu" instead of a nearly sub-bass
+      // footstep. The square wave's harmonics carry it on mobile speakers.
+      sweep(t,.095,"square",240,232,.25,.004);
+      sweep(t+.11,.165,"square",234,192,.27,.006);
+      sweep(t+.12,.145,"triangle",468,384,.10,.008);
     }
   });
   async function play(kind,nextVolume){
