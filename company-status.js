@@ -16,6 +16,25 @@
   const svg=(tag,attrs,text)=>{const s=document.createElementNS(J,tag);Object.entries(attrs||{}).forEach(([k,v])=>s.setAttribute(k,String(v)));if(text!==undefined)s.textContent=text;return s;};
   const metricUnit=k=>k==='sales'||k==='reward'?'円':k==='followers'?'人':'件';
   const fmt=(v,k,delta=false)=>valid(v)?`${delta&&v>0?'+':''}${numberFormat.format(v)}${metricUnit(k)}`:'未取得';
+  function exactText(el,v,k,delta=false){
+    if(!valid(v))return;
+    el.classList.add('cs-exact-number');
+    el.replaceChildren(document.createTextNode((delta&&v>0?'+':'')+numberFormat.format(v)),node('span',metricUnit(k),'cs-number-unit'));
+  }
+  function fitExactNumbers(scope){
+    for(const value of scope.querySelectorAll('.cs-exact-number')){
+      // Keep every digit (and its unit) on one line at the largest fitting size.
+      value.style.removeProperty('font-size');
+      const width=value.clientWidth;
+      if(width<1)continue;
+      const range=document.createRange();range.selectNodeContents(value);
+      const textWidth=range.getBoundingClientRect().width;
+      const base=parseFloat(getComputedStyle(value).fontSize);
+      if(textWidth>width&&Number.isFinite(base)){
+        value.style.fontSize=Math.max(5.5,Math.floor(base*(width-.5)/textWidth*100)/100)+'px';
+      }
+    }
+  }
   const genreName=k=>genres.find(g=>g[0]===k)?.[1]||k;
   const allowed=(genre,p)=>genre!=='curry'||p==='X' ? genre!=='fashion'||p!=='Threads' : false;
   const metricFor=(r,k)=>r?.metrics?.[k]||{};
@@ -73,7 +92,7 @@
   }
   function fieldText(m,field,k){return fmt(m?.[field],k,field==='previousDay');}
   function compareValue(el,m,field,k){
-    const val=node('strong',fieldText(m,field,k));
+    const val=node('strong',fieldText(m,field,k));exactText(val,m?.[field],k,field==='previousDay');
     if(field==='previousDay'&&valid(m?.[field]))val.classList.add(m[field]>0?'cs-positive':m[field]<0?'cs-negative':'cs-neutral');
     if(!valid(m?.[field]))val.classList.add('cs-missing');
     el.append(val);
@@ -182,7 +201,7 @@
     b.type='button';b.style.setProperty('--cs-metric',metricColors[k]);
     b.setAttribute('aria-label',label+'、'+fmt(m.all,k)+'。詳細を開く');b.setAttribute('aria-haspopup','dialog');
     if(!compact)b.append(node('span',label,'cs-quick-label'));
-    const value=node('strong',fmt(m.all,k),'cs-quick-number');if(!valid(m.all))value.classList.add('cs-missing');b.append(value);
+    const value=node('strong',fmt(m.all,k),'cs-quick-number');exactText(value,m.all,k);if(!valid(m.all))value.classList.add('cs-missing');b.append(value);
     const coverage=coverageText(m,'all');
     if(coverage)b.append(node('small',coverage,'cs-quick-coverage'));
     else if(!compact)b.append(node('small',stock.has(k)?'最新確認':'全期間','cs-quick-period'));
@@ -263,10 +282,12 @@
     const close=node('button','×','cs-dialog-close');close.type='button';close.setAttribute('aria-label','実績の詳細を閉じる');chrome.append(title,close);dialog.append(chrome);
     const body=node('div',null,'cs-dialog-body');dialog.append(body);
     let opener=null,resizeActive=false;
+    body.addEventListener("toggle",()=>requestAnimationFrame(()=>fitExactNumbers(body)),true);
     const sizeDialog=()=>{
       const actual=window.visualViewport?.height||window.innerHeight||document.documentElement.clientHeight;
       const h=Math.max(120,Math.floor(Math.min(720,actual-32)));
       dialog.style.setProperty("--cs-dialog-height",h+"px");
+      if(dialog.open)fitExactNumbers(dialog);
     };
     const releaseDialog=()=>{
       if(resizeActive){window.removeEventListener("resize",sizeDialog);window.visualViewport?.removeEventListener("resize",sizeDialog);resizeActive=false;}
@@ -286,7 +307,7 @@
       const focused=document.activeElement,previous=focused&&body.contains(focused)?{text:focused.textContent,aria:focused.getAttribute('aria-label'),tag:focused.tagName}:null;
       const scroll=body.scrollTop;
       body.replaceChildren(panel(d,state.openKind,state[state.openKind],redrawDetail));
-      body.scrollTop=scroll;
+      body.scrollTop=scroll;requestAnimationFrame(()=>fitExactNumbers(body));
       if(previous){const candidates=[...body.querySelectorAll(previous.tag.toLowerCase())];const found=candidates.find(n=>previous.aria&&n.getAttribute('aria-label')===previous.aria)||candidates.find(n=>n.textContent===previous.text);if(found)found.focus({preventScroll:true});}
     }
     function open(kind,metric,platform,b,genre='all'){
@@ -299,6 +320,14 @@
     wrapper.append(home(d,open));
     const notes=safeArray(d.sourceNotes);if(notes.length){const det=node('details',null,'cs-sources');det.append(node('summary','集計方法'));const list=node('ul');notes.forEach(n=>list.append(node('li',String(n))));det.append(list);intro.append(det);}
     wrapper.append(dialog);const reopen=existingOpen?existingKind:null;root.replaceChildren(wrapper);
+    requestAnimationFrame(()=>fitExactNumbers(wrapper));
+    let lastWidth=wrapper.clientWidth;
+    const overviewResize=()=>{if(wrapper.isConnected){lastWidth=wrapper.clientWidth;fitExactNumbers(wrapper);}};
+    window.addEventListener('resize',overviewResize,{passive:true});
+    const numberObserver=typeof ResizeObserver==='function'?new ResizeObserver(()=>{if(wrapper.isConnected&&wrapper.clientWidth!==lastWidth)overviewResize();}):null;
+    numberObserver?.observe(wrapper);
+    const overviewObserver=new MutationObserver(()=>{if(!wrapper.isConnected){window.removeEventListener('resize',overviewResize);numberObserver?.disconnect();overviewObserver.disconnect();}});
+    overviewObserver.observe(root,{childList:true});
     if(reopen){state.openKind=reopen;title.textContent=reopen==='room'?'楽天ROOM 詳細':'SNS 詳細';redrawDetail();showDialog();}
   }
   window.HanakoCompanyStatus={render};

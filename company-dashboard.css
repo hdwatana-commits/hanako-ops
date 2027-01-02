@@ -1206,3 +1206,82 @@ button.hud-cell{min-height:40px}button.town-hud-cell{min-height:28px}
  .status-mode .company-status-room .live-heading{padding:4px 8px}
  .status-mode .company-status-room .live-heading h2{font-size:22px}
 }
+
+/* v41: command room alone is vertically compact. Sprite geometry/animation
+   and the live signal are unchanged; full status and tasks remain in details. */
+#live-room .live-state,#live-room .live-task{position:absolute;width:1px;height:1px;max-width:none;padding:0;margin:-1px;border:0;overflow:hidden;clip:rect(0,0,0,0);clip-path:inset(50%);white-space:nowrap}
+#live-room .live-card{min-height:0;padding:2px 2px 3px;gap:0;justify-content:center}
+#live-room .live-character{flex-shrink:0}
+#live-room .live-name{padding:1px 0;line-height:1.12}
+#live-room .live-role-title{line-height:1.08}
+#live-room .live-map{padding:5px;gap:5px}
+#live-room .pixel-lobby{min-height:0;padding-block:3px}
+#live-room .live-wing{padding:3px}
+#live-room .wing-heading{min-height:19px;padding:1px 3px;margin-bottom:3px;gap:1px 3px;line-height:1.15}
+#live-room .wing-heading h3{line-height:1.2}
+#live-room .wing-grid{gap:2px}
+#live-room .live-branches{gap:5px}
+#live-room .live-command-row{gap:5px}
+#live-room .live-help,#live-room .live-legend{margin:3px 0;line-height:1.25}
+@media(min-width:721px){
+ .live-mode:not(.town-mode):not(.status-mode) > header{padding:5px 18px;font-size:12px}
+ .live-mode:not(.town-mode):not(.status-mode) main{padding-top:5px}
+ .live-mode:not(.town-mode):not(.status-mode) .hero{padding:7px 12px;border-radius:12px}
+ .live-mode:not(.town-mode):not(.status-mode) .hero #notice{font-size:10px;margin:4px 0 0}
+ .live-mode:not(.town-mode):not(.status-mode) .hero .date-control button,.live-mode:not(.town-mode):not(.status-mode) .hero .date-control input{min-height:32px;padding:3px 7px;font-size:13px}
+ .live-mode:not(.town-mode):not(.status-mode) .mode-switch{margin:5px auto;padding:3px;max-width:500px;border-radius:8px}
+ .live-mode:not(.town-mode):not(.status-mode) .mode-switch button{min-height:30px;padding:3px 8px;font-size:13px}
+ .live-mode:not(.town-mode):not(.status-mode) .game-bgm{padding:3px 5px}
+ .live-mode:not(.town-mode):not(.status-mode) .game-bgm #bgm-toggle,.live-mode:not(.town-mode):not(.status-mode) .game-bgm #town-effects-toggle,.live-mode:not(.town-mode):not(.status-mode) #bgm-track{min-height:31px;padding:3px 6px}
+ .live-mode:not(.town-mode):not(.status-mode) #live-room{margin:6px 0 8px;padding:8px}
+ #live-room .live-heading{padding:4px 8px}
+ #live-room .live-heading h2{font-size:22px}
+}
+@media(min-width:700px) and (max-width:969px){
+ #live-room .live-branches{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #live-room .live-branches .wing-grid{grid-template-columns:repeat(5,minmax(0,1fr))}
+}
+@media(min-width:970px){
+ #live-room .live-branches{grid-template-columns:repeat(3,minmax(0,1fr))}
+ #live-room .live-branches .wing-grid{grid-template-columns:repeat(5,minmax(0,1fr))}
+}
+@media(max-width:720px){
+ .live-mode:not(.town-mode):not(.status-mode) > header{padding:4px max(8px,env(safe-area-inset-right)) 4px max(8px,env(safe-area-inset-left));font-size:11px}
+ .live-mode:not(.town-mode):not(.status-mode) main{padding-top:4px}
+ .live-mode:not(.town-mode):not(.status-mode) .hero{padding:4px 6px;border-radius:10px}
+ .live-mode:not(.town-mode):not(.status-mode) .hero #notice{margin:2px 0 0;font-size:9px;line-height:1.25}
+ .live-mode:not(.town-mode):not(.status-mode) .hero .date-control button,.live-mode:not(.town-mode):not(.status-mode) .hero .date-control input{min-height:29px;padding:3px 5px;font-size:11px}
+ .live-mode:not(.town-mode):not(.status-mode) .mode-switch{margin:3px auto 3px;padding:2px}
+ .live-mode:not(.town-mode):not(.status-mode) .mode-switch button{min-height:29px;padding:3px;font-size:12px}
+ .live-mode:not(.town-mode):not(.status-mode) #bgm-track{min-height:30px;padding:3px 4px}
+ .live-mode:not(.town-mode):not(.status-mode) .game-bgm{gap:0 3px}
+ #live-room .live-heading{padding:3px 4px}
+ #live-room .live-heading .eyebrow{margin-bottom:2px}
+ #live-room .live-heading .live-clock{font-size:8px}
+ #live-room .town-location-picker{margin:2px 0}
+ #live-room .town-hud{margin:2px 0}
+}
+@media(max-width:600px){
+ #live-room{margin:3px 0;padding:4px}
+ #live-room .live-map{padding:2px;gap:2px}
+ #live-room .pixel-lobby{padding:1px 4px}
+ #live-room .live-wing{padding:1px}
+ #live-room .wing-heading{min-height:15px;padding:0 2px;margin-bottom:1px;gap:0 2px}
+ #live-room .wing-grid{gap:1px}
+ #live-room .live-card{min-height:56px;padding:1px 1px 0;justify-content:start}
+ #live-room .live-name{padding:1px 0 0;line-height:1.08}
+ #live-room .live-branches,#live-room .live-command-row{gap:2px}
+ #live-room .live-command-row .ceo-card{padding:0 1px}
+ #live-room .live-help,#live-room .live-legend{margin:2px 0}
+}
+/* Small screens: department captions become left-hand pixel signboards.
+   This recovers an entire heading row per department, without scaling sprites. */
+@media(max-width:600px){
+ #live-room .live-branches .live-wing{display:grid;grid-template-columns:clamp(54px,17vw,78px) minmax(0,1fr);gap:2px;align-items:stretch}
+ #live-room .live-branches .wing-heading{min-width:0;min-height:0;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;padding:2px;margin:0;border-bottom:0;border-right:1px solid #876b78;gap:2px;overflow:hidden}
+ #live-room .live-branches .wing-heading h3{font-size:10px;line-height:1.15;white-space:normal;overflow-wrap:anywhere}
+ #live-room .live-branches .wing-heading h3::before{display:none}
+ #live-room .live-branches .wing-heading .wing-room-label{display:none}
+ #live-room .live-branches .wing-heading small{margin-left:0;font-size:8px;white-space:normal;line-height:1.1}
+ #live-room .live-branches .wing-grid{align-items:stretch}
+}

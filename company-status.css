@@ -80,3 +80,10 @@
 @media(max-width:355px){.cs-home-intro .cs-asof{font-size:9px}.cs-home-intro .cs-sources summary{font-size:8px;padding:1px 2px}}
 
 html.cs-detail-modal-open,html.cs-detail-modal-open body{overflow:hidden;overscroll-behavior:none}
+
+/* Exact values are never abbreviated or split at the unit. Width fitting
+   in the renderer scales only numbers that would exceed their own grid cell. */
+.cs-dashboard .cs-exact-number{display:block;width:100%;min-width:0;white-space:nowrap;overflow-wrap:normal;word-break:normal;letter-spacing:-.025em}
+.cs-dashboard .cs-exact-number .cs-number-unit{font-size:.75em;margin-left:.08em;white-space:nowrap}
+.cs-dashboard .cs-quick-cell .cs-exact-number{text-align:center}
+.cs-dashboard .cs-kpi-value .cs-exact-number{text-align:right}

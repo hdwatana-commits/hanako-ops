@@ -2272,7 +2272,7 @@
   function bindTownMapPicker(){
     for(const key of ["town-location-select","live-location-select","status-location-select"]){
       const picker=$(key);if(!picker)continue;
-      picker.replaceChildren(new Option("ハナコカンパニーステータス","status"),new Option("稼働状況","live"),...townMapMeta.map(m=>{const option=new Option(m.name,m.id);option.disabled=!townVariants[m.id];return option;}));
+      picker.replaceChildren(new Option("ステータス","status"),new Option("稼働状況","live"),...townMapMeta.map(m=>{const option=new Option(m.name,m.id);option.disabled=!townVariants[m.id];return option;}));
       picker.onchange=async()=>{
         if(gameBgmBusy){syncLocationPickerValues();return;}
         const next=picker.value;gameBgmBusy=true;syncLocationPickerValues();updateBgmUi();
