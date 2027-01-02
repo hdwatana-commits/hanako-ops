@@ -1219,6 +1219,11 @@
     if(belt){speed=belt.speed||1.6;entry.card.dataset.belt="moving";}else delete entry.card.dataset.belt;
     return Math.max(.10,Math.hypot(dx,dy)/((townMobile()?38:58)*speed));
   }
+  function townStartRideSfx(entry,kind){
+    const getEnabled=()=>mode==="town"&&!!report&&townEffectsEnabled();
+    const getVolume=()=>window.HanakoBGM?.getVolume?.()??0;
+    void window.HanakoTownRideSFX?.start(entry,{kind,enabled:getEnabled(),volume:getVolume(),getEnabled,getVolume});
+  }
   function townTryBelt(entry,event){
     if(event?.type!=="pointerup"||entry.held||mode!=="town"||document.hidden||(motionPreference?.matches&&!motionOverride)||!townBelts().length)return false;
     const tomo=entry.role?.name==="トモ";if(entry.card.dataset.status==="blocked"&&!tomo)return false;
@@ -1232,14 +1237,16 @@
     const home=townWorld(entry.home[townMobile()?"mobile":"desktop"],l);
     const offsets=p=>[(p[0]-home[0])*bounds.width/l.w,(p[1]-home[1])*bounds.height/l.h];
     townFreeze(entry);entry.paused=false;entry.card.getBoundingClientRect();entry.card.classList.remove("town-frozen","town-dragging");entry.card.classList.add("town-sliding");
+    townStartRideSfx(entry,"belt");
     const [px,py]=offsets(p);entry.card.style.setProperty("--walk-time",".22s");townOffset(entry,px,py);
     entry.routeTimer=window.setTimeout(()=>{
       if(!entry.card.classList.contains("town-sliding")||entry.held)return;
       if(mode!=="town"||document.hidden){townReset(entry);return;}
       entry.card.dataset.belt="moving";townDirection(entry,bx*10,by*10);
       const [ex,ey]=offsets(end),duration=Math.max(.25,Math.hypot(ex-px,ey-py)/((townMobile()?38:58)*(belt.speed||1.6)));
+      window.HanakoTownRideSFX?.phase(entry,{phase:"belt",duration});
       entry.card.style.setProperty("--walk-time",duration+"s");townOffset(entry,ex,ey);
-      entry.routeTimer=window.setTimeout(()=>{if(entry.card.classList.contains("town-sliding")&&!entry.held){delete entry.card.dataset.belt;townReturn(entry);}},Math.ceil(duration*1000)+80);
+      entry.routeTimer=window.setTimeout(()=>{if(entry.card.classList.contains("town-sliding")&&!entry.held){delete entry.card.dataset.belt;window.HanakoTownRideSFX?.finish(entry);townReturn(entry);}},Math.ceil(duration*1000)+80);
     },260);return true;
   }
   function townLocation(node,desktop,mobile){
@@ -1265,6 +1272,7 @@
     entry.card.style.setProperty("--roam-x",x+"px");entry.card.style.setProperty("--roam-y",y+"px");
   }
   function townFreeze(entry){
+    window.HanakoTownRideSFX?.cancel(entry);
     townClearMood(entry);townClearLift(entry);delete entry.card.dataset.ride;delete entry.card.dataset.belt;
     // Capture the current rendered offset, even during an in-progress walk.
     const a=entry.card.getBoundingClientRect(),b=entry.station.getBoundingClientRect();
@@ -1276,6 +1284,7 @@
     entry.station.classList.add("town-raised");
   }
   function townReset(entry){
+    window.HanakoTownRideSFX?.cancel(entry);
     townClearMood(entry);townClearLift(entry);delete entry.card.dataset.ride;delete entry.card.dataset.belt;townClearRoute(entry);entry.paused=false;entry.held=false;
     entry.card.classList.remove("town-roaming","town-returning","town-frozen","town-dragging","town-sliding","town-slide-descent");
     entry.station.classList.remove("town-raised");
@@ -1314,6 +1323,7 @@
     advance();
   }
   function stopTownWalks(){
+    window.HanakoTownRideSFX?.cancelAll();
     townCloseDock(null,true);
     for(const entry of townCards.values())townReset(entry);
     townTouchCount=0;
@@ -1441,16 +1451,17 @@
     const offset=p=>[(p[0]-home[0])*bounds.width/l.w,(p[1]-home[1])*bounds.height/l.h];
     // Approach the ladder, climb once, slide down the chute and land once.
     // The final callback uses the same doorway-aware route back to the desk.
-    const stages=g.stages;entry.card.dataset.ride=townLocationId;townShowLift(entry,g,l);
+    const stages=g.stages;entry.card.dataset.ride=townLocationId;townShowLift(entry,g,l);townStartRideSfx(entry,townLocationId);
     let prior=[x,y],step=0;
     const advance=()=>{
       if(!entry.card.classList.contains("town-sliding")||entry.held)return;
       if((entry.card.dataset.status==="blocked"&&!tomo)||mode!=="town"||document.hidden||(motionPreference?.matches&&!motionOverride)){townReset(entry);return;}
-      if(step>=stages.length){entry.card.classList.remove("town-slide-descent");delete entry.card.dataset.ride;townReturn(entry);return;}
+      if(step>=stages.length){entry.card.classList.remove("town-slide-descent");delete entry.card.dataset.ride;window.HanakoTownRideSFX?.finish(entry);townReturn(entry);return;}
       const next=stages[step++],p=offset(next.p),dx=p[0]-prior[0],dy=p[1]-prior[1];if(next.floor&&entry.liftLabel)entry.liftLabel.textContent=next.floor;
       townDirection(entry,dx,dy);const playing=next.phase==="slide"||next.phase==="play";entry.card.classList.toggle("town-slide-descent",playing);
       if(playing&&townLocationId==="classic")entry.card.dataset.direction="right";
       const duration=next.time||Math.max(.14,Math.hypot(dx,dy)/(townMobile()?38:58));
+      window.HanakoTownRideSFX?.phase(entry,{phase:next.phase,duration,floor:next.floor,pause:next.pause});
       entry.card.style.setProperty("--walk-time",duration+"s");townOffset(entry,p[0],p[1]);prior=p;
       entry.routeTimer=window.setTimeout(advance,Math.ceil(duration*1000)+(next.pause||35));
     };
@@ -2029,11 +2040,13 @@
       $("bgm-volume-value").textContent=volume.value+"%";
     }
     const fx=$("town-effects-toggle");if(fx){fx.hidden=mode!=="town"&&mode!=="live";fx.disabled=!ready||gameBgmBusy;fx.setAttribute("aria-pressed",String(townEffectsEnabled()));fx.textContent=townEffectsEnabled()?"効果音 ON":"効果音 OFF";}
+    if(!townEffectsEnabled())window.HanakoTownRideSFX?.cancelAll();
     status.textContent=message||(ready?"":"BGMは現在利用できません");
   }
   function syncGameBgm(visible){
     gameBgmVisible=visible&&!!report;
     if(!gameBgmVisible)window.HanakoBGM?.cancelTapEffect?.();
+    if(!gameBgmVisible||mode!=="town")window.HanakoTownRideSFX?.cancelAll();
     const row=$("game-bgm");if(row)row.hidden=!gameBgmVisible;
     const api=window.HanakoBGM;
     if(!gameBgmVisible&&api){
@@ -2139,7 +2152,7 @@
     const toggle=$("bgm-toggle"),track=$("bgm-track"),volume=$("bgm-volume");
     if(!api||!toggle||!track||!volume){updateBgmUi();return;}
     updateMusicChoices();
-    const fx=$("town-effects-toggle");if(fx)fx.onclick=()=>{if(gameBgmBusy||!gameBgmVisible||(mode!=="town"&&mode!=="live"))return;townEffectsOn=!townEffectsEnabled();updateBgmUi();if(townEffectsEnabled()){api.prepareTapEffect?.();api.prepareMapEffect?.();}else{api.cancelTapEffect?.();api.cancelMapEffect?.();}};
+    const fx=$("town-effects-toggle");if(fx)fx.onclick=()=>{if(gameBgmBusy||!gameBgmVisible||(mode!=="town"&&mode!=="live"))return;townEffectsOn=!townEffectsEnabled();updateBgmUi();if(townEffectsEnabled()){api.prepareTapEffect?.();api.prepareMapEffect?.();}else{api.cancelTapEffect?.();api.cancelMapEffect?.();window.HanakoTownRideSFX?.cancelAll();}};
     toggle.onclick=async()=>{
       if(gameBgmBusy||!gameBgmVisible)return;
       gameBgmBusy=true;updateBgmUi();
@@ -2149,7 +2162,7 @@
         const ok=await (wasPlaying?api.stop():api.start(track.value));
         if(ok===false)message=wasPlaying?"停止状態を確認できません":"再生できませんでした";
         else if(!wasPlaying&&townEffectsEnabled()){void api.prepareTapEffect?.();void api.prepareMapEffect?.();}
-        else if(!townEffectsEnabled()){api.cancelTapEffect?.();api.cancelMapEffect?.();}
+        else if(!townEffectsEnabled()){api.cancelTapEffect?.();api.cancelMapEffect?.();window.HanakoTownRideSFX?.cancelAll();}
         if(!gameBgmVisible&&api.isPlaying())await api.stop();
       }catch{message="BGMを操作できませんでした";}
       finally{gameBgmBusy=false;updateBgmUi(message);}
@@ -2162,7 +2175,7 @@
       catch{message="曲を切り替えられませんでした";}
       finally{gameBgmBusy=false;updateBgmUi(message);}
     };
-    volume.oninput=()=>{api.setVolume(Number(volume.value)/100);$("bgm-volume-value").textContent=String(Math.round(api.getVolume()*100))+"%";};
+    volume.oninput=()=>{api.setVolume(Number(volume.value)/100);window.HanakoTownRideSFX?.setVolume(api.getVolume());$("bgm-volume-value").textContent=String(Math.round(api.getVolume()*100))+"%";};
   }
   // Manual map selection changes scenery only, never report or account data.
   // If music is ON, it follows the new location; if OFF, it stays OFF.
@@ -2174,6 +2187,7 @@
   }
   let townTransferEpoch=0;
   function cancelTownTransfer(){
+    window.HanakoTownRideSFX?.cancelAll();
     ++townTransferEpoch;
     const curtain=$("town-transfer-curtain");if(curtain)delete curtain.dataset.phase;
     if(mode!=="live"||!report)window.HanakoBGM?.cancelTapEffect?.();window.HanakoBGM?.cancelMapEffect?.();
