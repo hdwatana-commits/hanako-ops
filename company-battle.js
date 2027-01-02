@@ -59,14 +59,14 @@
       seen.add(n); return true;
     }).map(p => ({
       name: asText(p.name), key: normalize(p.name), team: asText(p.team), role: asText(p.role),
-      portrait: p.portrait, onProfile: typeof p.onProfile === "function" ? p.onProfile : null
+      portrait: p.portrait
     }));
   }
   function fresh(key, selection) {
     return {
       key, selected: selection || "", boss: BOSS_MAX, party: PARTY_MAX,
       turn: 0, charge: 0, buff: 0, phase: "ready", busy: false,
-      message: "星晶の番人が現れた！ みんなで力を合わせよう。"
+      message: "星晶の番人が現れた！ 仲間をタップして技を選ぼう。"
     };
   }
   function button(cls, label, action, handler) {
@@ -99,6 +99,11 @@
     if (!active || document.hidden) return;
     try { view?.playSfx?.(kind); } catch (_) { /* audio is optional */ }
   }
+  function chooseMember(key) {
+    if (!view || !state || !active || document.hidden || state.busy || state.phase !== "ready" || !view.members.has(key)) return;
+    state.selected = key;
+    update();
+  }
   function update() {
     if (!view || !state) return;
     setMeter(view.bossHp, state.boss);
@@ -115,10 +120,13 @@
       view.skill.textContent = "技： " + playerSkill(p);
       view.skill.setAttribute("aria-label", p.name + "の固有技 " + playerSkill(p));
     }
+    const disabled = !active || document.hidden || state.busy || state.phase !== "ready";
     for (const [key, node] of view.members) {
-      node.classList.toggle("is-selected", key === state.selected);
+      const chosen = key === state.selected;
+      node.classList.toggle("is-selected", chosen);
+      node.setAttribute("aria-pressed", String(chosen));
+      node.setAttribute("aria-disabled", String(disabled));
     }
-    const disabled = !active || state.busy || state.phase !== "ready";
     view.select.disabled = disabled;
     for (const control of view.actions) control.disabled = disabled;
     view.team.textContent = state.charge >= 3 ? "連携必殺" : "総攻撃";
@@ -271,22 +279,18 @@
     const damage = make("span", "hb-damage"); damage.setAttribute("aria-hidden", "true");
     const effect = make("span", "hb-effect"); effect.setAttribute("aria-hidden", "true"); effect.hidden = true;
     const party = make("div", "hb-party");
-    party.setAttribute("role", "group"); party.setAttribute("aria-label", "ハナコカンパニーの仲間：タップでプロフィール");
+    party.setAttribute("role", "group"); party.setAttribute("aria-label", "ハナコカンパニーの仲間：タップで技の使用者を選択");
     const members = new Map();
     people.forEach((p, index) => {
       const member = make("button", "hb-member"); member.type = "button";
       member.dataset.name = p.name; member.dataset.team = p.team;
       member.style.setProperty("--hb-i", String(index));
-      member.setAttribute("aria-label", p.name + "：" + (p.role || "プロフィール") + "、プロフィールを開く");
-      member.setAttribute("aria-haspopup", "dialog");
+      member.setAttribute("aria-label", p.name + "：技を使う仲間に選択");
       const portrait = make("span", "hb-portrait"); portrait.setAttribute("aria-hidden", "true");
       if (p.portrait && p.portrait.nodeType === 1) portrait.append(p.portrait.cloneNode(true));
       const name = make("span", "hb-name", p.name);
       member.append(portrait, name);
-      member.addEventListener("click", () => {
-        const person = view?.people.find(x => x.key === p.key);
-        if (person?.onProfile) person.onProfile(member);
-      });
+      member.addEventListener("click", () => chooseMember(p.key));
       members.set(p.key, member); party.append(member);
     });
     const result = make("div", "hb-result"); result.hidden = true;
@@ -304,11 +308,7 @@
     select.setAttribute("aria-label", "技を使う仲間");
     people.forEach(p => { const option = make("option", "", p.name); option.value = p.key; select.append(option); });
     label.append(select); selectRow.append(label);
-    select.addEventListener("change", () => {
-      if (!active || state?.busy) return;
-      state.selected = select.value;
-      update();
-    });
+    select.addEventListener("change", () => chooseMember(select.value));
     const skills = make("div", "hb-skills");
     const skill = button("hb-skill", "技", "skill", () => action("skill"));
     const support = button("hb-skill", "応援", "support", () => action("support"));

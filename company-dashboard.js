@@ -2040,9 +2040,8 @@
     const roles=rosterRoles();
     const presidentPortrait=hanaTownStanding("front");
     presidentPortrait.querySelector("svg")?.setAttribute("viewBox","12 0 33 40");
-    const participants=[{name:"ハナ社長",team:"社長",role:"代表",portrait:presidentPortrait,onProfile:opener=>showCeo(opener)},...roles.map(role=>({
-      name:role.name,team:role.team,role:role.role,portrait:pixelPortrait(role,"span"),
-      onProfile:opener=>{const actual=rosterRoles().find(r=>r.name===role.name);if(actual)showRoleDetail(actual,opener);}
+    const participants=[{name:"ハナ社長",team:"社長",role:"代表",portrait:presidentPortrait},...roles.map(role=>({
+      name:role.name,team:role.team,role:role.role,portrait:pixelPortrait(role,"span")
     }))];
     api.render(root,{participants,playSfx:kind=>{
       if(mode!=="battle"||!report||!gameBgmVisible||!townEffectsEnabled()||townTransferActive()||document.hidden)return;
