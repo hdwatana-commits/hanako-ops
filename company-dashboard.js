@@ -580,7 +580,7 @@
       comment.setAttribute("aria-live","polite");
       const next=el("button","別のひとこと ›","shared-ceo-next");next.type="button";
       next.onclick=()=>{ceoMessageIndex=(ceoMessageIndex+1)%ceoMessages.length;comment.textContent=ceoMessages[ceoMessageIndex];};
-      speech.append(el("h3","社長コメント（イメージ）"),comment,next);
+      speech.append(el("h3","社長コメント"),comment,next);
       const note=el("p","コメントは会社の方針を表現した演出です。本人の発言記録や実際の業務指示ではなく、タスクの実行・変更は行いません。","minor ceo-note");
       body.replaceChildren(profile,speech,note);
       body.scrollTop=0;dialog.style.setProperty("--profile-accent","#edbbd2");
