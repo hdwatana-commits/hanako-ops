@@ -1029,7 +1029,7 @@
   let townTouchCount=0,townWalkCursor=0;
   // Original asymmetrical room plans: coordinates, door cuts and walls
   // are shared with the drawn SVGs. Station locations stay independent of data.
-  const townLayouts={"desktop":{"w":640,"h":384,"rooms":{"fashion":{"b":[238,6,160,103],"doors":[["b",306,334]],"sign":[318,17],"homes":[[269,55],[328,52],[286,84],[363,84]]},"command":{"b":[6,6,220,132],"doors":[["r",70,94],["b",99,127]],"sign":[115,17],"homes":[[70,72],[160,73]]},"hq":{"b":[410,6,224,103],"doors":[["l",60,84],["b",507,535]],"sign":[522,17],"homes":[[451,57],[510,57],[580,56],[535,86]]},"child":{"b":[6,151,241,132],"doors":[["r",199,225],["b",145,172]],"sign":[126,162],"homes":[[51,195],[115,190],[191,194],[81,249],[170,249]]},"kitchen":{"b":[259,122,168,161],"doors":[["l",190,215],["b",345,369]],"sign":[344,133],"homes":[[290,176],[344,178],[394,178],[306,234],[372,234]]},"beauty":{"b":[439,109,195,174],"doors":[["t",507,535],["l",205,230],["b",524,550]],"sign":[536,120],"homes":[[475,171],[536,170],[599,167],[495,230],[572,233]]},"curry":{"b":[6,295,155,83],"doors":[["r",333,356]],"sign":[82,306],"homes":[[35,347],[84,348],[132,348]]},"lounge":{"b":[168,291,466,87],"doors":[],"sign":[407,301],"homes":[]}},"walkTo":[[232,143],[404,116],[253,220],[433,210],[349,289],[510,290],[321,337],[460,335],[212,288],[522,112],[564,351]],"obstacles":[[0,0,640,4],[0,380,640,4],[0,0,4,384],[636,0,4,384],[238,6,160,5],[238,104,68,5],[334,104,64,5],[238,6,5,103],[393,6,5,103],[6,6,220,5],[6,133,93,5],[127,133,99,5],[6,6,5,132],[221,6,5,64],[221,94,5,44],[410,6,224,5],[410,104,97,5],[535,104,99,5],[410,6,5,54],[410,84,5,25],[629,6,5,103],[6,151,241,5],[6,278,139,5],[172,278,75,5],[6,151,5,132],[242,151,5,48],[242,225,5,58],[259,122,168,5],[259,278,86,5],[369,278,58,5],[259,122,5,68],[259,215,5,68],[422,122,5,161],[439,109,68,5],[535,109,99,5],[439,278,85,5],[550,278,84,5],[439,109,5,96],[439,230,5,53],[629,109,5,174],[6,295,155,5],[6,373,155,5],[6,295,5,83],[156,295,5,38],[156,356,5,22]]},"mobile":{"w":384,"h":496,"rooms":{"fashion":{"b":[237,6,141,96],"doors":[["b",282,307],["l",64,88]],"sign":[307,17],"homes":[[261,46],[341,46],[274,80],[341,78]]},"command":{"b":[6,6,220,119],"doors":[["r",82,107]],"sign":[116,17],"homes":[[65,65],[164,68]]},"hq":{"b":[237,102,141,130],"doors":[["l",173,199],["b",293,318],["t",282,307]],"sign":[308,113],"homes":[[268,155],[338,155],[268,202],[338,202]]},"kitchen":{"b":[6,138,196,100],"doors":[["r",186,211]],"sign":[105,149],"homes":[[58,185],[108,185],[162,185],[78,215],[143,215]]},"child":{"b":[6,251,216,128],"doors":[["r",313,338]],"sign":[115,262],"homes":[[51,293],[110,294],[173,292],[78,344],[153,344]]},"beauty":{"b":[234,232,144,159],"doors":[["t",293,318],["l",315,338]],"sign":[306,243],"homes":[[266,277],[340,278],[266,326],[340,326],[307,365]]},"curry":{"b":[6,392,141,98],"doors":[["r",440,463]],"sign":[76,403],"homes":[[46,441],[108,440],[76,473]]},"lounge":{"b":[153,399,225,91],"doors":[],"sign":[268,410],"homes":[]}},"walkTo":[[229,95],[220,130],[218,199],[224,243],[228,322],[150,385],[271,396],[238,448],[320,448],[306,233],[294,104]],"obstacles":[[0,0,384,4],[0,492,384,4],[0,0,4,496],[380,0,4,496],[237,6,141,5],[237,97,45,5],[307,97,71,5],[237,6,5,58],[237,88,5,14],[373,6,5,96],[6,6,220,5],[6,120,220,5],[6,6,5,119],[221,6,5,76],[221,107,5,18],[237,102,45,5],[307,102,71,5],[237,227,56,5],[318,227,60,5],[237,102,5,71],[237,199,5,33],[373,102,5,130],[6,138,196,5],[6,233,196,5],[6,138,5,100],[197,138,5,48],[197,211,5,27],[6,251,216,5],[6,374,216,5],[6,251,5,128],[217,251,5,62],[217,338,5,41],[234,232,59,5],[318,232,60,5],[234,386,144,5],[234,232,5,83],[234,338,5,53],[373,232,5,159],[6,392,141,5],[6,485,141,5],[6,392,5,98],[142,392,5,48],[142,463,5,27]]}};
+  const townLayouts={"desktop":{"w":640,"h":384,"rooms":{"fashion":{"b":[178,6,220,132],"doors":[["b",272,300],["l",65,90]],"sign":[288,17],"homes":[[220,65],[349,65],[228,105],[352,105]]},"command":{"b":[6,6,160,103],"doors":[["r",65,90],["b",72,100]],"sign":[86,17],"homes":[[48,60],[126,60]]},"hq":{"b":[410,6,224,103],"doors":[["l",60,84],["b",507,535]],"sign":[522,17],"homes":[[451,57],[510,57],[580,56],[535,86]]},"child":{"b":[6,151,241,132],"doors":[["r",199,225],["b",145,172]],"sign":[126,162],"homes":[[51,195],[115,190],[191,194],[81,249],[170,249]]},"kitchen":{"b":[259,151,168,132],"doors":[["l",199,225],["b",345,369]],"sign":[344,162],"homes":[[290,193],[344,193],[394,193],[306,245],[372,245]]},"beauty":{"b":[439,109,195,174],"doors":[["t",507,535],["l",205,230],["b",524,550]],"sign":[536,120],"homes":[[475,171],[536,170],[599,167],[495,230],[572,233]]},"curry":{"b":[6,295,155,83],"doors":[["r",333,356]],"sign":[82,306],"homes":[[35,347],[84,348],[132,348]]},"lounge":{"b":[168,291,466,87],"doors":[],"sign":[407,301],"homes":[]}},"walkTo":[[172,77],[85,129],[253,143],[404,116],[253,220],[433,210],[349,289],[510,290],[321,337],[460,335],[212,288],[522,112],[564,351]],"obstacles":[[0,0,640,4],[0,380,640,4],[0,0,4,384],[636,0,4,384],[178,6,220,5],[178,133,94,5],[300,133,98,5],[178,6,5,59],[178,90,5,48],[393,6,5,132],[6,6,160,5],[6,104,66,5],[100,104,66,5],[6,6,5,103],[161,6,5,59],[161,90,5,19],[410,6,224,5],[410,104,97,5],[535,104,99,5],[410,6,5,54],[410,84,5,25],[629,6,5,103],[6,151,241,5],[6,278,139,5],[172,278,75,5],[6,151,5,132],[242,151,5,48],[242,225,5,58],[259,151,168,5],[259,278,86,5],[369,278,58,5],[259,151,5,48],[259,225,5,58],[422,151,5,132],[439,109,68,5],[535,109,99,5],[439,278,85,5],[550,278,84,5],[439,109,5,96],[439,230,5,53],[629,109,5,174],[6,295,155,5],[6,373,155,5],[6,295,5,83],[156,295,5,38],[156,356,5,22]]},"mobile":{"w":384,"h":496,"rooms":{"fashion":{"b":[158,6,220,119],"doors":[["l",65,89],["b",293,318]],"sign":[268,17],"homes":[[194,55],[339,55],[209,98],[337,98]]},"command":{"b":[6,6,141,96],"doors":[["r",65,89],["b",62,87]],"sign":[76,17],"homes":[[42,61],[110,61]]},"hq":{"b":[237,137,141,95],"doors":[["l",173,199],["b",293,318],["t",293,318]],"sign":[308,148],"homes":[[268,175],[338,175],[268,211],[338,211]]},"kitchen":{"b":[6,138,196,100],"doors":[["r",186,211]],"sign":[105,149],"homes":[[58,185],[108,185],[162,185],[78,215],[143,215]]},"child":{"b":[6,251,216,128],"doors":[["r",313,338]],"sign":[115,262],"homes":[[51,293],[110,294],[173,292],[78,344],[153,344]]},"beauty":{"b":[234,232,144,159],"doors":[["t",293,318],["l",315,338]],"sign":[306,243],"homes":[[266,277],[340,278],[266,326],[340,326],[307,365]]},"curry":{"b":[6,392,141,98],"doors":[["r",440,463]],"sign":[76,403],"homes":[[46,441],[108,440],[76,473]]},"lounge":{"b":[153,399,225,91],"doors":[],"sign":[268,410],"homes":[]}},"walkTo":[[152,76],[76,115],[230,131],[218,199],[224,243],[228,322],[150,385],[271,396],[238,448],[320,448],[306,233],[305,131]],"obstacles":[[0,0,384,4],[0,492,384,4],[0,0,4,496],[380,0,4,496],[158,6,220,5],[158,120,135,5],[318,120,60,5],[158,6,5,59],[158,89,5,36],[373,6,5,119],[6,6,141,5],[6,97,56,5],[87,97,60,5],[6,6,5,96],[142,6,5,59],[142,89,5,13],[237,137,56,5],[318,137,60,5],[237,227,56,5],[318,227,60,5],[237,137,5,36],[237,199,5,33],[373,137,5,95],[6,138,196,5],[6,233,196,5],[6,138,5,100],[197,138,5,48],[197,211,5,27],[6,251,216,5],[6,374,216,5],[6,251,5,128],[217,251,5,62],[217,338,5,41],[234,232,59,5],[318,232,60,5],[234,386,144,5],[234,232,5,83],[234,338,5,53],[373,232,5,159],[6,392,141,5],[6,485,141,5],[6,392,5,98],[142,392,5,48],[142,463,5,27]]}};
   const townMobile=()=>!!window.matchMedia?.("(max-width:720px)").matches;
   const townSlides={"desktop":{"x":346,"y":305,"scale":0.86,"hit":[343,301,50,49],"base":[352,333],"top":[358,310],"mid":[373,320],"end":[386,333],"label":[369,349]},"mobile":{"x":257,"y":423,"scale":0.8,"hit":[254,419,43,47],"base":[263,448],"top":[269,428],"mid":[282,437],"end":[294,448],"label":[276,460]}};
   // Four independently hand-drawn locations use the same report and agents.
@@ -1106,9 +1106,73 @@
     points.push(g.point(to),end);
     return points.filter((p,i)=>!i||Math.hypot(p[0]-points[i-1][0],p[1]-points[i-1][1])>.15);
   }
+  // Moving walkways are part of the future map, with directional movement
+  // and actual transport. Split each route at the belt edge so other
+  // segments retain normal walking speed.
+  const townBelts=()=>activeTown().movingWalkways?.[townMobile()?"mobile":"desktop"]||[];
+  const townBeltVector=b=>({left:[-1,0],right:[1,0],up:[0,-1],down:[0,1]}[b.direction]||[0,0]);
+  const townInBelt=(p,b)=>{const [x,y,w,h]=b.rect;return p[0]>=x&&p[0]<=x+w&&p[1]>=y&&p[1]<=y+h;};
+  function townBeltEnds(b){
+    const [x,y,w,h]=b.rect,horizontal=w>h,a=horizontal?[x+3,y+h/2]:[x+w/2,y+3],z=horizontal?[x+w-3,y+h/2]:[x+w/2,y+h-3];
+    return ["left","up"].includes(b.direction)?[z,a]:[a,z];
+  }
+  function townBeltSegments(points,start){
+    if(!townBelts().length)return points;
+    const out=[];let a=start;
+    for(const z of points){
+      const dx=z[0]-a[0],dy=z[1]-a[1],cuts=[1];
+      // Include intersections with both axes of every lane.
+      for(const b of townBelts()){
+        const [x,y,w,h]=b.rect;
+        if(Math.abs(dx)>.01)for(const edge of [x,x+w]){const t=(edge-a[0])/dx,yy=a[1]+dy*t;if(t>.001&&t<.999&&yy>=y&&yy<=y+h)cuts.push(t);}
+        if(Math.abs(dy)>.01)for(const edge of [y,y+h]){const t=(edge-a[1])/dy,xx=a[0]+dx*t;if(t>.001&&t<.999&&xx>=x&&xx<=x+w)cuts.push(t);}
+      }
+      for(const t of [...new Set(cuts)].sort((a,b)=>a-b))out.push([a[0]+dx*t,a[1]+dy*t]);a=z;
+    }return out;
+  }
+  function townStepTime(entry,a,z,dx,dy){
+    let speed=1;const mid=[(a[0]+z[0])/2,(a[1]+z[1])/2],vx=z[0]-a[0],vy=z[1]-a[1],len=Math.hypot(vx,vy);
+    const belt=townBelts().find(b=>{const [bx,by]=townBeltVector(b);return len>.1&&townInBelt(mid,b)&&(vx*bx+vy*by)/len>.90;});
+    if(belt){speed=belt.speed||1.6;entry.card.dataset.belt="moving";}else delete entry.card.dataset.belt;
+    return Math.max(.10,Math.hypot(dx,dy)/((townMobile()?38:58)*speed));
+  }
+  function townTryBelt(entry,event){
+    if(event?.type!=="pointerup"||entry.held||mode!=="town"||document.hidden||(motionPreference?.matches&&!motionOverride)||!townBelts().length)return false;
+    const tomo=entry.role?.name==="トモ";if(entry.card.dataset.status==="blocked"&&!tomo)return false;
+    const bounds=$("town-map").getBoundingClientRect(),box=entry.card.getBoundingClientRect(),l=townLayout();
+    if(!bounds.width||!bounds.height)return false;
+    const world=(x,y)=>[(x-bounds.left)*l.w/bounds.width,(y-bounds.top)*l.h/bounds.height];
+    const original=world((box.left+box.right)/2,(box.top+box.bottom)/2),pointer=world(event.clientX,event.clientY);
+    const belt=townBelts().find(b=>townInBelt(original,b)||townInBelt(pointer,b));if(!belt)return false;
+    const [start,end]=townBeltEnds(belt),[bx,by]=townBeltVector(belt),[x,y,w,h]=belt.rect;
+    const p=bx?[Math.max(x+2,Math.min(x+w-2,original[0])),start[1]]:[start[0],Math.max(y+2,Math.min(y+h-2,original[1]))];
+    const home=townWorld(entry.home[townMobile()?"mobile":"desktop"],l);
+    const offsets=p=>[(p[0]-home[0])*bounds.width/l.w,(p[1]-home[1])*bounds.height/l.h];
+    townFreeze(entry);entry.paused=false;entry.card.getBoundingClientRect();entry.card.classList.remove("town-frozen","town-dragging");entry.card.classList.add("town-sliding");
+    const [px,py]=offsets(p);entry.card.style.setProperty("--walk-time",".22s");townOffset(entry,px,py);
+    entry.routeTimer=window.setTimeout(()=>{
+      if(!entry.card.classList.contains("town-sliding")||entry.held)return;
+      if(mode!=="town"||document.hidden){townReset(entry);return;}
+      entry.card.dataset.belt="moving";townDirection(entry,bx*10,by*10);
+      const [ex,ey]=offsets(end),duration=Math.max(.25,Math.hypot(ex-px,ey-py)/((townMobile()?38:58)*(belt.speed||1.6)));
+      entry.card.style.setProperty("--walk-time",duration+"s");townOffset(entry,ex,ey);
+      entry.routeTimer=window.setTimeout(()=>{if(entry.card.classList.contains("town-sliding")&&!entry.held){delete entry.card.dataset.belt;townReturn(entry);}},Math.ceil(duration*1000)+80);
+    },260);return true;
+  }
   function townLocation(node,desktop,mobile){
     node.style.setProperty("--town-desktop-x",desktop[0]+"%");node.style.setProperty("--town-desktop-y",desktop[1]+"%");
     node.style.setProperty("--town-mobile-x",mobile[0]+"%");node.style.setProperty("--town-mobile-y",mobile[1]+"%");
+  }
+  function townClearLift(entry){if(entry.liftScene){entry.liftScene.remove();entry.liftScene=null;}}
+  function townShowLift(entry,g,l){
+    if(!g.liftCutaway)return;
+    const pts=g.stages.map(s=>s.p),xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]);
+    const x=xs[0],top=Math.max(5,Math.min(...ys)-21),bottom=Math.min(l.h-5,Math.max(...ys)+15);
+    const scene=el("div","","town-lift-cutaway");scene.setAttribute("aria-hidden","true");
+    scene.style.left=(x-24)*100/l.w+"%";scene.style.top=top*100/l.h+"%";
+    scene.style.width=48*100/l.w+"%";scene.style.height=(bottom-top)*100/l.h+"%";
+    const shaft=el("i","","town-lift-shaft"),label=el("span","展望リフト 1F","town-lift-floor");scene.append(shaft,label);
+    $("town-map").append(scene);entry.liftScene=scene;entry.liftLabel=label;
   }
   function townClearRoute(entry){
     if(entry.routeTimer!=null){window.clearTimeout(entry.routeTimer);entry.routeTimer=null;}
@@ -1118,7 +1182,7 @@
     entry.card.style.setProperty("--roam-x",x+"px");entry.card.style.setProperty("--roam-y",y+"px");
   }
   function townFreeze(entry){
-    townClearMood(entry);delete entry.card.dataset.ride;
+    townClearMood(entry);townClearLift(entry);delete entry.card.dataset.ride;delete entry.card.dataset.belt;
     // Capture the current rendered offset, even during an in-progress walk.
     const a=entry.card.getBoundingClientRect(),b=entry.station.getBoundingClientRect();
     townClearRoute(entry);
@@ -1129,13 +1193,13 @@
     entry.station.classList.add("town-raised");
   }
   function townReset(entry){
-    townClearMood(entry);delete entry.card.dataset.ride;townClearRoute(entry);entry.paused=false;entry.held=false;
+    townClearMood(entry);townClearLift(entry);delete entry.card.dataset.ride;delete entry.card.dataset.belt;townClearRoute(entry);entry.paused=false;entry.held=false;
     entry.card.classList.remove("town-roaming","town-returning","town-frozen","town-dragging","town-sliding","town-slide-descent");
     entry.station.classList.remove("town-raised");
     townOffset(entry,0,0);entry.card.style.setProperty("--drag-x","0px");entry.card.style.setProperty("--drag-y","0px");entry.card.dataset.direction="front";
   }
   function townReturn(entry){
-    townClearRoute(entry);entry.paused=false;
+    townClearLift(entry);townClearRoute(entry);entry.paused=false;
     const a=entry.card.getBoundingClientRect(),b=entry.station.getBoundingClientRect(),bounds=$("town-map").getBoundingClientRect();
     const x=(a.left+a.right-b.left-b.right)/2,y=(a.top+a.bottom-b.top-b.bottom)/2;
     const tomo=entry.role?.name==="トモ",blocked=entry.card.dataset.status==="blocked"&&!tomo;
@@ -1151,7 +1215,8 @@
     const route=townRoute(l,start,home);
     // A user may deliberately drag into masonry: walk from the closest
     // doorway-connected tile rather than teleport back to the desk.
-    const points=(route.length?route:[home]).map(p=>[(p[0]-home[0])*bounds.width/l.w,(p[1]-home[1])*bounds.height/l.h]);
+    const worldPoints=townBeltSegments(route.length?route:[home],start);
+    const points=worldPoints.map(p=>[(p[0]-home[0])*bounds.width/l.w,(p[1]-home[1])*bounds.height/l.h]);
     let prior=[x,y],step=0;
     const advance=()=>{
       if(!entry.card.classList.contains("town-returning")||entry.held)return;
@@ -1159,7 +1224,7 @@
       if(step>=points.length){townReset(entry);return;}
       const next=points[step++],dx=next[0]-prior[0],dy=next[1]-prior[1];
       townDirection(entry,dx,dy);
-      const duration=Math.max(.10,Math.hypot(dx,dy)/(townMobile()?38:58));
+      const duration=townStepTime(entry,step>1?worldPoints[step-2]:start,worldPoints[step-1],dx,dy);
       entry.card.style.setProperty("--walk-time",duration+"s");townOffset(entry,next[0],next[1]);prior=next;
       entry.routeTimer=window.setTimeout(advance,Math.ceil(duration*1000)+24);
     };
@@ -1185,15 +1250,22 @@
       outward=townRoute(l,home,choice.p);if(outward.length)break;
     }
     if(!outward.length)return;
+    // Some nearby staff deliberately take the moving corridor to the far end.
+    if(townBelts().length&&seed%3===0){
+      const candidates=townBelts().map(b=>({b,ends:townBeltEnds(b)})).sort((a,b)=>Math.hypot(a.ends[0][0]-home[0],a.ends[0][1]-home[1])-Math.hypot(b.ends[0][0]-home[0],b.ends[0][1]-home[1]));
+      const best=candidates[0];if(best&&Math.hypot(best.ends[0][0]-home[0],best.ends[0][1]-home[1])<150){
+        const approach=townRoute(l,home,best.ends[0]);if(approach.length)outward=[...approach,best.ends[1]];
+      }
+    }
     const back=townRoute(l,outward[outward.length-1],home);if(!back.length)return;
-    const points=[...outward,...back],turn=outward.length;
+    const first=townBeltSegments(outward,home),second=townBeltSegments(back,outward[outward.length-1]),points=[...first,...second],turn=first.length;
     let prior=home,step=0;
     entry.roaming=true;entry.station.classList.add("town-raised");entry.card.classList.add("town-roaming");
     const advance=()=>{
       if(!entry.roaming||entry.held||entry.card.dataset.status==="blocked"||mode!=="town"||document.hidden||motionPreference?.matches&&!motionOverride){if(!entry.held)townReset(entry);return;}
       if(step>=points.length){townReset(entry);return;}
       const p=points[step++],dx=(p[0]-prior[0])*bounds.width/l.w,dy=(p[1]-prior[1])*bounds.height/l.h;
-      townDirection(entry,dx,dy);const duration=Math.max(.10,Math.hypot(dx,dy)/(mobile?38:58));
+      townDirection(entry,dx,dy);const duration=townStepTime(entry,prior,p,dx,dy);
       entry.card.style.setProperty("--walk-time",duration+"s");townOffset(entry,(p[0]-home[0])*bounds.width/l.w,(p[1]-home[1])*bounds.height/l.h);
       prior=p;entry.routeTimer=window.setTimeout(advance,Math.ceil(duration*1000)+(step===turn?950:24));
     };
@@ -1286,13 +1358,13 @@
     const offset=p=>[(p[0]-home[0])*bounds.width/l.w,(p[1]-home[1])*bounds.height/l.h];
     // Approach the ladder, climb once, slide down the chute and land once.
     // The final callback uses the same doorway-aware route back to the desk.
-    const stages=g.stages;entry.card.dataset.ride=townLocationId;
+    const stages=g.stages;entry.card.dataset.ride=townLocationId;townShowLift(entry,g,l);
     let prior=[x,y],step=0;
     const advance=()=>{
       if(!entry.card.classList.contains("town-sliding")||entry.held)return;
       if((entry.card.dataset.status==="blocked"&&!tomo)||mode!=="town"||document.hidden||(motionPreference?.matches&&!motionOverride)){townReset(entry);return;}
       if(step>=stages.length){entry.card.classList.remove("town-slide-descent");delete entry.card.dataset.ride;townReturn(entry);return;}
-      const next=stages[step++],p=offset(next.p),dx=p[0]-prior[0],dy=p[1]-prior[1];
+      const next=stages[step++],p=offset(next.p),dx=p[0]-prior[0],dy=p[1]-prior[1];if(next.floor&&entry.liftLabel)entry.liftLabel.textContent=next.floor;
       townDirection(entry,dx,dy);const playing=next.phase==="slide"||next.phase==="play";entry.card.classList.toggle("town-slide-descent",playing);
       if(playing&&townLocationId==="classic")entry.card.dataset.direction="right";
       const duration=next.time||Math.max(.14,Math.hypot(dx,dy)/(townMobile()?38:58));
@@ -1400,7 +1472,7 @@
       const id=pointer,didMove=moved;pointer=null;moved=false;entry.held=false;
       townTouchCount=Math.max(0,townTouchCount-1);
       if(didMove)suppressClick=true;
-      if(!didMove||(!townTrySlide(entry,event)&&!townTryDock(entry,event)))townReturn(entry);
+      if(!didMove||(!townTrySlide(entry,event)&&!townTryDock(entry,event)&&!townTryBelt(entry,event)))townReturn(entry);
       if(townTouchCount===0){for(const other of townCards.values())if(other.paused&&!other.held)townReturn(other);}
       if(button.hasPointerCapture?.(id))try{button.releasePointerCapture(id);}catch{}
     }
@@ -1499,8 +1571,61 @@
     return icon;
   }
 
+  // The president's furniture is stationary; only her four-direction
+  // standing sprite travels, including during a dock/cheer interaction.
+  function hanaTownEmptySeat(){
+    const icon=el("span","","town-president-seat");icon.setAttribute("aria-hidden","true");
+    const svg=pxNode("svg",{viewBox:"0 0 56 40","shape-rendering":"crispEdges","aria-hidden":"true"}),ink="#49313d";
+    const r=(x,y,w,h,c)=>svg.append(pxNode("rect",{x,y,width:w,height:h,fill:c}));
+    svg.append(pxNode("path",{d:"M15 4H41V7H44V28H42V35H14V28H12V7H15Z",fill:ink}));
+    r(15,7,26,24,"#a75d75");r(18,8,20,20,"#d8889a");r(18,8,20,1,"#f0b2bb");r(14,24,5,6,"#a75d75");r(37,24,5,6,"#a75d75");
+    r(15,31,26,3,ink);r(25,34,6,2,ink);r(20,36,16,1,ink);
+    r(5,31,46,7,ink);r(6,32,44,5,"#cb9473");r(7,33,42,1,"#edc09a");r(10,38,3,2,ink);r(43,38,3,2,ink);
+    r(3,29,50,3,ink);r(4,28,48,2,"#f5d1a7");r(5,28,46,1,"#ffe5c6");r(6,31,44,1,"#b47763");
+    r(9,25,6,3,ink);r(10,25,4,2,"#fff5e3");r(15,25,2,2,ink);r(39,26,9,3,ink);r(40,26,7,2,"#fdf0db");
+    r(22,33,12,3,ink);r(23,34,10,1,"#f8d79a");r(26,34,4,1,"#a75d75");icon.append(svg);return icon;
+  }
+  function hanaTownStanding(direction){
+    const icon=el("span","","pixel-avatar town-president-standing");
+    icon.setAttribute("aria-hidden","true");const svg=pxNode("svg",{viewBox:"0 0 56 40","shape-rendering":"crispEdges","aria-hidden":"true"});
+    const front=direction==="front",rear=direction==="back",left=direction==="left";
+    const root=pxNode("g",left?{transform:"translate(56 0) scale(-1 1)"}:{});svg.append(root);
+    const ink="#49313d",hair="#65463f",skin="#f5cda9",cream="#fff0d9",pink="#d8889a",rose="#a75d75";
+    let layer=root;const r=(x,y,w,h,c)=>layer.append(pxNode("rect",{x,y,width:w,height:h,fill:c}));
+    const path=(d,c)=>layer.append(pxNode("path",{d,fill:c}));
+    // Shoes and alternating steps, a pleated skirt and cream blouse.
+    for(const [x,cls] of [[22,"town-step-foot-a"],[30,"town-step-foot-b"]]){
+      layer=pxNode("g",{class:"town-step-foot "+cls});root.append(layer);r(x,34,4,3,skin);r(x-1,37,6,2,ink);r(x,37,3,1,rose);
+    }
+    layer=root;path("M23 27H33V30H35V33H37V35H19V33H21V30H23Z",ink);path("M24 28H32V30H34V33H35V34H21V33H22V30H24Z",pink);
+    r(25,30,1,4,rose);r(30,30,1,4,rose);r(23,34,10,1,"#f2b6bd");
+    path("M24 24H32V25H35V28H37V30H33V28H23V30H19V27H21V25H24Z",ink);
+    path("M24 25H32V26H34V29H22V26H24Z",cream);r(27,26,2,2,rose);r(20,28,2,2,skin);r(34,28,2,2,skin);
+    if(front){
+      const head=hanaSeated().querySelector(".ceo-head-bob");root.append(head.cloneNode(true));
+      const wave=pxNode("g",{class:"ceo-hand-wave",opacity:"0"});root.append(wave);layer=wave;
+      path("M33 27H35V25H37V22H39V19H42V23H40V27H37V29H33Z",ink);r(39,20,2,3,skin);r(35,25,3,3,cream);layer=root;
+    }else if(rear){
+      path("M20 7H36V10H39V23H36V27H20V24H17V11H20Z",ink);
+      path("M21 8H35V11H37V23H34V26H22V24H19V12H21Z",hair);r(22,10,2,12,"#957065");r(30,11,2,12,"#957065");r(25,22,6,2,rose);
+      r(33,9,4,4,pink);r(37,10,2,2,rose);
+    }else{
+      path("M20 7H34V10H37V14H40V20H37V24H34V27H20V23H17V11H20Z",ink);
+      path("M21 8H33V11H36V14H38V20H35V23H32V25H21V22H19V12H21Z",hair);
+      path("M31 12H35V15H38V19H35V23H29V20H27V15H31Z",skin);r(34,16,2,3,ink);r(35,20,2,1,"#e6a0a0");r(22,12,2,11,"#957065");r(20,23,4,3,hair);
+      r(33,9,3,4,pink);r(36,10,2,2,rose);r(31,23,1,1,cream);
+    }
+    icon.append(svg);return front?townEmotionFaces(icon,null):icon;
+  }
+
   function townFacingPortrait(role,direction){
-    if(direction==="front")return townEmotionFaces(role?pixelPortrait(role,"span"):hanaSeated(),role);
+    if(!role){
+      if(direction!=="front")return hanaTownStanding(direction);
+      const front=el("span","","town-president-front");
+      const seated=townEmotionFaces(hanaSeated(),null);seated.classList.add("town-president-seated");
+      front.append(seated,hanaTownStanding("front"));return front;
+    }
+    if(direction==="front")return townEmotionFaces(pixelPortrait(role,"span"),role);
     const icon=el("span","","pixel-avatar town-direction-art"+(role?.name==="トモ"?" pixel-cloud":""));
     icon.setAttribute("aria-hidden","true");icon.dataset.person=role?.name||"ハナ社長";
     const rear=direction==="back",left=direction==="left",p=role?pixelStaff[role.name]:null;
@@ -1512,26 +1637,6 @@
     const path=(d,c)=>layer.append(pxNode("path",{d,fill:c}));
     const star=(x,y,c)=>{r(x+1,y,1,3,c);r(x,y+1,3,1,c);};
     const group=cls=>{const g=pxNode("g",{class:cls});root.append(g);return g;};
-    if(!role){
-      // The seated president retains her velvet chair and brown ribbon.
-      if(rear){
-        path("M14 3H42V6H46V28H43V34H13V28H10V6H14Z",ink);
-        r(14,5,28,25,"#a75d75");r(16,7,24,19,"#d8889a");r(17,8,22,3,"#efb2bc");
-        path("M19 6H37V10H40V23H36V26H20V23H16V11H19Z",ink);
-        path("M20 7H36V11H38V22H35V25H21V22H18V12H20Z",hair);
-        r(23,9,3,14,"#957065");r(30,12,3,11,"#957065");r(21,22,13,3,coat);r(26,21,4,5,light);
-        r(14,27,28,5,"#a75d75");r(25,32,6,5,ink);r(19,37,18,2,ink);
-      }else{
-        path("M13 4H27V7H30V25H40V29H35V33H13Z",ink);r(15,6,12,22,"#a75d75");r(17,8,5,17,"#d8889a");r(14,28,23,4,"#d8889a");
-        path("M20 7H35V10H38V14H40V21H36V26H23V24H19V10H20Z",ink);
-        path("M21 8H34V11H36V14H38V20H34V23H24V22H21Z",hair);
-        path("M31 12H36V16H39V20H36V23H30V20H28V15H31Z",skin);r(35,16,2,3,ink);r(36,20,2,1,"#e99c98");
-        r(22,15,4,9,"#957065");r(22,21,3,4,"#d8889a");r(24,24,4,3,light);
-        path("M26 24H34V28H40V31H35V35H28V32H23V27Z",ink);r(26,25,7,5,"#d8889a");r(33,28,5,3,light);
-        r(35,32,4,3,skin);r(35,35,7,2,ink);r(22,32,4,5,ink);r(18,37,14,2,ink);
-      }
-      icon.append(svg);return icon;
-    }
     r(6,29,18,2,"#9b819333");
     if(p.kind==="cloud"){
       if(rear){
@@ -1656,7 +1761,7 @@
     const station=el("div","","town-station");
     station.dataset.job=job;
     const desk=townDesk(job);
-    if(role)station.append(desk);
+    if(role)station.append(desk);else station.append(hanaTownEmptySeat());
     const card=el("button","","town-person");card.type="button";card.draggable=false;
     card.dataset.name=name;card.dataset.job=job;
     card.style.setProperty("--town-phase",(-1.17*(index%8))+"s");
@@ -1707,6 +1812,16 @@
       }
     }
     const variant=activeTown();
+    // The translucent scrolling treads sit on top of the painted corridors.
+    if(variant.movingWalkways){
+      const addBelt=(b,device)=>{
+        const l=variant.layout[device],item=el("i","","town-moving-belt town-belt-"+device);
+        item.dataset.direction=b.direction;item.setAttribute("aria-hidden","true");
+        const [x,y,w,h]=b.rect;item.style.left=x*100/l.w+"%";item.style.top=y*100/l.h+"%";item.style.width=w*100/l.w+"%";item.style.height=h*100/l.h+"%";
+        children.push(item);
+      };
+      for(const device of ["desktop","mobile"])for(const belt of variant.movingWalkways[device]||[])addBelt(belt,device);
+    }
     for(const [idx,g] of variant.gimmicks.desktop.entries()){
       const mg=variant.gimmicks.mobile[idx];if(!mg)continue;
       const sign=el("div",g.name==="展望エレベーター"?"展望リフト":g.name,"town-slide-sign town-play-sign");sign.setAttribute("role","img");sign.setAttribute("aria-label",g.name+"。キャラをドラッグして離すと1回遊びます。");
@@ -1736,7 +1851,7 @@
     const rows=rosterRoles(),now=Date.now();
     if(!townBuilt)townBuild(rows);
     const mapSelect=$("town-location-select");if(mapSelect)mapSelect.value=townLocationId;
-    const help=$("town-help");if(help)help.textContent="キャラをタップでプロフィール。"+townGimmicks().map(g=>g.name).join("・")+"で遊べます。ハナ社長・トモを社員の近くに置くと交流ボタンが出ます。";
+    const help=$("town-help");if(help)help.textContent="キャラをタップでプロフィール。"+townGimmicks().map(g=>g.name).join("・")+"で遊べます。"+(townBelts().length?"動く歩道に乗せると運ばれます。":"")+"ハナ社長・トモを社員の近くに置くと交流ボタンが出ます。";
     const stat=rows.map(role=>liveState(role,now));
     for(const role of rows){const entry=townCards.get(role.name);if(entry)updateTownCharacter(entry,role,now);}
     const count=key=>stat.filter(item=>item.key===key).length;
