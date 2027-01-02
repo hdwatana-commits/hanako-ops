@@ -778,7 +778,7 @@ nav{position:fixed;z-index:5;bottom:0;left:0;right:0;display:flex;background:#ff
 @media(prefers-reduced-motion:reduce){body:not(.motion-override) .open-town-map .town-person.town-returning{transition:none!important}}
 
 /* Atelier office v2: asymmetrical rooms, real door gaps, and room-specific decor. */
-.town-map.open-town-map.atelier-town-map{background-image:url("town-map-office-desktop.svg?v=2")!important;background-size:100% 100%!important;border-color:#594943;background-color:#786b62}
+.town-map.open-town-map.atelier-town-map{background-image:url("town-map-office-desktop.svg?v=3")!important;background-size:100% 100%!important;border-color:#594943;background-color:#786b62}
 .open-town-map.atelier-town-map .town-landmark-sign{font-size:10px;padding:2px 5px;border:1px solid #6d5140;color:#4c3527;background:#f1d9ab;box-shadow:inset 0 1px var(--landmark-color),1px 1px #573c2e66}
 .open-town-map.atelier-town-map .town-station{width:61px;height:49px}
 .open-town-map.atelier-town-map .town-person:not(.town-roaming):not(.town-returning):not(.town-frozen):not(.town-dragging) .town-traveler{z-index:1}
@@ -786,7 +786,7 @@ nav{position:fixed;z-index:5;bottom:0;left:0;right:0;display:flex;background:#ff
 @keyframes town-cloud-return{0%,100%{translate:0 0}50%{translate:0 -3px}}
 .open-town-map .town-person[data-name="トモ"].town-returning .town-sprite{animation:town-cloud-return .68s ease-in-out infinite!important;animation-play-state:running!important}
 @media(max-width:720px){
- .town-map.open-town-map.atelier-town-map{background-image:url("town-map-office-mobile.svg?v=2")!important}
+ .town-map.open-town-map.atelier-town-map{background-image:url("town-map-office-mobile.svg?v=3")!important}
  .open-town-map.atelier-town-map .town-station{width:36px;height:36px}
  .open-town-map.atelier-town-map .town-landmark-sign{font-size:8px;padding:2px 3px}
  .open-town-map.atelier-town-map .town-desk{width:25px;height:16px}
@@ -795,3 +795,29 @@ nav{position:fixed;z-index:5;bottom:0;left:0;right:0;display:flex;background:#ff
 @media(prefers-reduced-motion:reduce){body:not(.motion-override) .open-town-map .town-person[data-name="トモ"].town-returning .town-sprite{animation:none!important}}
 
 .open-town-map .town-person[data-name="トモ"].town-returning[data-status="blocked"] .town-facing-left svg>g{transform:translate(30px,0) scaleX(-1)!important;transform-origin:0 0}
+
+/* Playable park slide and legible president name. The slide uses the
+   same offset coordinates, four directions and transition timing as walking. */
+.open-town-map .town-slide-sign{position:absolute;left:var(--town-desktop-x);top:var(--town-desktop-y);transform:translate(-50%,-50%);font-size:9px;font-weight:900;line-height:1.2;padding:2px 4px;background:#fff2c9;color:#744d48;border:1px solid #957359;box-shadow:1px 1px #523b333f;pointer-events:none;z-index:1;white-space:nowrap}
+.open-town-map .town-person.town-sliding{transition:transform var(--walk-time,.5s) linear;z-index:20}
+.open-town-map .town-person.town-sliding .town-traveler,.open-town-map .town-person.town-sliding .town-sprite .pixel-avatar,.open-town-map .town-person.town-sliding .town-sprite .pixel-hand-right,.open-town-map .town-person.town-sliding .town-sprite .pixel-tool{animation:none}
+.open-town-map .town-person.town-sliding:not(.town-slide-descent):not([data-status="blocked"]) .town-sprite{animation:town-open-bob .38s steps(2,end) infinite}
+.open-town-map .town-person.town-sliding:not(.town-slide-descent):not([data-status="blocked"]) .town-step-foot-a{animation:town-foot-step .38s steps(1,end) infinite}
+.open-town-map .town-person.town-sliding:not(.town-slide-descent):not([data-status="blocked"]) .town-step-foot-b{animation:town-foot-step .38s -.19s steps(1,end) infinite}
+.open-town-map .town-person.town-slide-descent{transition-timing-function:cubic-bezier(.42,0,.74,.75)}
+.open-town-map .town-person.town-slide-descent .town-sprite{animation:none;translate:0 -2px}
+.open-town-map .town-person.town-slide-descent .town-sprite:after{content:"✦";position:absolute;left:-7px;top:1px;color:#ffda7b;font-size:11px;line-height:1;text-shadow:1px 1px #aa7955;animation:town-slide-spark .44s steps(2,end) infinite}
+@keyframes town-slide-spark{0%{opacity:.4;transform:translate(0,1px)}50%{opacity:1;transform:translate(-3px,-2px)}100%{opacity:.4;transform:translate(-6px,-2px)}}
+.open-town-map.atelier-town-map .town-station[data-job="president"]{width:86px;height:66px;z-index:4}
+.open-town-map .town-station[data-job="president"].town-raised{z-index:12}
+.open-town-map .town-person[data-job="president"]{gap:2px;overflow:visible;justify-content:center;align-items:center}
+.open-town-map .town-person[data-job="president"] .town-traveler{flex:0 0 auto;min-height:var(--town-sprite-size);overflow:visible}
+.open-town-map .town-person[data-job="president"] .town-nameplate{position:relative;flex:0 0 auto;max-width:none;width:max-content;min-width:0;min-height:14px;font-size:11px;line-height:1.2;padding:2px 5px;z-index:5;background:#fff5de;color:#573b4a;border-color:#a1768e;box-shadow:1px 1px #5a475c40}
+.open-town-map .town-person[data-job="president"] .town-name{white-space:nowrap;min-width:max-content;letter-spacing:0}
+@media(max-width:720px){
+.open-town-map .town-slide-sign{left:var(--town-mobile-x);top:var(--town-mobile-y);font-size:8px;padding:1px 3px}
+.open-town-map.atelier-town-map .town-station[data-job="president"]{width:58px;height:53px}
+.open-town-map .town-person[data-job="president"] .town-nameplate{font-size:10px;min-height:13px;padding:1px 4px}
+}
+@media(max-width:370px){.open-town-map.atelier-town-map .town-station[data-job="president"]{width:53px;height:49px}.open-town-map .town-person[data-job="president"] .town-nameplate{font-size:9px}}
+@media(prefers-reduced-motion:reduce){body:not(.motion-override) .open-town-map .town-person.town-sliding{transition:none!important;animation:none!important}}
