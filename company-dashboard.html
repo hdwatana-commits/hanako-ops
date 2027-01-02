@@ -7,7 +7,7 @@
   <meta name="referrer" content="no-referrer">
   <meta name="robots" content="noindex,nofollow">
   <title>ハナコカンパニー | Hanako Style Studio</title>
-  <link rel="stylesheet" href="company-dashboard.css?v=32">
+  <link rel="stylesheet" href="company-dashboard.css?v=35">
   <script src="config.js?v=222"></script>
   <script src="cloud-sync.js?v=307"></script>
   <script defer src="company-bgm.js?v=9"></script>
@@ -44,9 +44,9 @@
       </div>
       <div id="game-bgm" class="game-bgm" role="group" aria-label="ゲームBGM" hidden>
         <button type="button" id="bgm-toggle" aria-pressed="false" aria-label="BGMを再生">♫ BGM OFF</button>
+        <button type="button" id="town-effects-toggle" aria-pressed="false" aria-label="ゲーム画面の操作音とロケーション切替効果音" hidden>効果音 OFF</button>
         <label class="bgm-track-label"><span>曲</span><select id="bgm-track" aria-label="BGMの曲"></select></label>
         <label class="bgm-volume-label"><span>音量</span><input id="bgm-volume" type="range" min="0" max="100" step="5" value="40" aria-label="BGM音量"><output id="bgm-volume-value">40%</output></label>
-        <button type="button" id="town-effects-toggle" aria-pressed="false" aria-label="ゲーム画面の操作音とロケーション切替効果音" hidden>効果音 OFF</button>
         <span id="bgm-status" class="bgm-status" role="status"></span>
       </div>
       <section id="live-room" class="section live-room" hidden aria-label="エージェント稼働状況">
