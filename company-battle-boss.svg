@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 112" shape-rendering="crispEdges" role="img" aria-label="星晶の番人、宝石の翼と角を持つオリジナルのドラゴン">
+ <defs>
+  <linearGradient id="armor" x2="0" y2="1"><stop stop-color="#98d4d7"/><stop offset=".47" stop-color="#529eac"/><stop offset="1" stop-color="#2f647a"/></linearGradient>
+  <linearGradient id="gem" x2="1" y2="1"><stop stop-color="#e6c8fc"/><stop offset=".5" stop-color="#9f72cd"/><stop offset="1" stop-color="#654698"/></linearGradient>
+ </defs>
+ <!-- Floating boss shadow and aura. -->
+ <path fill="#251c3b" opacity=".55" d="M29 101h70v3h11v3H18v-3h11z"/>
+ <g fill="#ffd49f"><path d="M6 13h2v6H6zM4 15h6v2H4zM118 18h2v6h-2zM116 20h6v2h-6zM104 4h2v4h-2zM103 5h4v2h-4z"/><path fill="#91e9dd" d="M20 5h2v4h-2zM19 6h4v2h-4zM10 70h2v4h-2zM9 71h4v2H9zM120 63h2v4h-2zM119 64h4v2h-4z"/></g>
+ <!-- Crystal wings: offset angular feathers and segmented outlines. -->
+ <path fill="#241c37" d="M44 41h-9v-8h-8v-8h-9v-8h-8v-5H4v29h4v12h6v12h10v9h15v-7h9zM84 41h9v-8h8v-8h9v-8h8v-5h6v29h-4v12h-6v12h-10v9H89v-7h-9z"/>
+ <path fill="#51477a" d="M7 16h4v9h10v8h9v8h8v8h7v14h-7v8H25v-9H16V51h-5V40H7zM121 16h-4v9h-10v8h-9v8h-8v8h-7v14h7v8h13v-9h9V51h5V40h4z"/>
+ <path fill="#8b79b6" d="M8 18h3v12h9v9h9v9h8v10h-8V47h-9v-9H12v-9H8zM120 18h-3v12h-9v9h-9v9h-8v10h8V47h9v-9h8v-9h4z"/>
+ <path fill="#c29cde" d="M13 27h7v7h7v7h7v7h-7v-7h-7v-7h-7zM115 27h-7v7h-7v7h-7v7h7v-7h7v-7h7z"/>
+ <path fill="#62c4c8" d="M8 42h5v8h6v10h9v7h-7v-7h-5V50H8zM120 42h-5v8h-6v10h-9v7h7v-7h5V50h8z"/>
+ <!-- Broad body, feet and curved crystalline tail. -->
+ <path fill="#211c34" d="M45 50h38v7h7v9h7v8h7v-8h9v-8h8v14h-4v10h-7v8H98v-8H89v9h9v9h-4v4H77v-4H51v4H34v-4h-4v-9h9v-9h-8V70h7V57h7z"/>
+ <path fill="url(#armor)" d="M46 54h36v7h8v31H79v8h-9v-9H58v9h-9v-8H38V69h8z"/>
+ <path fill="#42758f" d="M39 70h7v20h-7zM82 70h7v20h-7zM47 88h8v11H37v-6h10zM81 88h-8v11h18v-6H81z"/>
+ <path fill="#6b9bb6" d="M90 74h8v4h8v-5h7v-8h5v8h-5v8h-7v5H98v-4h-8z"/>
+ <path fill="#d1eef0" d="M33 98h5v3h-5zM42 98h4v3h-4zM82 98h4v3h-4zM91 98h5v3h-5z"/>
+ <path fill="#244965" d="M53 64h22v4h5v12h-5v9H53v-9h-5V68h5z"/><path fill="#e4b6eb" d="M58 66h12v5h5v9h-5v6H58v-6h-5v-9h5z"/><path fill="#9d65cc" d="M64 66h6v5h5v9h-6v6h-5z"/><path fill="#f3e2fc" d="M59 72h6v6h-6z"/>
+ <!-- Crystal horns, cheeks, and expressive face. -->
+ <path fill="#211d34" d="M36 34h-7V16h4v-5h4V5h6v6h6v9h4v-9h6V4h10v7h6v9h4v-9h6V5h6v6h4v5h4v18h-7v26h-8v8H44v-8h-8z"/>
+ <path fill="url(#gem)" d="M33 17h4v-6h5v6h5v12h-5v8h-6v-9h-3zM95 17h-4v-6h-5v6h-5v12h5v8h6v-9h3z"/>
+ <path fill="#d9f0ef" d="M39 9h4v8h4v7h-4v-5h-4zM89 9h-4v8h-4v7h4v-5h4z"/>
+ <path fill="#3f8198" d="M40 27h12v-5h24v5h12v7h5v23h-8v8H43v-8h-8V34h5z"/>
+ <path fill="#8bd2d7" d="M43 28h10v-5h22v5h10v8h7v16h-9v9H45v-9h-9V36h7z"/>
+ <path fill="#b9efdf" d="M46 30h10v-4h16v4h10v6h5v8H41v-8h5z"/>
+ <path fill="#366e88" d="M36 47h11v7h-5v6h-6zM92 47H81v7h5v6h6z"/>
+ <!-- Forehead star-crystal, golden eyes, friendly fangs. -->
+ <path fill="#3b476c" d="M59 10h10v9h5v7h-5v8H59v-8h-5v-7h5z"/><path fill="#b585db" d="M62 11h4v8h5v6h-5v6h-4v-6h-5v-6h5z"/><path fill="#e7d3ff" d="M62 16h4v7h-4z"/>
+ <path fill="#25364e" d="M43 38h15v11h-3v4H43zM70 38h15v15H73v-4h-3z"/>
+ <path fill="#f5d483" d="M46 41h10v6h-3v3h-7zM72 41h10v9h-7v-3h-3z"/>
+ <path fill="#372c49" d="M51 42h3v6h-3zM74 42h3v6h-3z"/><path fill="#fff4d3" d="M46 41h4v3h-4zM78 41h4v3h-4z"/>
+ <path fill="#417c92" d="M57 51h14v4h5v5h-5v3H57v-3h-5v-5h5z"/><path fill="#24334c" d="M59 55h10v3H59zM54 59h5v3h10v-3h5v3h-4v3H58v-3h-4z"/><path fill="#e8f4e5" d="M55 59h4v5h-4zM69 59h4v5h-4z"/>
+ <path fill="#eeb0bb" d="M43 54h7v3h-7zM78 54h7v3h-7z"/>
+</svg>

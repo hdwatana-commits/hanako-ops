@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 400" preserveAspectRatio="none" shape-rendering="crispEdges" role="img" aria-label="星晶の神殿、浮島とルーンが輝く8ビットの闘技場">
+ <defs>
+  <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#231941"/><stop offset=".54" stop-color="#4e355f"/><stop offset="1" stop-color="#a26f88"/></linearGradient>
+  <linearGradient id="floor" x2="0" y2="1"><stop stop-color="#563d66"/><stop offset="1" stop-color="#30294d"/></linearGradient>
+  <pattern id="cells" width="48" height="24" patternUnits="userSpaceOnUse"><path fill="#49385d" d="M0 0h48v24H0z"/><path stroke="#24223f" stroke-width="2" d="M0 23h48M0 0v23M48 0v23"/><path stroke="#755678" stroke-width="1" d="M2 2h43M3 2v19"/><path fill="#5b4268" d="M12 6h4v3h-4zM29 12h3v3h-3zM39 3h3v2h-3zM7 18h4v2H7z"/></pattern>
+  <pattern id="brick" width="18" height="10" patternUnits="userSpaceOnUse"><path fill="#3d3256" d="M0 0h18v10H0z"/><path stroke="#201d35" stroke-width="1" d="M0 0h18M0 9h18M9 0v5M0 5h18M4 5v4M14 5v4"/><path fill="#735374" d="M1 1h7v1H1zM10 1h7v1h-7zM1 6h2v1H1zM5 6h8v1H5z"/></pattern>
+  <pattern id="stars" width="96" height="76" patternUnits="userSpaceOnUse"><path fill="#ae9acb" opacity=".65" d="M11 12h2v2h-2zM29 33h1v1h-1zM72 7h2v2h-2zM60 49h1v1h-1zM41 66h2v2h-2zM91 28h1v1h-1z"/><path fill="#f1d5a4" opacity=".8" d="M48 18h1v3h-1zM47 19h3v1h-3zM83 59h1v5h-1zM81 61h5v1h-5z"/></pattern>
+ </defs>
+ <!-- Warm starlit dusk and giant crystal moon. -->
+ <path fill="url(#sky)" d="M0 0h480v260H0z"/><path fill="url(#stars)" d="M0 0h480v218H0z"/>
+ <g opacity=".66"><path fill="#cfa6ab" d="M211 10h48v4h12v8h8v12h4v42h-4v12h-8v8h-12v4h-48v-4h-12v-8h-8V76h-4V34h4V22h8v-8h12z"/><path fill="#e9cdbe" d="M211 14h48v4h12v8h8v12h-4v32h-8v8h-16v12h-44v-8h-12V74h-4V38h4V26h8v-8h8z"/><path fill="#a5749e" d="M211 70h18v6h10v8h20v8h-44v-4h-12V76h8zM251 32h8v4h4v8h-12v-4h-4v-4h4z"/></g>
+ <!-- Layered far mountains, floating crystal islands, mist strips. -->
+ <path fill="#312640" d="M0 147h24v-18h12v-16h14V97h16v18h13v16h15v17h24v-9h18v-7h16v22h18v-21h12v-14h16V95h14v-13h14v15h14v24h16v16h14v10h14v-22h15v-20h15V87h17v18h17v20h14v16h17v-9h18v-16h16v-20h14v20h12v17h19v16h25v31H0z"/>
+ <path fill="#493650" d="M0 164h38v-16h25v-24h20v30h25v16h29v-10h32v-18h18v-24h20v23h23v18h39v-12h23v-24h20v-19h18v30h22v20h22v10h28v-24h27v-18h21v22h22v19h17v32H0z"/>
+ <path fill="#b3819b" opacity=".28" d="M0 173h480v4H0zM0 185h480v2H0zM0 197h480v8H0z"/>
+ <g stroke="#271f3b" stroke-width="2"><path fill="#715079" d="M25 82h54v5h12v11H15V89h10z"/><path fill="#352a49" d="M18 98h70l-11 9H66l-5 10H40l-7-10H23z"/><path fill="#5dade0" d="M43 60l8-13 8 13v29H43z"/><path fill="#bce8ea" d="M51 47l8 13-8 9-8-9z"/><path fill="#80518e" d="M68 84V70l6-7 6 7v15z"/><path fill="#8fd0d3" d="M32 83V72l5-9 5 9v11z"/></g>
+ <g stroke="#271f3b" stroke-width="2"><path fill="#715079" d="M386 65h64v6h12v11h-89V72h13z"/><path fill="#352a49" d="M378 82h80l-12 9h-14l-7 12h-21l-8-12h-12z"/><path fill="#b68cdb" d="M413 39l10-16 10 16v33h-20z"/><path fill="#f3ceeb" d="M423 23l10 16-10 9-10-9z"/><path fill="#67c7c5" d="M399 71V49l6-8 6 8v22z"/><path fill="#8aa1d6" d="M439 72V54l6-10 6 10v18z"/></g>
+ <!-- Monument pillars frame the boss. No office structure. -->
+ <g><path fill="#25223d" d="M0 136h12v-12h7V58h-3V47h40v11h-4v66h8v12h12v21H0z"/><path fill="#442e56" d="M3 139h66v14H3zM19 50h34v7H19zM21 58h29v65H21zM15 125h42v12H15z"/><path fill="url(#brick)" d="M25 59h22v64H25z"/><path fill="#886a94" d="M21 60h4v63h-4zM15 126h4v10h-4zM3 140h66v3H3z"/><path fill="#4a3461" d="M32 63h9v5h4v16h-4v4h-9v-4h-4V68h4z"/><path fill="#69dfda" d="M34 65h5v5h4v10h-4v6h-5v-6h-4V70h4z"/><path fill="#d3ffff" d="M34 70h5v9h-5z"/></g>
+ <g transform="translate(480 0) scale(-1 1)"><path fill="#25223d" d="M0 136h12v-12h7V58h-3V47h40v11h-4v66h8v12h12v21H0z"/><path fill="#442e56" d="M3 139h66v14H3zM19 50h34v7H19zM21 58h29v65H21zM15 125h42v12H15z"/><path fill="url(#brick)" d="M25 59h22v64H25z"/><path fill="#886a94" d="M21 60h4v63h-4zM15 126h4v10h-4zM3 140h66v3H3z"/><path fill="#4a3461" d="M32 63h9v5h4v16h-4v4h-9v-4h-4V68h4z"/><path fill="#db93e2" d="M34 65h5v5h4v10h-4v6h-5v-6h-4V70h4z"/><path fill="#ffe0ff" d="M34 70h5v9h-5z"/></g>
+ <!-- Raised stone platform and mosaic arena. -->
+ <path fill="#251f39" d="M0 210h480v190H0z"/><path fill="url(#floor)" d="M24 191h432v10h24v199H0V201h24z"/><path fill="url(#cells)" opacity=".78" d="M20 205h440v195H20z"/>
+ <path fill="#272439" d="M12 205h8v195h-8zM460 205h8v195h-8z"/><path fill="#967096" d="M12 205h3v195h-3zM465 205h3v195h-3z"/><path fill="#312745" d="M0 388h480v12H0z"/><path fill="#b183a3" d="M0 388h480v3H0z"/>
+ <!-- Stepped runic ring: luminous form behind party, subdued for legibility. -->
+ <g fill="none" stroke-linejoin="miter"><path stroke="#251d3b" stroke-width="9" d="M80 270v-24h27v-18h54v-12h158v12h54v18h27v24h22v53h-22v27h-27v20h-54v12H161v-12h-54v-20H80v-27H58v-53z"/><path stroke="#a77b9e" stroke-width="3" d="M80 270v-24h27v-18h54v-12h158v12h54v18h27v24h22v53h-22v27h-27v20h-54v12H161v-12h-54v-20H80v-27H58v-53z"/><path stroke="#715d99" stroke-width="2" d="M104 281v-23h25v-10h49v-10h124v10h49v10h25v23h22v31h-22v25h-25v10h-49v10H178v-10h-49v-10h-25v-25H82v-31z"/></g>
+ <g fill="#77cbd1" opacity=".7"><path d="M224 215h8v5h16v-5h8v11h-32zM224 373h8v-5h16v5h8v10h-32zM53 286h8v15h-8v5h-5v-25h5zM419 286h8v-5h5v25h-5v-5h-8zM92 238h8v6h7v7h-7v7h-8v-7h-7v-7h7zM380 238h8v6h7v7h-7v7h-8v-7h-7v-7h7zM92 350h8v6h7v7h-7v7h-8v-7h-7v-7h7zM380 350h8v6h7v7h-7v7h-8v-7h-7v-7h7z"/></g>
+ <!-- Tiny foreground crystals. -->
+ <g><path fill="#211e36" d="M18 190h31v4h14v10H8v-10h10z"/><path fill="#416c88" d="M20 188v-16l8-12 9 12v19z"/><path fill="#b0ece5" d="M28 160l9 12-9 8-8-8z"/><path fill="#7169a3" d="M35 192v-12l7-11 8 11v12z"/><path fill="#d1a9eb" d="M42 169l8 11-8 7-7-7z"/></g>
+ <g transform="translate(480 0) scale(-1 1)"><path fill="#211e36" d="M18 190h31v4h14v10H8v-10h10z"/><path fill="#416c88" d="M20 188v-16l8-12 9 12v19z"/><path fill="#b0ece5" d="M28 160l9 12-9 8-8-8z"/><path fill="#7169a3" d="M35 192v-12l7-11 8 11v12z"/><path fill="#d1a9eb" d="M42 169l8 11-8 7-7-7z"/></g>
+</svg>
