@@ -1,0 +1,75 @@
+/* Town ambience is painted below every station/label and cannot intercept input. */
+.town-map.open-town-map>.hanako-town-ambient-light{
+  position:absolute;inset:0;z-index:0;display:block;overflow:hidden;pointer-events:none!important;
+  --ambience-grade:linear-gradient(140deg,#ffe39e14,transparent 70%);
+  --ambience-window:#fff6b522;--ambience-shadow:#23365800;
+  --ambience-pool:radial-gradient(ellipse at 17% 8%,var(--ambience-window),transparent 27%),radial-gradient(ellipse at 54% 8%,var(--ambience-window),transparent 26%),radial-gradient(ellipse at 88% 9%,var(--ambience-window),transparent 24%);
+  background-image:var(--ambience-pool),var(--ambience-grade);
+  box-shadow:inset 0 0 36px 4px var(--ambience-shadow);
+}
+.town-map[data-town-ambience-phase="morning"]>.hanako-town-ambient-light{
+  --ambience-grade:linear-gradient(128deg,#ffe1a234 0%,#fff0c418 36%,transparent 68%,#ad7eaa10 100%);
+  --ambience-window:#ffe29c45;--ambience-shadow:#e6b37d13;
+}
+.town-map[data-town-ambience-phase="day"]>.hanako-town-ambient-light{
+  --ambience-grade:linear-gradient(156deg,#e8f7ff19,transparent 56%,#fff7c70e);
+  --ambience-window:#fffbd831;--ambience-shadow:#4595b30c;
+}
+.town-map[data-town-ambience-phase="sunset"]>.hanako-town-ambient-light{
+  --ambience-grade:linear-gradient(123deg,#ffbb704a 0%,#f1a2a72e 40%,#583d8b23 80%,#273d702c);
+  --ambience-window:#ffca7549;--ambience-shadow:#83466636;
+}
+.town-map[data-town-ambience-phase="night"]>.hanako-town-ambient-light{
+  --ambience-grade:linear-gradient(145deg,#26365d48 0%,#25274b57 58%,#17273d4f 100%);
+  --ambience-window:#f9d49639;--ambience-shadow:#10172c45;
+}
+/* Map-specific reflected light, inspired by each setting's windows and surfaces. */
+.town-map[data-town-ambience-kind="classic"]>.hanako-town-ambient-light{
+  --ambience-pool:radial-gradient(ellipse at 11% 10%,var(--ambience-window),transparent 21%),
+    radial-gradient(ellipse at 48% 8%,var(--ambience-window),transparent 18%),
+    radial-gradient(ellipse at 85% 11%,var(--ambience-window),transparent 21%),
+    radial-gradient(ellipse at 10% 49%,var(--ambience-window),transparent 18%);
+}
+.town-map[data-town-ambience-kind="resort"]>.hanako-town-ambient-light{
+  --ambience-pool:radial-gradient(ellipse at 91% 68%,#b5fff130,transparent 36%),
+    radial-gradient(ellipse at 78% 92%,var(--ambience-window),transparent 38%),
+    radial-gradient(ellipse at 13% 12%,var(--ambience-window),transparent 32%);
+}
+.town-map[data-town-ambience-kind="skyscraper"]>.hanako-town-ambient-light{
+  --ambience-pool:radial-gradient(ellipse at 12% 3%,var(--ambience-window),transparent 30%),
+    radial-gradient(ellipse at 86% 4%,var(--ambience-window),transparent 32%),
+    radial-gradient(ellipse at 100% 51%,var(--ambience-window),transparent 24%);
+}
+.town-map[data-town-ambience-kind="future"]>.hanako-town-ambient-light{
+  --ambience-pool:radial-gradient(ellipse at 49% 59%,#73c9ee26,transparent 34%),
+    radial-gradient(ellipse at 15% 9%,var(--ambience-window),transparent 25%),
+    radial-gradient(ellipse at 88% 9%,var(--ambience-window),transparent 25%);
+}
+.town-map[data-town-ambience-kind="future"][data-town-ambience-phase="night"]>.hanako-town-ambient-light{
+  --ambience-grade:linear-gradient(135deg,#33255539,#1b345a38 59%,#23223e46);
+  --ambience-window:#8acfff2c;--ambience-shadow:#6223bf22;
+}
+.town-map.open-town-map>.hanako-town-ambient-bubble{
+  position:absolute;z-index:21;display:inline-flex;align-items:center;gap:3px;
+  max-width:calc(100% - 8px);box-sizing:border-box;padding:3px 5px;white-space:nowrap;
+  color:#735569;background:#fff8e7;border:1px solid #aa8b85;box-shadow:1px 2px #5b3e5140;
+  border-radius:4px;font:800 9px/1.2 system-ui,sans-serif;pointer-events:none!important;
+  animation:hanako-ambient-cameo 4s ease-out both;
+}
+.town-map.open-town-map>.hanako-town-ambient-bubble[data-kind="chat"]{
+  background:#fff3e9;border-color:#c7959e;color:#9b526b;
+}
+.town-map .hanako-town-ambient-fiction{
+  font:700 7px/1.2 system-ui,sans-serif;letter-spacing:.025em;opacity:.82;
+  color:#876f76;border-right:1px solid #cbb5ae;padding-right:3px;
+}
+@keyframes hanako-ambient-cameo{
+  0%{opacity:0} 7%,90%{opacity:1} 100%{opacity:0}
+}
+@media(max-width:720px){
+  .town-map.open-town-map>.hanako-town-ambient-bubble{font-size:8px;padding:2px 4px;gap:2px}
+  .town-map .hanako-town-ambient-fiction{font-size:7px;padding-right:2px}
+}
+@media(prefers-reduced-motion:reduce){
+  .town-map.open-town-map>.hanako-town-ambient-bubble{display:none!important;animation:none!important}
+}
