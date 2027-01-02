@@ -172,20 +172,20 @@ async function playMapEffect(phase){
   source.start();return true;
  }catch{if(mine===mapEffectEpoch)cancelMapEffect();return false;}
 }
-// T1: selected original 75ms pulse/triangle pip; one voice per UI action.
+// T1: selected original 66ms softened pulse/triangle pip; one voice per UI action.
 let tapBuffer=null,tapVoice=null,tapEpoch=0;
 function makeTapBuffer(){
- const rate=44100,d=.075,n=Math.round(d*rate),out=c.createBuffer(1,n,rate),samples=out.getChannelData(0);
- let phase=0,peak=0;const duty=.50,balance=.90;
+ const rate=44100,d=.066,n=Math.round(d*rate),out=c.createBuffer(1,n,rate),samples=out.getChannelData(0);
+ let phase=0,peak=0;const duty=.50,balance=.82;
  const pulse=Array.from({length:20},(_,h)=>h?2*Math.sin(Math.PI*h*duty)/(Math.PI*h):0);
  const triangle=Array.from({length:20},(_,h)=>h%2?8/(Math.PI*Math.PI*h*h)*(-1)**((h-1)/2):0);
  for(let i=0;i<n;i++){
   const t=i/rate,f=980*Math.pow(930/980,t/d);phase+=f/rate;let y=0;
   for(let h=1;h<20&&h*f<14500;h++)y+=balance*pulse[h]*Math.cos(2*Math.PI*h*(phase-duty/2))+(1-balance)*triangle[h]*Math.sin(2*Math.PI*h*phase);
-  y*=Math.sin(Math.PI/2*Math.min(1,t/.004))**2*Math.sin(Math.PI/2*Math.min(1,Math.max(0,(d-t)/.024)))**2;
+  y*=Math.sin(Math.PI/2*Math.min(1,t/.004))**2*Math.sin(Math.PI/2*Math.min(1,Math.max(0,(d-t)/.022)))**2;
   samples[i]=y;peak=Math.max(peak,Math.abs(y));
  }
- const scale=.34/(peak+1e-12);for(let i=0;i<n;i++)samples[i]*=scale;
+ const scale=.27/(peak+1e-12);for(let i=0;i<n;i++)samples[i]*=scale;
  return out;
 }
 function cancelTapEffect(){
