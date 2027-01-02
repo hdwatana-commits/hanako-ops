@@ -895,3 +895,80 @@ nav{position:fixed;z-index:5;bottom:0;left:0;right:0;display:flex;background:#ff
 
 /* High-rise scenery includes a separate furnished desk at each station. */
 .open-town-map[data-map="skyscraper"] .town-desk{display:none}
+
+/* Manual character play: the manager's cheerful encouragement and Tomo's
+   comical pretend scolding. No database or actual work state changes. */
+.open-town-map .town-dock-controls{position:absolute;z-index:32;display:flex;align-items:center;gap:4px;padding:3px 4px;border:2px solid #a17b78;border-radius:4px;background:#fff7e7;box-shadow:2px 3px #4d354c4d;white-space:nowrap;max-width:100%;pointer-events:auto;touch-action:manipulation}
+.open-town-map .town-dock-controls[hidden]{display:none!important}
+.open-town-map .town-dock-controls button{display:inline-flex;align-items:center;justify-content:center;line-height:1.2;font-weight:900;font-size:12px;padding:4px 6px;min-height:39px;min-width:39px;background:#ffe5e0;border:1px solid #b87986;color:#774657;border-radius:3px;box-shadow:1px 1px #5b3f4a36;cursor:pointer}
+.open-town-map .town-dock-controls .town-dock-action{font-size:18px;font-weight:900;background:#f5d8db}
+.open-town-map .town-dock-controls .town-dock-home{background:#fffdf1;font-size:11px;color:#785664}
+.open-town-map .town-dock-controls .town-dock-action:active{transform:translateY(1px);box-shadow:none}
+.open-town-map .town-dock-controls button:focus-visible{outline:2px solid #bd779a;outline-offset:1px}
+.open-town-map .town-dock-target{font-size:9px;font-weight:850;color:#745466;margin-right:1px;white-space:nowrap}
+.open-town-map .town-person[data-dock-effect] .town-facing-front .pixel-eyes,
+.open-town-map .town-person[data-dock-effect] .town-facing-front .ceo-eyes-open,
+.open-town-map .town-person[data-dock-effect] .town-facing-front .ceo-eyes-closed,
+.open-town-map .town-person[data-dock-reaction] .town-facing-front .pixel-eyes{display:none!important}
+.open-town-map .town-person[data-dock-effect="clap"] .town-face-happy,
+.open-town-map .town-person[data-dock-effect="heart"] .town-face-happy,
+.open-town-map .town-person[data-dock-effect="stars"] .town-face-happy,
+.open-town-map .town-person[data-dock-reaction="happy-bounce"] .town-face-happy,
+.open-town-map .town-person[data-dock-reaction="happy-heart"] .town-face-happy,
+.open-town-map .town-person[data-dock-reaction="happy-stars"] .town-face-happy,
+.open-town-map .town-person[data-dock-effect="thunder"] .town-face-argue,
+.open-town-map .town-person[data-dock-effect="steam"] .town-face-frustrated,
+.open-town-map .town-person[data-dock-effect="stomp"] .town-face-argue,
+.open-town-map .town-person[data-dock-reaction="cry"] .town-face-cry,
+.open-town-map .town-person[data-dock-reaction="sad"] .town-face-sad,
+.open-town-map .town-person[data-dock-reaction="startled"] .town-face-surprise{display:block!important}
+.open-town-map .town-person:is([data-dock-effect],[data-dock-reaction]) .town-traveler,
+.open-town-map .town-person:is([data-dock-effect],[data-dock-reaction]) .pixel-avatar,
+.open-town-map .town-person:is([data-dock-effect],[data-dock-reaction]) .pixel-walk,
+.open-town-map .town-person:is([data-dock-effect],[data-dock-reaction]) .ceo-head-bob{animation:none!important;translate:0 0;transform:none}
+.open-town-map .town-person:is([data-dock-effect],[data-dock-reaction]) .town-mood-bubble:not([hidden]){display:block!important;font-size:8px;max-width:max-content}
+.open-town-map .town-person[data-dock-effect="clap"] .town-sprite,
+.open-town-map .town-person[data-dock-reaction="happy-bounce"] .town-sprite{animation:town-dock-bounce .52s ease-in-out 3!important}
+.open-town-map .town-person[data-dock-effect="heart"] .town-sprite,
+.open-town-map .town-person[data-dock-reaction="happy-heart"] .town-sprite{animation:town-dock-heart 1.15s ease-in-out 1!important}
+.open-town-map .town-person[data-dock-effect="stars"] .town-sprite,
+.open-town-map .town-person[data-dock-reaction="happy-stars"] .town-sprite{animation:town-dock-bounce .72s ease-in-out 2!important}
+.open-town-map .town-person[data-dock-effect="clap"] .ceo-hand-wave,
+.open-town-map .town-person[data-dock-effect="heart"] .ceo-hand-wave,
+.open-town-map .town-person[data-dock-effect="stars"] .ceo-hand-wave{opacity:1!important;animation:town-dock-wave .38s steps(2,end) 4!important}
+.open-town-map .town-person:is([data-dock-effect="clap"],[data-dock-effect="heart"],[data-dock-effect="stars"]) .ceo-hand-rest{opacity:0!important}
+.open-town-map .town-person[data-dock-effect="heart"] .town-sprite:after,
+.open-town-map .town-person[data-dock-reaction="happy-heart"] .town-sprite:after{content:"♡";position:absolute;left:70%;top:-4px;color:#db688e;font-weight:900;font-size:18px;line-height:1;animation:town-dock-float 1.3s ease-out 1;pointer-events:none;text-shadow:1px 1px #fff1e0}
+.open-town-map .town-person[data-dock-effect="stars"] .town-sprite:after,
+.open-town-map .town-person[data-dock-reaction="happy-stars"] .town-sprite:after{content:"✦ ✧";position:absolute;left:-4px;top:-5px;color:#ffe2a2;font-size:13px;font-weight:900;line-height:1.1;animation:town-dock-float 1.25s ease-out 1;pointer-events:none;text-shadow:1px 1px #b18057}
+.open-town-map .town-person[data-dock-effect="clap"] .town-sprite:after{content:"♪";position:absolute;right:-4px;top:0;color:#cc7790;font-size:15px;font-weight:900;animation:town-dock-float 1s ease-out 1;pointer-events:none}
+.open-town-map .town-person[data-dock-effect="thunder"] .town-sprite{animation:town-dock-stomp .54s ease-in-out 2!important}
+.open-town-map .town-person[data-dock-effect="thunder"] .town-sprite:after{content:"";position:absolute;right:-9px;top:0;width:16px;height:25px;background:#f6cb62;clip-path:polygon(43% 0,100% 0,60% 39%,93% 39%,24% 100%,40% 52%,0 52%);filter:drop-shadow(1px 1px #aa7955);animation:town-dock-lightning .75s ease-out 1;pointer-events:none}
+.open-town-map .town-person[data-dock-effect="steam"] .town-sprite{animation:town-dock-shake .36s steps(2,end) 4!important}
+.open-town-map .town-person[data-dock-effect="steam"] .town-sprite:after{content:"♨";position:absolute;right:-5px;top:-5px;color:#ca7773;font-size:15px;font-weight:900;animation:town-dock-float 1.2s ease-out 1;pointer-events:none}
+.open-town-map .town-person[data-dock-effect="stomp"] .town-sprite{animation:town-dock-stomp .46s ease-in-out 3!important}
+.open-town-map .town-person[data-dock-effect="stomp"] .town-sprite:after{content:"！";position:absolute;right:-5px;top:-3px;color:#d17e75;font-size:15px;font-weight:900;animation:town-dock-pop .8s ease-out 1;pointer-events:none}
+.open-town-map .town-person[data-dock-reaction="cry"] .town-sprite{animation:town-dock-sad .7s ease-in-out 2!important}
+.open-town-map .town-person[data-dock-reaction="cry"] .town-sprite:after{content:"";position:absolute;right:1px;top:43%;width:3px;height:7px;border-radius:1px;background:#a5dced;animation:town-dock-tear .68s ease-in 2;pointer-events:none}
+.open-town-map .town-person[data-dock-reaction="sad"] .town-sprite{animation:town-dock-sad 1.2s ease-in-out 1!important}
+.open-town-map .town-person[data-dock-reaction="startled"] .town-sprite{animation:town-dock-bounce .65s ease-out 1!important}
+@keyframes town-dock-bounce{0%,100%{translate:0 0}50%{translate:0 -4px}}
+@keyframes town-dock-heart{0%,100%{rotate:0deg;translate:0 0}35%{rotate:-6deg;translate:0 -3px}65%{rotate:5deg;translate:0 -2px}}
+@keyframes town-dock-wave{0%,100%{translate:0 0}50%{translate:0 -1px}}
+@keyframes town-dock-float{0%{opacity:0;translate:0 2px}30%{opacity:1}100%{opacity:0;translate:2px -13px}}
+@keyframes town-dock-lightning{0%{opacity:0;translate:0 -4px}30%{opacity:1;translate:0 0}100%{opacity:0;translate:3px 8px}}
+@keyframes town-dock-shake{0%,100%{translate:-1px 0}50%{translate:1px 0}}
+@keyframes town-dock-stomp{0%,100%{translate:0 0}45%{translate:0 -3px}70%{translate:0 1px}}
+@keyframes town-dock-sad{0%,100%{rotate:0deg;translate:0 0}50%{rotate:-5deg;translate:0 2px}}
+@keyframes town-dock-pop{0%{opacity:0;scale:.8}30%{opacity:1;scale:1.1}100%{opacity:0;scale:1}}
+@keyframes town-dock-tear{0%{opacity:1;translate:0 0}100%{opacity:0;translate:0 9px}}
+@media(max-width:720px){.open-town-map .town-dock-controls{gap:3px;padding:2px 3px}.open-town-map .town-dock-controls button{min-height:40px;min-width:40px;padding:3px 5px}.open-town-map .town-dock-controls .town-dock-action{font-size:16px}.open-town-map .town-dock-target{font-size:8px}}
+@media(prefers-reduced-motion:reduce){body:not(.motion-override) .open-town-map .town-person:is([data-dock-effect],[data-dock-reaction]) .town-sprite,body:not(.motion-override) .open-town-map .town-person:is([data-dock-effect],[data-dock-reaction]) .town-sprite:after{animation:none!important}}
+
+.open-town-map .town-dock-controls.town-dock-panel{left:var(--dock-left,50%);top:var(--dock-top,5px);transform:translateX(-50%);width:min(190px,calc(100% - 8px));max-width:min(218px,calc(100% - 8px));flex-wrap:wrap;justify-content:center;row-gap:2px}
+.open-town-map .town-dock-names{font-size:9px;text-align:center;font-weight:900;color:#715061;flex:1 0 100%;line-height:1.2;white-space:normal}
+.open-town-map .town-dock-status{font-size:9px;text-align:center;color:#815d65;flex:1 0 100%;white-space:normal;max-width:100%;line-height:1.25}
+.open-town-map .town-dock-panel[data-dock-kind="tomo"]{border-color:#8b789f;background:#f5ecfa}.open-town-map .town-dock-panel[data-dock-kind="tomo"] .town-dock-action{background:#eadcf4;border-color:#9774ac;color:#6b4b87}
+.open-town-map .town-station.town-dock-raised{z-index:16}
+.open-town-map .town-person.town-docked{transition:none!important;cursor:grab}
+@media(max-width:720px){.open-town-map .town-dock-controls.town-dock-panel{max-width:min(200px,calc(100% - 6px))}.open-town-map .town-dock-status{font-size:8px}.open-town-map .town-dock-names{font-size:9px}}
