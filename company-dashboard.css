@@ -1106,3 +1106,6 @@ button.hud-cell{min-height:40px}button.town-hud-cell{min-height:28px}
 @media(max-width:720px){.live-room .town-location-picker{margin:3px 0}}
 
 @media(max-width:420px){.live-heading h2{font-size:15px;line-height:1.2}.live-heading .live-clock{max-width:42%;font-size:9px}}
+
+/* v37: the command room uses the same total-count ink as all town maps. */
+.live-room .town-hud-cell.total b{color:#463246}

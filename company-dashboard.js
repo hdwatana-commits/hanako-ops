@@ -889,12 +889,12 @@
     const hud=$(id);if(!hud)return;
     const entries=rows.map((role,i)=>({role,observed:stat[i]}));
     statusHudData.set(id,{date:dateValue,entries});
-    const town=id==="town-hud",labels=statusHudLabels();
+    const labels=statusHudLabels();
     if(hud.children.length!==labels.length||Array.from(hud.children).some((node,i)=>node.dataset.statusKey!==labels[i][1]||node.tagName!=="BUTTON")){
       hud.replaceChildren(...labels.map(([label,key])=>{
-        const b=el("button","",(town?"town-hud-cell ":"hud-cell ")+key);b.type="button";b.dataset.statusKey=key;
+        const b=el("button","","town-hud-cell "+key);b.type="button";b.dataset.statusKey=key;
         b.setAttribute("aria-haspopup","dialog");b.setAttribute("aria-controls","status-detail-dialog");
-        b.append(el(town?"b":"strong",""),el(town?"small":"span",label));
+        b.append(el("b",""),el("small",label));
         b.onclick=()=>showStatusDetails(id,key,b);return b;
       }));
     }
