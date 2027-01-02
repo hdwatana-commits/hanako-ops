@@ -1166,11 +1166,12 @@
     advance();
   }
   function stopTownWalks(){
+    townCloseDock(null,true);
     for(const entry of townCards.values())townReset(entry);
     townTouchCount=0;
   }
   function townCanWalk(entry){
-    return !!entry.role&&entry.role.name!=="トモ"&&!entry.moodEvent&&!entry.held&&!entry.paused&&!entry.roaming&&!entry.card.classList.contains("town-returning")&&!entry.card.classList.contains("town-sliding")&&entry.card.dataset.status!=="blocked";
+    return !!entry.role&&entry.role.name!=="トモ"&&!entry.docked&&!entry.moodEvent&&!entry.held&&!entry.paused&&!entry.roaming&&!entry.card.classList.contains("town-returning")&&!entry.card.classList.contains("town-sliding")&&entry.card.dataset.status!=="blocked";
   }
   function townWalk(entry){
     const map=$("town-map"),bounds=map.getBoundingClientRect(),mobile=townMobile();if(!bounds.width||!bounds.height)return;
@@ -1199,7 +1200,7 @@
     advance();
   }
   function townRoamTick(){
-    if(mode!=="town"||!report||!townBuilt||document.hidden||townTouchCount>0||motionPreference?.matches&&!motionOverride||$("live-detail")?.open||$("task-progress-dialog")?.open)return;
+    if(townDock||mode!=="town"||!report||!townBuilt||document.hidden||townTouchCount>0||motionPreference?.matches&&!motionOverride||$("live-detail")?.open||$("task-progress-dialog")?.open)return;
     const active=[...townCards.values()].filter(entry=>entry.roaming||entry.card.classList.contains("town-returning")||entry.card.classList.contains("town-sliding"));if(active.length>=2)return;
     // Visit employees in roster order. Up to two walkers use separated rows
     // so the town looks lively without crowding the shared pathways.
@@ -1216,9 +1217,9 @@
   // bubble at once. A quarrel is a brief, harmless disagreement followed
   // by a visible reconciliation, not an indication of real agent activity.
   let townMoodCursor=Math.floor(Date.now()/1000)%28,townMoodSeq=0;
-  const townMoodText={worry:"うーん",surprise:"！？",think:"…",happy:"♡",frustrated:"むぅ",argue:"むっ"};
+  const townMoodText={worry:"うーん",surprise:"！？",think:"…",happy:"♡",frustrated:"むぅ",argue:"むっ",cry:"うう…",sad:"しょんぼり"};
   function townCanMood(entry){
-    return !!entry&&!entry.moodEvent&&!entry.held&&!entry.paused&&!entry.roaming&&entry.card.dataset.status!=="blocked"&&
+    return !!entry&&!entry.docked&&!entry.moodEvent&&!entry.held&&!entry.paused&&!entry.roaming&&entry.card.dataset.status!=="blocked"&&
       !["town-returning","town-sliding","town-frozen","town-dragging"].some(k=>entry.card.classList.contains(k));
   }
   function townSetMood(entry,mood,caption=townMoodText[mood]){
@@ -1250,7 +1251,7 @@
     return true;
   }
   function townMoodTick(){
-    if(mode!=="town"||!report||!townBuilt||document.hidden||townTouchCount>0||(motionPreference?.matches&&!motionOverride)||$("live-detail")?.open||$("task-progress-dialog")?.open)return;
+    if(townDock||mode!=="town"||!report||!townBuilt||document.hidden||townTouchCount>0||(motionPreference?.matches&&!motionOverride)||$("live-detail")?.open||$("task-progress-dialog")?.open)return;
     if([...townCards.values()].some(e=>!!e.moodEvent))return;
     const candidates=[...townCards.values()].filter(townCanMood);if(!candidates.length)return;
     const k=townMobile()?"mobile":"desktop";const seq=++townMoodSeq;
@@ -1300,6 +1301,96 @@
     };
     advance();return true;
   }
+  // Play-only docking. A leader may temporarily visit one teammate; no
+  // task, real role state, report, or account is ever changed.
+  let townDock=null;
+  const townDockSeq={hana:0,tomo:0};
+  const townDockVariants={hana:[["clap","happy-bounce","📣 がんばって♡","やった！"],["heart","happy-heart","♡ いい感じ！","うれしい♡"],["stars","happy-stars","✨ さすが！","ありがとう！"]],tomo:[["thunder","cry","⚡ むむっ！","うるうる…"],["steam","sad","💢 こらっ！","しょぼん…"],["stomp","startled","ぷんぷん！","びっくり！"]]};
+  const townCenter=box=>[(box.left+box.right)/2,(box.top+box.bottom)/2];
+  function townFaceDockPair(s){
+    const [lx,ly]=townCenter(s.leader.card.getBoundingClientRect()),[tx,ty]=townCenter(s.target.card.getBoundingClientRect());
+    townDirection(s.leader,tx-lx,ty-ly);townDirection(s.target,lx-tx,ly-ty);
+  }
+  function townClearDockEffect(s){
+    if(s.effectTimer!=null){window.clearTimeout(s.effectTimer);s.effectTimer=null;}
+    for(const e of [s.leader,s.target]){
+      delete e.card.dataset.dockEffect;delete e.card.dataset.dockReaction;
+      if(e.moodBubble){e.moodBubble.hidden=true;e.moodBubble.textContent="";}
+    }
+    if(townDock===s)townFaceDockPair(s);
+  }
+  function townCloseDock(skip=null,reset=false){
+    const s=townDock;if(!s)return;townDock=null;
+    if(s.idleTimer!=null)window.clearTimeout(s.idleTimer);
+    townClearDockEffect(s);s.panel.remove();
+    for(const e of [s.leader,s.target]){
+      e.docked=false;e.paused=false;
+      e.card.classList.remove("town-docked");e.station.classList.remove("town-dock-raised");
+      if(!reset&&e!==skip&&!e.held)townReturn(e);
+    }
+  }
+  function townDockArm(s){
+    if(s.idleTimer!=null)window.clearTimeout(s.idleTimer);
+    s.idleTimer=window.setTimeout(()=>{if(townDock===s)townCloseDock();},12000);
+  }
+  function townDockAction(s){
+    if(townDock!==s||mode!=="town"||document.hidden)return;
+    townClearDockEffect(s);
+    s.leader.card.getBoundingClientRect();s.target.card.getBoundingClientRect();
+    const list=townDockVariants[s.kind],variant=list[townDockSeq[s.kind]++%list.length];
+    const [effect,reaction,leaderText,targetText]=variant;
+    // Front-facing expressions are clearly visible while playing.
+    s.leader.card.dataset.direction="front";s.target.card.dataset.direction="front";
+    s.leader.card.dataset.dockEffect=effect;s.target.card.dataset.dockReaction=reaction;
+    if(s.leader.moodBubble){s.leader.moodBubble.textContent=({clap:"がんば♡",heart:"いいね♡",stars:"さすが！",thunder:"⚡むむ！",steam:"こらっ",stomp:"ぷんっ"})[effect]||leaderText;s.leader.moodBubble.hidden=false;}
+    if(s.target.moodBubble){s.target.moodBubble.textContent=({["happy-bounce"]:"やった！",["happy-heart"]:"嬉しい♡",["happy-stars"]:"ありがと",cry:"うるうる",sad:"しょぼん",startled:"びくっ！"})[reaction]||targetText;s.target.moodBubble.hidden=false;}
+    s.status.textContent=leaderText+"　"+s.target.card.dataset.name+"："+targetText;
+    s.effectTimer=window.setTimeout(()=>{if(townDock===s)townClearDockEffect(s);},2000);
+    townDockArm(s);
+  }
+  function townTryDock(entry,event){
+    if(event?.type!=="pointerup"||entry.held||mode!=="town"||document.hidden)return false;
+    const name=entry.card.dataset.name,kind=name==="ハナ社長"?"hana":name==="トモ"?"tomo":null;
+    if(!kind)return false;
+    const map=$("town-map"),bounds=map.getBoundingClientRect(),box=entry.card.getBoundingClientRect();
+    if(!bounds.width||!bounds.height)return false;
+    const [cx,cy]=townCenter(box);let target=null,best=Infinity,targetBox=null;
+    for(const candidate of townCards.values()){
+      if(candidate===entry||!candidate.role||candidate.role.name==="トモ"||candidate.held||candidate.card.classList.contains("town-sliding")||candidate.card.classList.contains("town-playing"))continue;
+      const b=candidate.card.getBoundingClientRect(),[x,y]=townCenter(b),d=Math.hypot(cx-x,cy-y);
+      const limit=Math.max(27,Math.min(58,Math.max(box.width,b.width)*.8+14));
+      if(d<=limit&&d<best){best=d;target=candidate;targetBox=b;}
+    }
+    if(!target)return false;
+    townCloseDock();townFreeze(entry);townFreeze(target);entry.paused=target.paused=false;
+    for(const e of [entry,target]){
+      e.docked=true;e.card.classList.remove("town-frozen","town-dragging");
+      e.card.classList.add("town-docked");e.station.classList.add("town-dock-raised");
+    }
+    const [tx,ty]=townCenter(targetBox),sep=(box.width+targetBox.width)/2+3;
+    if(best<sep*.65){
+      const side=cx<tx?-1:1,lo=bounds.left+box.width/2+3,hi=bounds.right-box.width/2-3;
+      let nx=tx+side*sep;if(nx<lo||nx>hi)nx=tx-side*sep;
+      nx=Math.max(lo,Math.min(hi,nx));const [sx,sy]=townCenter(entry.station.getBoundingClientRect());townOffset(entry,nx-sx,cy-sy);
+    }
+    const [lx,ly]=townCenter(entry.card.getBoundingClientRect());townDirection(entry,tx-lx,ty-ly);townDirection(target,lx-tx,ly-ty);
+    const panel=el("div","","town-dock-controls town-dock-panel");panel.dataset.dockKind=kind;panel.setAttribute("role","group");panel.setAttribute("aria-label","キャラクターとの交流（ゲーム演出）");
+    const action=el("button",kind==="hana"?"📣 応援":"💢 おこ","town-dock-action");action.type="button";
+    const close=el("button","戻る","town-dock-home town-dock-close");close.type="button";
+    const status=el("span","","town-dock-status");status.setAttribute("role","status");
+    const names=el("span",name+" → "+target.card.dataset.name,"town-dock-names");panel.append(names,action,close,status);
+    status.textContent=target.card.dataset.name+"と交流（演出）";
+    const s={leader:entry,target,kind,panel,status,idleTimer:null,effectTimer:null};townDock=s;map.append(panel);
+    const midpoint=(lx+tx)/2-bounds.left,pt=panel.getBoundingClientRect();
+    const half=Math.min(bounds.width/2-3,Math.max(50,pt.width/2||66));
+    const baseY=Math.min(ly,ty)-bounds.top-(Math.max(42,pt.height||42)+18);
+    const below=Math.max(ly,ty)-bounds.top+23;
+    const top=Math.max(3,Math.min(bounds.height-Math.max(42,pt.height||42)-3,baseY>=3?baseY:below));
+    panel.style.setProperty("--dock-left",Math.max(half+3,Math.min(bounds.width-half-3,midpoint))+"px");panel.style.setProperty("--dock-top",top+"px");
+    action.onclick=()=>townDockAction(s);close.onclick=()=>{if(townDock===s)townCloseDock();};
+    townDockArm(s);return true;
+  }
+
   function bindTownCharacter(button,onActivate){
     let pointer=null,moved=false,suppressClick=false,startX=0,startY=0,lastX=0,lastY=0,bounds=null,home=null;
     const entry=townCards.get(button.dataset.name);
@@ -1309,14 +1400,14 @@
       const id=pointer,didMove=moved;pointer=null;moved=false;entry.held=false;
       townTouchCount=Math.max(0,townTouchCount-1);
       if(didMove)suppressClick=true;
-      if(!didMove||!townTrySlide(entry,event))townReturn(entry);
+      if(!didMove||(!townTrySlide(entry,event)&&!townTryDock(entry,event)))townReturn(entry);
       if(townTouchCount===0){for(const other of townCards.values())if(other.paused&&!other.held)townReturn(other);}
       if(button.hasPointerCapture?.(id))try{button.releasePointerCapture(id);}catch{}
     }
     button.addEventListener("pointerdown",event=>{
       if(pointer!==null||event.isPrimary===false||(event.pointerType==="mouse"&&event.button!==0))return;
       // Freeze the selected sprite where it is, not back at its original desk.
-      townFreeze(entry);entry.held=true;townTouchCount++;
+      townCloseDock(entry);townFreeze(entry);entry.held=true;townTouchCount++;
       for(const other of townCards.values())if(other!==entry&&(other.roaming||other.card.classList.contains("town-returning"))){townFreeze(other);other.paused=true;}
       suppressClick=false;pointer=event.pointerId;moved=false;startX=lastX=event.clientX;startY=lastY=event.clientY;
       bounds=$("town-map").getBoundingClientRect();home=button.getBoundingClientRect();
@@ -1365,7 +1456,7 @@
   // never a mirrored front view. The command room and profiles stay frontal.
   // Expressions are original pixel faces on the FRONT sprite, not emoji
   // or a status override. They never appear in the real report or profile.
-  const townMoodKeys=["worry","surprise","think","happy","frustrated","argue"];
+  const townMoodKeys=["worry","surprise","think","happy","frustrated","argue","cry","sad"];
   function townEmotionFaces(icon,role){
     const svg=icon.children[0],name=role?.name||"ハナ社長",p=role?pixelStaff[name]:null;
     if(!svg)return icon;
@@ -1394,6 +1485,11 @@
         brow(e1,true,false);r(e1,ey+1,2,1);dotEye(e2);if(!bird)r(mx+1,my,2,1);
       }else if(mood==="happy"){
         squint(e1);squint(e2);smile();r(e1-1,ey+4,2,1,"#e9a4aa");r(e2+1,ey+4,2,1,"#e9a4aa");
+      }else if(mood==="cry"){
+        brow(e1,true,false);brow(e2,true,true);squint(e1);squint(e2);frown();
+        r(e1-1,ey+2,2,4,"#82c2df");r(e1,ey+3,1,2,"#c8f1fa");r(e2+1,ey+2,2,4,"#82c2df");r(e2+1,ey+3,1,2,"#c8f1fa");
+      }else if(mood==="sad"){
+        brow(e1,true,false);brow(e2,true,true);r(e1,ey+1,2,1);r(e2,ey+1,2,1);frown();
       }else{
         brow(e1,false,false);brow(e2,false,true);r(e1,ey+1,2,2);r(e2,ey+1,2,2);frown();
         if(mood==="frustrated"&&!bird){r(mx-2,my-1,5,2);r(mx-1,my-1,3,1,"#fff9e6");}
@@ -1640,7 +1736,7 @@
     const rows=rosterRoles(),now=Date.now();
     if(!townBuilt)townBuild(rows);
     const mapSelect=$("town-location-select");if(mapSelect)mapSelect.value=townLocationId;
-    const help=$("town-help");if(help)help.textContent="キャラをタップでプロフィール。"+townGimmicks().map(g=>g.name).join("・")+"にドラッグすると一度遊んで持ち場へ戻ります。";
+    const help=$("town-help");if(help)help.textContent="キャラをタップでプロフィール。"+townGimmicks().map(g=>g.name).join("・")+"で遊べます。ハナ社長・トモを社員の近くに置くと交流ボタンが出ます。";
     const stat=rows.map(role=>liveState(role,now));
     for(const role of rows){const entry=townCards.get(role.name);if(entry)updateTownCharacter(entry,role,now);}
     const count=key=>stat.filter(item=>item.key===key).length;
@@ -1649,7 +1745,7 @@
       const part=el("span","","town-hud-cell "+key);part.append(el("b",value),el("small",label));return part;
     }));
     $("town-caption").textContent=dateValue===tokyoDay()
-      ?"散歩・表情・仲直りの寸劇はゲームの演出です。点の色と仕事の記録は実際の日報に基づきます。"
+      ?"散歩・表情・応援・おこはゲームの演出です。点の色と仕事の記録は実際の日報に基づきます。"
       :"この日付の業務記録を表示しています。現在の実稼働とは別で、動きは演出です。";
   }
 
@@ -1872,7 +1968,7 @@
   window.setInterval(()=>{if(!document.hidden&&!$("refresh").disabled)refresh();},60000);
   window.setInterval(townRoamTick,3000);
   window.setInterval(townMoodTick,5200);
-  document.addEventListener("visibilitychange",()=>{if(document.hidden)for(const e of townCards.values())townClearMood(e);});
+  document.addEventListener("visibilitychange",()=>{if(document.hidden){townCloseDock(null,true);stopTownWalks();for(const e of townCards.values())townClearMood(e);}});
   window.addEventListener("resize",()=>{if(townBuilt)stopTownWalks();});
   refresh({clearFirst:true});
 })();
