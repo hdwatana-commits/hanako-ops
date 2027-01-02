@@ -1087,6 +1087,7 @@
     entry.card.style.setProperty("--roam-x",x+"px");entry.card.style.setProperty("--roam-y",y+"px");
   }
   function townFreeze(entry){
+    townClearMood(entry);
     // Capture the current rendered offset, even during an in-progress walk.
     const a=entry.card.getBoundingClientRect(),b=entry.station.getBoundingClientRect();
     townClearRoute(entry);
@@ -1097,7 +1098,7 @@
     entry.station.classList.add("town-raised");
   }
   function townReset(entry){
-    townClearRoute(entry);entry.paused=false;entry.held=false;
+    townClearMood(entry);townClearRoute(entry);entry.paused=false;entry.held=false;
     entry.card.classList.remove("town-roaming","town-returning","town-frozen","town-dragging","town-sliding","town-slide-descent");
     entry.station.classList.remove("town-raised");
     townOffset(entry,0,0);entry.card.style.setProperty("--drag-x","0px");entry.card.style.setProperty("--drag-y","0px");entry.card.dataset.direction="front";
@@ -1138,7 +1139,7 @@
     townTouchCount=0;
   }
   function townCanWalk(entry){
-    return !!entry.role&&entry.role.name!=="トモ"&&!entry.held&&!entry.paused&&!entry.roaming&&!entry.card.classList.contains("town-returning")&&!entry.card.classList.contains("town-sliding")&&entry.card.dataset.status!=="blocked";
+    return !!entry.role&&entry.role.name!=="トモ"&&!entry.moodEvent&&!entry.held&&!entry.paused&&!entry.roaming&&!entry.card.classList.contains("town-returning")&&!entry.card.classList.contains("town-sliding")&&entry.card.dataset.status!=="blocked";
   }
   function townWalk(entry){
     const map=$("town-map"),bounds=map.getBoundingClientRect(),mobile=townMobile();if(!bounds.width||!bounds.height)return;
@@ -1180,6 +1181,64 @@
   }
   // The playground is presentation-only. Exactly one ride starts on a
   // successful pointer release over the slide; ordinary taps never start it.
+  // Small, purely fictional antics. A maximum of two characters have a
+  // bubble at once. A quarrel is a brief, harmless disagreement followed
+  // by a visible reconciliation, not an indication of real agent activity.
+  let townMoodCursor=Math.floor(Date.now()/1000)%28,townMoodSeq=0;
+  const townMoodText={worry:"うーん",surprise:"！？",think:"…",happy:"♡",frustrated:"むぅ",argue:"むっ"};
+  function townCanMood(entry){
+    return !!entry&&!entry.moodEvent&&!entry.held&&!entry.paused&&!entry.roaming&&entry.card.dataset.status!=="blocked"&&
+      !["town-returning","town-sliding","town-frozen","town-dragging"].some(k=>entry.card.classList.contains(k));
+  }
+  function townSetMood(entry,mood,caption=townMoodText[mood]){
+    entry.card.dataset.emotion=mood;entry.card.dataset.direction="front";
+    if(entry.moodBubble){entry.moodBubble.textContent=caption;entry.moodBubble.hidden=false;}
+    entry.station.classList.add("town-mood-raised");
+  }
+  function townClearMood(entry){
+    const ev=entry?.moodEvent;
+    if(!ev)return;
+    ev.active=false;if(ev.timer!=null){window.clearTimeout(ev.timer);ev.timer=null;}
+    for(const e of ev.members){if(e.moodEvent!==ev)continue;e.moodEvent=null;delete e.card.dataset.emotion;
+      e.card.style.setProperty("--mood-lean","1");
+      e.station.classList.remove("town-mood-raised");
+      if(e.moodBubble){e.moodBubble.hidden=true;e.moodBubble.textContent="";}
+    }
+  }
+  function townStartMood(members,mood){
+    if(!members.length||members.length>2||members.some(e=>!townCanMood(e)))return false;
+    const ev={members,active:true,timer:null};
+    for(const [i,e] of members.entries()){e.moodEvent=ev;e.card.style.setProperty("--mood-lean",i?"-1":"1");townSetMood(e,mood, mood==="argue"?(i?"ぷんっ":"むっ"):townMoodText[mood]);}
+    const finish=()=>{if(ev.active)townClearMood(members[0]);};
+    if(mood==="argue"&&members.length===2){
+      ev.timer=window.setTimeout(()=>{if(!ev.active)return;
+        if(members.some(e=>e.held||e.card.dataset.status==="blocked")||mode!=="town"||document.hidden){finish();return;}
+        townSetMood(members[0],"happy","ごめん");townSetMood(members[1],"happy","♡");ev.timer=window.setTimeout(finish,1850);
+      },1850);
+    }else ev.timer=window.setTimeout(finish,mood==="happy"?2500:2800);
+    return true;
+  }
+  function townMoodTick(){
+    if(mode!=="town"||!report||!townBuilt||document.hidden||townTouchCount>0||(motionPreference?.matches&&!motionOverride)||$("live-detail")?.open||$("task-progress-dialog")?.open)return;
+    if([...townCards.values()].some(e=>!!e.moodEvent))return;
+    const candidates=[...townCards.values()].filter(townCanMood);if(!candidates.length)return;
+    const k=townMobile()?"mobile":"desktop";const seq=++townMoodSeq;
+    if(seq%6===0){
+      // Choose neighbors in the same team so the shared bubble exchange
+      // actually looks like a small conversation across the desks.
+      const pairs=[];
+      for(let a=0;a<candidates.length;a++)for(let b=a+1;b<candidates.length;b++){
+        const x=candidates[a],y=candidates[b];if(!x.role||!y.role||x.role.team!==y.role.team)continue;
+        const p=x.home[k],q=y.home[k],distance=Math.hypot(p[0]-q[0],p[1]-q[1]);
+        if(distance>=5&&distance<=23&&Math.abs(p[1]-q[1])<=6&&Math.abs(p[0]-q[0])>=6)pairs.push({members:p[0]<=q[0]?[x,y]:[y,x],distance});
+      }
+      if(pairs.length){pairs.sort((a,b)=>a.distance-b.distance);const pair=pairs[townMoodCursor++%pairs.length];if(townStartMood(pair.members,"argue"))return;}
+    }
+    const e=candidates[townMoodCursor++%candidates.length];
+    const mood=["worry","surprise","think","happy","frustrated"][(seq-1)%5];
+    townStartMood([e],mood);
+  }
+
   function townTrySlide(entry,event){
     if(event?.type!=="pointerup"||entry.held||mode!=="town"||document.hidden||(motionPreference?.matches&&!motionOverride))return false;
     const tomo=entry.role?.name==="トモ";
@@ -1273,8 +1332,48 @@
 
   // Original side/back sprite artwork. Left/right share a proper side view,
   // never a mirrored front view. The command room and profiles stay frontal.
+  // Expressions are original pixel faces on the FRONT sprite, not emoji
+  // or a status override. They never appear in the real report or profile.
+  const townMoodKeys=["worry","surprise","think","happy","frustrated","argue"];
+  function townEmotionFaces(icon,role){
+    const svg=icon.children[0],name=role?.name||"ハナ社長",p=role?pixelStaff[name]:null;
+    if(!svg)return icon;
+    const ceo=!role,cloud=p?.kind==="cloud",animal=role&&p?.kind&&p.kind!=="human"&&!cloud;
+    const bird=p?.kind==="bird"||p?.kind==="owl";
+    const ink=ceo?"#49313d":"#413341",skin=ceo?"#f5cda9":cloud?"#f9fdff":animal?(p?.kind==="fox"?"#fff9e6":(p?.kind==="rabbit"||p?.kind==="bear"||p?.kind==="cat"?"#fff9e6":p?.light||"#f9d4aa")):"#f9d4aa";
+    const e1=ceo?23:10,e2=ceo?31:19,ey=ceo?17:13,mx=ceo?28:15,my=ceo?22:19;
+    for(const mood of townMoodKeys){
+      const g=pxNode("g",{class:"town-emotion-face town-face-"+mood,"aria-hidden":"true"});svg.append(g);
+      const r=(x,y,w,h,fill=ink)=>g.append(pxNode("rect",{x,y,width:w,height:h,fill}));
+      // White cloud has ungrouped eyes; cover only their exact original pixels.
+      if(cloud){r(e1,ey,2,3,skin);r(e2,ey,2,3,skin);r(mx-2,my-1,5,2,skin);}
+      else if(!bird){r(mx-2,my-1,5,2,skin);}
+      const brow=(x,raised,mirror)=>{r(x+(mirror?1:-1),ey-2+(raised?1:0),2,1);r(x+(mirror?0:1),ey-1-(raised?1:0),1,1);};
+      const dotEye=(x,big=false)=>{r(x-(big?1:0),ey-(big?1:0),big?3:2,big?4:3);r(x,ey,1,1,"#fff9ee");};
+      const squint=(x)=>{r(x,ey,2,1);r(x-1,ey+1,1,1);r(x+2,ey+1,1,1);};
+      const frown=()=>{if(!bird){r(mx-1,my-1,3,1);r(mx-2,my,1,1);r(mx+2,my,1,1);}};
+      const smile=()=>{if(!bird){r(mx-2,my-1,1,1);r(mx+2,my-1,1,1);r(mx-1,my,3,1);}};
+      if(mood==="worry"){
+        brow(e1,true,false);brow(e2,true,true);r(e1,ey+1,2,2);r(e2,ey+1,2,2);frown();
+        r(e2+3,ey+1,1,2,"#7db3cb");r(e2+3,ey+3,2,1,"#b3dded");
+      }else if(mood==="surprise"){
+        r(e1-1,ey-3,3,1);r(e2-1,ey-3,3,1);dotEye(e1,true);dotEye(e2,true);
+        if(!bird){r(mx-1,my-1,3,3);r(mx,my,1,1,"#f6a3a0");}
+      }else if(mood==="think"){
+        brow(e1,true,false);r(e1,ey+1,2,1);dotEye(e2);if(!bird)r(mx+1,my,2,1);
+      }else if(mood==="happy"){
+        squint(e1);squint(e2);smile();r(e1-1,ey+4,2,1,"#e9a4aa");r(e2+1,ey+4,2,1,"#e9a4aa");
+      }else{
+        brow(e1,false,false);brow(e2,false,true);r(e1,ey+1,2,2);r(e2,ey+1,2,2);frown();
+        if(mood==="frustrated"&&!bird){r(mx-2,my-1,5,2);r(mx-1,my-1,3,1,"#fff9e6");}
+        if(mood==="argue"&&!bird){r(mx-1,my-1,3,2);r(mx,my,1,1,"#dc8c88");}
+      }
+    }
+    return icon;
+  }
+
   function townFacingPortrait(role,direction){
-    if(direction==="front")return role?pixelPortrait(role,"span"):hanaSeated();
+    if(direction==="front")return townEmotionFaces(role?pixelPortrait(role,"span"):hanaSeated(),role);
     const icon=el("span","","pixel-avatar town-direction-art"+(role?.name==="トモ"?" pixel-cloud":""));
     icon.setAttribute("aria-hidden","true");icon.dataset.person=role?.name||"ハナ社長";
     const rear=direction==="back",left=direction==="left",p=role?pixelStaff[role.name]:null;
@@ -1442,13 +1541,14 @@
       const facing=el("span","","town-facing town-facing-"+direction);
       facing.dataset.direction=direction;facing.append(townFacingPortrait(role,direction));sprite.append(facing);
     }
-    walk.append(sprite,el("i","","town-glint"));
+    const moodBubble=el("span","","town-mood-bubble");moodBubble.hidden=true;moodBubble.setAttribute("aria-hidden","true");
+    walk.append(sprite,el("i","","town-glint"),moodBubble);
     const tag=el("span","","town-nameplate"),signal=el("i","","town-status-dot");
     tag.append(signal,el("span",name,"town-name"));
     card.append(walk,tag);
     card.setAttribute("aria-haspopup","dialog");card.setAttribute("aria-controls",role||$("profile-position")?"live-detail":"ceo-dialog");
     station.append(card);
-    const entry={station,card,signal,role};
+    const entry={station,card,signal,role,moodBubble,moodEvent:null};
     townCards.set(name,entry);
     return entry;
   }
@@ -1489,6 +1589,7 @@
   function updateTownCharacter(entry,role,now){
     const observed=liveState(role,now);
     entry.role=role;
+    if(observed.key==="blocked")townClearMood(entry);
     if(observed.key==="blocked"&&role.name!=="トモ"&&(entry.roaming||entry.card.classList.contains("town-returning")||entry.card.classList.contains("town-sliding")))townReset(entry);
     if(entry.card.dataset.status!==observed.key)entry.card.dataset.status=observed.key;
     if(entry.station.dataset.status!==observed.key)entry.station.dataset.status=observed.key;
@@ -1509,7 +1610,7 @@
       const part=el("span","","town-hud-cell "+key);part.append(el("b",value),el("small",label));return part;
     }));
     $("town-caption").textContent=dateValue===tokyoDay()
-      ?"街を散歩する動きは仮想演出です。点の色とプロフィールは日報の観測記録に基づきます。"
+      ?"散歩・表情・仲直りの寸劇はゲームの演出です。点の色と仕事の記録は実際の日報に基づきます。"
       :"この日付の業務記録を表示しています。現在の実稼働とは別で、動きは演出です。";
   }
 
@@ -1705,6 +1806,8 @@
   document.addEventListener("visibilitychange",()=>{if(!document.hidden&&!$("refresh").disabled)refresh();});
   window.setInterval(()=>{if(!document.hidden&&!$("refresh").disabled)refresh();},60000);
   window.setInterval(townRoamTick,3000);
+  window.setInterval(townMoodTick,5200);
+  document.addEventListener("visibilitychange",()=>{if(document.hidden)for(const e of townCards.values())townClearMood(e);});
   window.addEventListener("resize",()=>{if(townBuilt)stopTownWalks();});
   refresh({clearFirst:true});
 })();
