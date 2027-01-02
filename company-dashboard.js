@@ -2079,7 +2079,7 @@
     const toggle=$("bgm-toggle"),track=$("bgm-track"),volume=$("bgm-volume");
     if(!api||!toggle||!track||!volume){updateBgmUi();return;}
     updateMusicChoices();
-    const fx=$("town-effects-toggle");if(fx)fx.onclick=()=>{if(gameBgmBusy||!gameBgmVisible||mode!=="town")return;townEffectsOn=!townEffectsEnabled();updateBgmUi();if(townEffectsEnabled())api.prepareMapEffect?.();};
+    const fx=$("town-effects-toggle");if(fx)fx.onclick=()=>{if(gameBgmBusy||!gameBgmVisible||mode!=="town")return;townEffectsOn=!townEffectsEnabled();updateBgmUi();if(townEffectsEnabled())api.prepareMapEffect?.();else api.cancelMapEffect?.();};
     toggle.onclick=async()=>{
       if(gameBgmBusy||!gameBgmVisible)return;
       gameBgmBusy=true;updateBgmUi();
@@ -2110,14 +2110,30 @@
     try{if(api.getSelected()!==preferred&&await api.select(preferred)===false){updateBgmUi("曲の切り替えに失敗しました");return;}updateBgmUi();}
     catch{updateBgmUi("曲の切り替えに失敗しました");}
   }
+  let townTransferEpoch=0;
+  function cancelTownTransfer(){
+    ++townTransferEpoch;
+    const curtain=$("town-transfer-curtain");if(curtain)delete curtain.dataset.phase;
+    window.HanakoBGM?.cancelMapEffect?.();
+  }
   async function townSwitchMap(id){
     if(!townVariants[id]||id===townLocationId)return;
     if(mode!=="town"||!report)return;
     const api=window.HanakoBGM,curtain=$("town-transfer-curtain");
+    cancelTownTransfer();const mine=townTransferEpoch,selectedDate=dateValue;
+    const timing=api?.mapTiming||{close:730,gap:160,open:790};
     const delay=ms=>new Promise(resolve=>window.setTimeout(resolve,ms));
     const reduced=!!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    const visible=()=>mode==="town"&&!!report;
-    const fx=phase=>{if(townEffectsEnabled()&&visible())try{void Promise.resolve(api?.playMapEffect?.(phase)).catch(()=>{});}catch{}};
+    const visible=()=>mine===townTransferEpoch&&mode==="town"&&!!report&&selectedDate===dateValue;
+    const fx=async phase=>{
+      if(!townEffectsEnabled()||!visible()||!api?.playMapEffect)return;
+      try{
+        // Align the visible shutter with the audio start, but never wait for
+        // a suspended audio context to unblock the map.
+        const ok=await Promise.race([Promise.resolve(api.playMapEffect(phase)),delay(150).then(()=>false)]);
+        if(!ok&&visible())api.cancelMapEffect?.();
+      }catch{if(visible())api.cancelMapEffect?.();}
+    };
     if(api)townSavedTracks[townLocationId]=api.getSelected();
     closeRoleDetail();closeCeo();closeStatusDetails();stopTownWalks();
     // Warm the next location artwork while the upper/lower shutters close.
@@ -2125,29 +2141,31 @@
     const preload=new Promise(resolve=>{try{const img=new Image();img.onload=img.onerror=()=>resolve();img.src="town-map-"+file+"-"+device+".svg?v="+version;if(img.complete)resolve();}catch{resolve();}});
     try{
       if(curtain&&!reduced){
-        curtain.dataset.phase="closing";townAmbienceTick();fx("close");
-        await delay(200);
+        await fx("close");if(!visible())return;
+        curtain.dataset.phase="closing";townAmbienceTick();
+        await delay(timing.close);if(!visible())return;
         curtain.dataset.phase="closed";
-        await Promise.race([preload,delay(420)]);
-        await delay(55);
+        await Promise.all([Promise.race([preload,delay(420)]),delay(timing.gap)]);
       }
       if(!visible())return;
       townCards.clear();townBuilt=false;townLocationId=id;
       try{window.localStorage?.setItem("hanako-town-location",id);const url=new URL(window.location.href);url.searchParams.set("location",id);window.history?.replaceState(null,"",url.toString());}catch{}
       renderTown();
       if(curtain&&!reduced){
-        curtain.dataset.phase="opening";fx("open");
+        await fx("open");if(!visible())return;
+        curtain.dataset.phase="opening";
         const music=townMapSong(townSavedTracks[id]||activeTownMeta().song);
-        await delay(230);
+        await delay(timing.open);
+        if(!visible())return;
         delete curtain.dataset.phase;townAmbienceTick();
         await music;
       }else{
-        // Reduced motion preference: switch instantly, without flashing or sweeping.
-        fx("open");
+        // Reduced motion: immediate map change, optional opening audio only.
+        await fx("open");if(!visible())return;
         await townMapSong(townSavedTracks[id]||activeTownMeta().song);
       }
       if(!gameBgmVisible&&api?.isPlaying())await api.stop();
-    }finally{if(curtain)delete curtain.dataset.phase;}
+    }finally{if(curtain&&mine===townTransferEpoch)delete curtain.dataset.phase;}
   }
   function bindTownMapPicker(){
     const picker=$("town-location-select");if(!picker)return;
@@ -2172,7 +2190,7 @@
     if(daily)closeRoleDetail();
     if(statusDetailHud&&statusDetailHud!==(town?"town-hud":live?"live-hud":""))closeStatusDetails();
     if(!live){closeTaskDetails();window.HanakoOpsLedger?.close();}
-    if(!town)window.HanakoTownAmbience?.clear();
+    if(!town){cancelTownTransfer();window.HanakoTownAmbience?.clear();}
     if(!town&&townBuilt)stopTownWalks();
     syncGameBgm(live||town);
     updateBgmUi();
@@ -2201,7 +2219,7 @@
     $("kpis").replaceChildren(rows.length?grid:empty("成果データが未登録です。"));
   }
   function clear(message, login=false) {
-    window.HanakoOpsLedger?.clear();window.HanakoTownAmbience?.clear();
+    cancelTownTransfer();window.HanakoOpsLedger?.clear();window.HanakoTownAmbience?.clear();
     report=null;reportUpdatedAt="";clearPersonalMusic();closeRoleDetail();closeCeo();closeTaskDetails();closeStatusDetails();statusHudData.clear();syncGameBgm(false);stopTownWalks();liveLayoutKey=null;liveCards=[];liveHeadings=new Map();progressBoardKey=null;townBuilt=false;townCards.clear();
     $("report").hidden=true;$("jump").hidden=true;
     for(const id of ["tiles","summary-today","summary-tomorrow","summary-today-date","summary-tomorrow-date","posts","tasks","roles","role-count","kpis","live-hud","live-map","live-clock","live-legend","live-task-board","town-map","town-hud","town-clock","town-caption"])$(id)?.replaceChildren();
