@@ -1027,24 +1027,52 @@
   // A shared outdoor map. Stations are fixed landmarks, but sprites can travel
   // across the open grounds. All movement is presentation-only.
   let townTouchCount=0,townWalkCursor=0;
-  const townPlaces={
-    fashion:{desktop:[16,7],mobile:[24,4]},
-    command:{desktop:[50,7],mobile:[24,4]},
-    kitchen:{desktop:[83,7],mobile:[76,28]},
-    child:{desktop:[16,39],mobile:[24,52]},
-    hq:{desktop:[50,39],mobile:[76,4]},
-    beauty:{desktop:[83,39],mobile:[76,52]},
-    curry:{desktop:[16,72],mobile:[24,76]},
-    lounge:{desktop:[65,77],mobile:[76,76]}
-  };
-  townPlaces.fashion.mobile=[24,28];
+  // Original asymmetrical room plans: coordinates, door cuts and walls
+  // are shared with the drawn SVGs. Station locations stay independent of data.
+  const townLayouts={"desktop":{"w":640,"h":384,"rooms":{"fashion":{"b":[6,6,220,132],"doors":[["r",70,94],["b",99,127]],"sign":[115,17],"homes":[[55,63],[118,61],[82,108],[166,105]]},"command":{"b":[238,6,160,103],"doors":[["b",306,334]],"sign":[318,17],"homes":[[278,68],[356,69]]},"hq":{"b":[410,6,224,103],"doors":[["l",60,84],["b",507,535]],"sign":[522,17],"homes":[[451,57],[510,57],[580,56],[535,86]]},"child":{"b":[6,151,241,132],"doors":[["r",199,225],["b",145,172]],"sign":[126,162],"homes":[[51,195],[115,190],[191,194],[81,249],[170,249]]},"kitchen":{"b":[259,122,168,161],"doors":[["l",190,215],["b",345,369]],"sign":[344,133],"homes":[[290,176],[344,178],[394,178],[306,234],[372,234]]},"beauty":{"b":[439,122,195,161],"doors":[["l",205,230],["b",524,550]],"sign":[536,133],"homes":[[475,180],[536,178],[599,175],[495,234],[572,237]]},"curry":{"b":[6,295,155,83],"doors":[["r",333,356]],"sign":[82,306],"homes":[[35,347],[84,348],[132,348]]},"lounge":{"b":[173,295,461,83],"doors":[["t",306,334],["t",524,550],["l",333,356]],"sign":[407,304],"homes":[]}},"walkTo":[[232,143],[404,116],[253,220],[433,210],[349,289],[510,290],[321,337],[460,335],[212,288]],"obstacles":[[0,0,640,4],[0,380,640,4],[0,0,4,384],[636,0,4,384],[6,6,220,5],[6,133,93,5],[127,133,99,5],[6,6,5,132],[221,6,5,64],[221,94,5,44],[238,6,160,5],[238,104,68,5],[334,104,64,5],[238,6,5,103],[393,6,5,103],[410,6,224,5],[410,104,97,5],[535,104,99,5],[410,6,5,54],[410,84,5,25],[629,6,5,103],[6,151,241,5],[6,278,139,5],[172,278,75,5],[6,151,5,132],[242,151,5,48],[242,225,5,58],[259,122,168,5],[259,278,86,5],[369,278,58,5],[259,122,5,68],[259,215,5,68],[422,122,5,161],[439,122,195,5],[439,278,85,5],[550,278,84,5],[439,122,5,83],[439,230,5,53],[629,122,5,161],[6,295,155,5],[6,373,155,5],[6,295,5,83],[156,295,5,38],[156,356,5,22],[173,295,133,5],[334,295,190,5],[550,295,84,5],[173,373,461,5],[173,295,5,38],[173,356,5,22],[629,295,5,83]]},"mobile":{"w":384,"h":496,"rooms":{"fashion":{"b":[6,6,220,119],"doors":[["r",82,107]],"sign":[116,17],"homes":[[69,60],[135,60],[82,99],[163,96]]},"command":{"b":[237,6,141,96],"doors":[["b",282,307]],"sign":[307,17],"homes":[[269,63],[342,63]]},"hq":{"b":[237,114,141,118],"doors":[["l",173,199]],"sign":[308,125],"homes":[[268,161],[338,161],[268,204],[338,204]]},"kitchen":{"b":[6,138,196,100],"doors":[["r",186,211]],"sign":[105,149],"homes":[[58,185],[108,185],[162,185],[78,215],[143,215]]},"child":{"b":[6,251,216,128],"doors":[["r",313,338]],"sign":[115,262],"homes":[[51,293],[110,294],[173,292],[78,344],[153,344]]},"beauty":{"b":[234,246,144,145],"doors":[["l",315,338]],"sign":[306,257],"homes":[[266,290],[340,290],[266,333],[340,333],[307,365]]},"curry":{"b":[6,392,141,98],"doors":[["r",440,463]],"sign":[76,403],"homes":[[46,441],[108,440],[76,473]]},"lounge":{"b":[158,403,220,87],"doors":[["t",260,284],["l",436,459]],"sign":[268,414],"homes":[]}},"walkTo":[[229,95],[220,130],[218,199],[224,243],[228,322],[150,385],[271,396],[238,448],[320,448]],"obstacles":[[0,0,384,4],[0,492,384,4],[0,0,4,496],[380,0,4,496],[6,6,220,5],[6,120,220,5],[6,6,5,119],[221,6,5,76],[221,107,5,18],[237,6,141,5],[237,97,45,5],[307,97,71,5],[237,6,5,96],[373,6,5,96],[237,114,141,5],[237,227,141,5],[237,114,5,59],[237,199,5,33],[373,114,5,118],[6,138,196,5],[6,233,196,5],[6,138,5,100],[197,138,5,48],[197,211,5,27],[6,251,216,5],[6,374,216,5],[6,251,5,128],[217,251,5,62],[217,338,5,41],[234,246,144,5],[234,386,144,5],[234,246,5,69],[234,338,5,53],[373,246,5,145],[6,392,141,5],[6,485,141,5],[6,392,5,98],[142,392,5,48],[142,463,5,27],[158,403,102,5],[284,403,94,5],[158,485,220,5],[158,403,5,33],[158,459,5,31],[373,403,5,87]]}};
   const townMobile=()=>!!window.matchMedia?.("(max-width:720px)").matches;
+  const townLayout=()=>townLayouts[townMobile()?"mobile":"desktop"];
+  const townPct=(p,l)=>[p[0]*100/l.w,p[1]*100/l.h];
+  const townWorld=(p,l)=>[p[0]*l.w/100,p[1]*l.h/100];
+  const townPlaces=Object.fromEntries(Object.keys(townLayouts.desktop.rooms).map(id=>[id,{desktop:townPct(townLayouts.desktop.rooms[id].sign,townLayouts.desktop),mobile:townPct(townLayouts.mobile.rooms[id].sign,townLayouts.mobile)}]));
   function townHome(spec,index,count,mobile){
-    const [x,y]=townPlaces[spec.id][mobile?"mobile":"desktop"];
-    const cols=count===2?2:count===4?2:3;
-    const row=Math.floor(index/cols),inRow=Math.min(cols,count-row*cols),col=index%cols;
-    const gap=mobile?14:10;
-    return [x+(col-(inRow-1)/2)*gap,y+(mobile?9:12)+row*(mobile?8.4:9)];
+    const l=townLayouts[mobile?"mobile":"desktop"],r=l.rooms[spec.id];
+    return townPct(r.homes[index]||r.sign,l);
+  }
+
+  // Use the very same wall rectangles as the artwork. A fine four-way grid
+  // allows characters to walk through doorways, not cut across walls.
+  const townNavCache=new Map();
+  function townNav(l){
+    if(townNavCache.has(l))return townNavCache.get(l);
+    const step=3,cols=Math.ceil(l.w/step),rows=Math.ceil(l.h/step),n=cols*rows;
+    const walkable=new Uint8Array(n),point=id=>[(id%cols)*step+1.5,Math.floor(id/cols)*step+1.5];
+    for(let id=0;id<n;id++){const [x,y]=point(id);walkable[id]=+(x>=4&&y>=4&&x<l.w-4&&y<l.h-4&&!l.obstacles.some(([a,b,w,h])=>x>=a-.55&&x<a+w+.55&&y>=b-.55&&y<b+h+.55));}
+    const near=p=>{
+      const gx=Math.max(0,Math.min(cols-1,Math.floor(p[0]/step))),gy=Math.max(0,Math.min(rows-1,Math.floor(p[1]/step)));
+      let best=-1,score=Infinity;
+      for(let radius=0;radius<=8;radius++){for(let yy=Math.max(0,gy-radius);yy<=Math.min(rows-1,gy+radius);yy++)for(let xx=Math.max(0,gx-radius);xx<=Math.min(cols-1,gx+radius);xx++){const id=yy*cols+xx;if(!walkable[id])continue;const t=point(id),d=(t[0]-p[0])**2+(t[1]-p[1])**2;if(d<score){score=d;best=id;}}if(best>=0&&radius*step>Math.sqrt(score)+step)break;}
+      return best;
+    };
+    const nav={cols,rows,n,walkable,point,near};townNavCache.set(l,nav);return nav;
+  }
+  function townRoute(l,start,end){
+    const g=townNav(l),from=g.near(start),to=g.near(end);if(from<0||to<0)return [];
+    if(from===to)return [end];
+    const came=new Int32Array(g.n);came.fill(-2);came[from]=-1;
+    const q=new Int32Array(g.n);q[0]=from;let h=0,t=1;
+    while(h<t&&came[to]===-2){
+      const v=q[h++],x=v%g.cols,y=Math.floor(v/g.cols);
+      const nb=[x>0?v-1:-1,x+1<g.cols?v+1:-1,y>0?v-g.cols:-1,y+1<g.rows?v+g.cols:-1];
+      for(const w of nb)if(w>=0&&g.walkable[w]&&came[w]===-2){came[w]=v;q[t++]=w;}
+    }
+    if(came[to]===-2)return [];
+    const chain=[];for(let v=to;v!==-1;v=came[v])chain.push(v);chain.reverse();
+    const points=[g.point(chain[0])];
+    let dir=chain[1]-chain[0];
+    for(let i=1;i<chain.length-1;i++){const next=chain[i+1]-chain[i];if(next!==dir){points.push(g.point(chain[i]));dir=next;}}
+    points.push(g.point(to),end);
+    return points.filter((p,i)=>!i||Math.hypot(p[0]-points[i-1][0],p[1]-points[i-1][1])>.15);
   }
   function townLocation(node,desktop,mobile){
     node.style.setProperty("--town-desktop-x",desktop[0]+"%");node.style.setProperty("--town-desktop-y",desktop[1]+"%");
@@ -1075,34 +1103,32 @@
   }
   function townReturn(entry){
     townClearRoute(entry);entry.paused=false;
-    const a=entry.card.getBoundingClientRect(),b=entry.station.getBoundingClientRect();
+    const a=entry.card.getBoundingClientRect(),b=entry.station.getBoundingClientRect(),bounds=$("town-map").getBoundingClientRect();
     const x=(a.left+a.right-b.left-b.right)/2,y=(a.top+a.bottom-b.top-b.bottom)/2;
-    const blocked=entry.card.dataset.status==="blocked";
-    if(blocked||mode!=="town"||document.hidden||(motionPreference?.matches&&!motionOverride)||Math.hypot(x,y)<1){
+    const tomo=entry.role?.name==="トモ",blocked=entry.card.dataset.status==="blocked"&&!tomo;
+    if(blocked||mode!=="town"||document.hidden||(motionPreference?.matches&&!motionOverride)||Math.hypot(x,y)<1||!bounds.width||!bounds.height){
       townReset(entry);return;
     }
     entry.card.classList.remove("town-roaming","town-returning","town-dragging");
     entry.card.classList.add("town-frozen");entry.station.classList.add("town-raised");
     townOffset(entry,x,y);entry.card.style.setProperty("--drag-x","0px");entry.card.style.setProperty("--drag-y","0px");
-    entry.card.getBoundingClientRect();
-    entry.card.classList.remove("town-frozen");
-    entry.card.classList.add("town-returning");
-    const points=[];
-    if(Math.abs(x)>=1)points.push([0,y]);
-    if(Math.abs(y)>=1)points.push([0,0]);
+    entry.card.getBoundingClientRect();entry.card.classList.remove("town-frozen");entry.card.classList.add("town-returning");
+    const l=townLayout(),home=townWorld(entry.home[townMobile()?"mobile":"desktop"],l);
+    const start=[home[0]+x*l.w/bounds.width,home[1]+y*l.h/bounds.height];
+    const route=townRoute(l,start,home);
+    // A user may deliberately drag into masonry: walk from the closest
+    // doorway-connected tile rather than teleport back to the desk.
+    const points=(route.length?route:[home]).map(p=>[(p[0]-home[0])*bounds.width/l.w,(p[1]-home[1])*bounds.height/l.h]);
     let prior=[x,y],step=0;
     const advance=()=>{
       if(!entry.card.classList.contains("town-returning")||entry.held)return;
-      if(entry.card.dataset.status==="blocked"||mode!=="town"||document.hidden||(motionPreference?.matches&&!motionOverride)){
-        townReset(entry);return;
-      }
+      if((entry.card.dataset.status==="blocked"&&!tomo)||mode!=="town"||document.hidden||(motionPreference?.matches&&!motionOverride)){townReset(entry);return;}
       if(step>=points.length){townReset(entry);return;}
       const next=points[step++],dx=next[0]-prior[0],dy=next[1]-prior[1];
       townDirection(entry,dx,dy);
-      const duration=Math.max(.16,Math.hypot(dx,dy)/(townMobile()?38:58));
-      entry.card.style.setProperty("--walk-time",duration+"s");
-      townOffset(entry,next[0],next[1]);prior=next;
-      entry.routeTimer=window.setTimeout(advance,Math.ceil(duration*1000)+30);
+      const duration=Math.max(.10,Math.hypot(dx,dy)/(townMobile()?38:58));
+      entry.card.style.setProperty("--walk-time",duration+"s");townOffset(entry,next[0],next[1]);prior=next;
+      entry.routeTimer=window.setTimeout(advance,Math.ceil(duration*1000)+24);
     };
     advance();
   }
@@ -1111,32 +1137,31 @@
     townTouchCount=0;
   }
   function townCanWalk(entry){
-    return !!entry.role&&!entry.held&&!entry.paused&&!entry.roaming&&!entry.card.classList.contains("town-returning")&&entry.card.dataset.status!=="blocked";
+    return !!entry.role&&entry.role.name!=="トモ"&&!entry.held&&!entry.paused&&!entry.roaming&&!entry.card.classList.contains("town-returning")&&entry.card.dataset.status!=="blocked";
   }
   function townWalk(entry){
-    const map=$("town-map"),bounds=map.getBoundingClientRect(),mobile=townMobile();
-    if(!bounds.width||!bounds.height)return;
-    const home=entry.home[mobile?"mobile":"desktop"],[hx,hy]=home;
-    const roadX=mobile?50:(hx<33?33:hx>67?67:hx<50?33:67);
-    const roadY=mobile?[24,48,72].reduce((a,b)=>Math.abs(a-hy)<Math.abs(b-hy)?a:b):[33,65].reduce((a,b)=>Math.abs(a-hy)<Math.abs(b-hy)?a:b);
-    // Follow the shared paths, pause at a small waypoint and walk home.
-    const strollY=Math.max(12,Math.min(88,roadY+(hy<roadY?10:-10)));
-    const aisleX=Math.max(7,Math.min(93,hx+(hx<roadX?4:-4)));
-    const visitsGarden=hy>50&&Array.from(entry.role.name).reduce((acc,ch)=>acc+ch.codePointAt(0),0)%3===0;
-    const waypoint=visitsGarden?[mobile?54:62,mobile?84:87]:[roadX,strollY];
-    const points=[[aisleX,hy],[aisleX,roadY],[roadX,roadY],waypoint,[roadX,roadY],[aisleX,roadY],[aisleX,hy],[hx,hy]];
+    const map=$("town-map"),bounds=map.getBoundingClientRect(),mobile=townMobile();if(!bounds.width||!bounds.height)return;
+    const l=townLayout(),home=townWorld(entry.home[mobile?"mobile":"desktop"],l);
+    const candidates=l.walkTo.map(p=>({p,d:Math.hypot(p[0]-home[0],p[1]-home[1])})).filter(x=>x.d>=22).sort((a,b)=>a.d-b.d);
+    let outward=[];
+    // Short excursions toward accessible corridors, sometimes to the cafe.
+    const seed=Array.from(entry.role.name).reduce((n,c)=>n+c.codePointAt(0),0);
+    const choices=candidates.slice(0,3);const pick=(seed%Math.max(1,choices.length));
+    for(const choice of [...choices.slice(pick),...choices.slice(0,pick),...candidates.slice(3)]){
+      outward=townRoute(l,home,choice.p);if(outward.length)break;
+    }
+    if(!outward.length)return;
+    const back=townRoute(l,outward[outward.length-1],home);if(!back.length)return;
+    const points=[...outward,...back],turn=outward.length;
     let prior=home,step=0;
     entry.roaming=true;entry.station.classList.add("town-raised");entry.card.classList.add("town-roaming");
     const advance=()=>{
       if(!entry.roaming||entry.held||entry.card.dataset.status==="blocked"||mode!=="town"||document.hidden||motionPreference?.matches&&!motionOverride){if(!entry.held)townReset(entry);return;}
       if(step>=points.length){townReset(entry);return;}
-      const [x,y]=points[step++],dx=(x-prior[0])*bounds.width/100,dy=(y-prior[1])*bounds.height/100;
-      townDirection(entry,dx,dy);
-      const duration=Math.max(.42,Math.hypot(dx,dy)/(mobile?38:58));
-      entry.card.style.setProperty("--walk-time",duration+"s");
-      townOffset(entry,(x-hx)*bounds.width/100,(y-hy)*bounds.height/100);
-      prior=[x,y];
-      entry.routeTimer=window.setTimeout(advance,Math.ceil(duration*1000)+(step===4?950:80));
+      const p=points[step++],dx=(p[0]-prior[0])*bounds.width/l.w,dy=(p[1]-prior[1])*bounds.height/l.h;
+      townDirection(entry,dx,dy);const duration=Math.max(.10,Math.hypot(dx,dy)/(mobile?38:58));
+      entry.card.style.setProperty("--walk-time",duration+"s");townOffset(entry,(p[0]-home[0])*bounds.width/l.w,(p[1]-home[1])*bounds.height/l.h);
+      prior=p;entry.routeTimer=window.setTimeout(advance,Math.ceil(duration*1000)+(step===turn?950:24));
     };
     advance();
   }
@@ -1397,15 +1422,8 @@
     const item=el("i","","town-nature town-nature-"+kind);item.setAttribute("aria-hidden","true");townLocation(item,desktop,mobile);return item;
   }
   function townBuild(rows){
-    const map=$("town-map");map.classList.add("open-town-map");
-    const scene=el("div","","town-open-scenery");scene.setAttribute("aria-hidden","true");
-    for(const name of ["vertical-1","vertical-2","horizontal-1","horizontal-2","horizontal-3"]){const road=el("i","","town-road town-road-"+name);scene.append(road);}
-    for(const [kind,desktop,mobile] of [
-      ["tree",[3,4],[3,3]],["tree",[96,4],[96,3]],["tree",[3,36],[3,27]],["tree",[96,36],[96,27]],["tree",[3,69],[3,51]],["tree",[96,69],[96,51]],["tree",[3,96],[3,75]],["tree",[96,96],[96,96]],
-      ["flowers",[30,5],[46,7]],["flowers",[70,5],[54,7]],["flowers",[30,39],[46,32]],["flowers",[70,39],[54,56]],["flowers",[30,73],[46,80]],["flowers",[91,91],[94,92]],
-      ["well",[50,77],[57,93]],["pond",[83,84],[82,92]],["bench",[61,92],[65,85]],["sign",[36,74],[51,75]],["flowers",[42,95],[45,96]]
-    ])scene.append(townNature(kind,desktop,mobile));
-    const children=[scene];
+    const map=$("town-map");map.classList.add("open-town-map","atelier-town-map");
+    const children=[];
     for(const spec of townRoomSpecs){
       const place=townPlaces[spec.id];
       const landmark=el("div","","town-landmark");landmark.dataset.landmark=spec.id;
@@ -1435,7 +1453,7 @@
   function updateTownCharacter(entry,role,now){
     const observed=liveState(role,now);
     entry.role=role;
-    if(observed.key==="blocked"&&(entry.roaming||entry.card.classList.contains("town-returning")))townReset(entry);
+    if(observed.key==="blocked"&&role.name!=="トモ"&&(entry.roaming||entry.card.classList.contains("town-returning")))townReset(entry);
     if(entry.card.dataset.status!==observed.key)entry.card.dataset.status=observed.key;
     if(entry.station.dataset.status!==observed.key)entry.station.dataset.status=observed.key;
     const label=role.name+"、"+role.role+"、"+observed.label+"。タップでプロフィール。ドラッグは演出で、離すと持ち場へ戻ります。";
