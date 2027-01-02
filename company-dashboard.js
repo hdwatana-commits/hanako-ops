@@ -1394,7 +1394,7 @@
   function townCloseDock(skip=null,reset=false){
     const s=townDock;if(!s)return;townDock=null;
     if(s.idleTimer!=null)window.clearTimeout(s.idleTimer);
-    townClearDockEffect(s);s.panel.remove();s.host?.classList.remove("town-dock-active");
+    townClearDockEffect(s);s.panel.remove();
     for(const e of [s.leader,s.target]){
       e.docked=false;e.paused=false;
       e.card.classList.remove("town-docked");e.station.classList.remove("town-dock-raised");
@@ -1419,6 +1419,66 @@
     s.status.textContent=leaderText+"　"+s.target.card.dataset.name+"："+targetText;
     s.effectTimer=window.setTimeout(()=>{if(townDock===s)townClearDockEffect(s);},2000);
     townDockArm(s);
+  }
+  // Floating controls never participate in the document layout. Evaluate free
+  // space against the rendered characters and their expression bubbles, then
+  // use the nearest safe position. Screening all characters also avoids
+  // covering unrelated workers if the map has enough open space.
+  function townDockBox(x,y,w,h){return{left:x,top:y,right:x+w,bottom:y+h,width:w,height:h};}
+  function townDockPad(r,x=5,y=5,above=y){return townDockBox(r.left-x,r.top-above,r.width+2*x,r.height+above+y);}
+  function townDockOverlap(a,b){return Math.max(0,Math.min(a.right,b.right)-Math.max(a.left,b.left))*Math.max(0,Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top));}
+  function townPickDockPosition(bounds,view,w,h,actors,active,center,features=[]){
+    const pad=5,ax=Math.max(view.left+pad,bounds.left+pad),ay=Math.max(view.top+pad,bounds.top+pad),bx=Math.min(view.right-pad,bounds.right-pad)-w,by=Math.min(view.bottom-pad,bounds.bottom-pad)-h;
+    let bestFree=null,bestPartial=null;
+    const score=(x,y,outside=false)=>{
+      const r=townDockBox(x,y,w,h);
+      if(active.some(a=>townDockOverlap(r,a)>0))return;
+      const dist=Math.hypot(x+w/2-center[0],y+h/2-center[1]),base=dist+(outside?90:0);
+      if(bestFree&&base>=bestFree.value)return;
+      let overlap=0;for(const a of actors){overlap+=townDockOverlap(r,a);if(bestFree&&overlap>0)return;}
+      const feature=features.reduce((sum,a)=>sum+townDockOverlap(r,a),0);
+      const value=base+feature*.015,candidate={x,y,value,overlap,outside};
+      if(overlap===0&&(!bestFree||value<bestFree.value))bestFree=candidate;
+      if(!bestPartial||overlap<bestPartial.overlap||(overlap===bestPartial.overlap&&value<bestPartial.value))bestPartial=candidate;
+    };
+    function grid(x0,y0,x1,y1,outside=false){
+      if(x1<x0||y1<y0)return;
+      const xs=[],ys=[];for(let x=x0;x<=x1;x+=8)xs.push(x);for(let y=y0;y<=y1;y+=8)ys.push(y);xs.push(x1);ys.push(y1);
+      // Exact rectangle edges supplement the regular grid in tight spaces.
+      for(const a of [...actors,...active]){for(const x of [a.left-w-1,a.right+1])if(x>=x0&&x<=x1)xs.push(x);for(const y of [a.top-h-1,a.bottom+1])if(y>=y0&&y<=y1)ys.push(y);}
+      const uniqueX=[...new Set(xs)],uniqueY=[...new Set(ys)];
+      for(const x of uniqueX)for(const y of uniqueY)score(x,y,outside);
+    }
+    grid(ax,ay,bx,by);if(bestFree)return bestFree;
+    // When desks fill the visible map, float in the surrounding margin. This
+    // is a popover, not an added toolbar, so the map's geometry never changes.
+    const vx=view.left+pad,vy=view.top+pad,vx1=view.right-pad-w,vy1=view.bottom-pad-h;
+    grid(vx,vy,vx1,Math.min(vy1,bounds.top-h-pad),true);
+    grid(vx,Math.max(vy,bounds.bottom+pad),vx1,vy1,true);
+    grid(vx,Math.max(vy,bounds.top),Math.min(vx1,bounds.left-w-pad),Math.min(vy1,bounds.bottom-h),true);
+    grid(Math.max(vx,bounds.right+pad),Math.max(vy,bounds.top),vx1,Math.min(vy1,bounds.bottom-h),true);
+    if(bestFree)return bestFree;if(bestPartial)return bestPartial;
+    // Last-resort placement outside the map cannot obscure the active sprites.
+    const x=Math.max(vx,Math.min(vx1,center[0]-w/2)),top=bounds.top-h-pad,bottom=bounds.bottom+pad;
+    return{x,y:top>=vy?top:bottom,outside:true,overlap:0};
+  }
+  function townPositionDock(s){
+    const map=$("town-map"),frame=map?.parentElement;if(!frame||!s?.panel)return;
+    const bounds=map.getBoundingClientRect(),f=frame.getBoundingClientRect();
+    const measured=s.panel.getBoundingClientRect(),w=measured.width||132,h=measured.height||65;
+    const vp=window.visualViewport,view=townDockBox(vp?.offsetLeft||0,vp?.offsetTop||0,vp?.width||window.innerWidth,vp?.height||window.innerHeight);
+    const active=[s.leader,s.target].map(e=>townDockPad(e.card.getBoundingClientRect(),22,18,35));
+    const actors=[];
+    for(const e of townCards.values()){
+      actors.push(townDockPad(e.card.getBoundingClientRect(),5,5,8));
+      if(e!==s.leader&&e!==s.target&&(e.roaming||e.paused||e.card.classList.contains("town-returning")))actors.push(townDockPad(e.station.getBoundingClientRect(),4,4,6));
+    }
+    const features=[...map.querySelectorAll(".town-play-sign,.town-landmark-sign")].map(n=>townDockPad(n.getBoundingClientRect(),2,2));
+    const l=townCenter(s.leader.card.getBoundingClientRect()),t=townCenter(s.target.card.getBoundingClientRect());
+    const pos=townPickDockPosition(bounds,view,w,h,actors,active,[(l[0]+t[0])/2,(l[1]+t[1])/2],features);
+    s.panel.style.left=Math.round(pos.x-f.left-(frame.clientLeft||0))+"px";
+    s.panel.style.top=Math.round(pos.y-f.top-(frame.clientTop||0))+"px";
+    s.panel.style.visibility="visible";
   }
   function townTryDock(entry,event){
     if(event?.type!=="pointerup"||entry.held||mode!=="town"||document.hidden)return false;
@@ -1453,13 +1513,11 @@
     const names=el("span",name+" → "+target.card.dataset.name,"town-dock-names");
     const info=el("div","","town-dock-info");info.append(names,status);panel.append(info,action,close);
     status.textContent=target.card.dataset.name+"と交流（演出）";
-    // Keep interaction controls entirely outside the playing field, above
-    // the map. In particular, the character's face and effect never sit
-    // underneath the controls on a narrow phone screen.
-    const host=$("town-dock-toolbar");
-    const s={leader:entry,target,kind,panel,status,host,idleTimer:null,effectTimer:null};townDock=s;
-    if(host){host.classList.add("town-dock-active");host.append(panel);}
-    else{map.before(panel);}
+    // Absolute popup, measured only once. No header or map reflow.
+    const host=map.parentElement;
+    const s={leader:entry,target,kind,panel,status,idleTimer:null,effectTimer:null};townDock=s;
+    panel.classList.add("town-dock-popup");panel.style.visibility="hidden";host.append(panel);
+    townPositionDock(s);
     action.onclick=()=>townDockAction(s);close.onclick=()=>{if(townDock===s)townCloseDock();};
     townDockArm(s);return true;
   }
