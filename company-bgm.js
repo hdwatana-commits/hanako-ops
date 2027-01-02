@@ -120,7 +120,7 @@ async function start(id){
 }
 async function stop(){++epoch;pending=false;playing=false;clear();return true}
 async function select(id){if(!choose(id))return false;if(playing||pending)return start();return true}
-function setVolume(x){vol=clamp(x);if(master){let t=c.currentTime;for(const gain of [master,fileMaster]){if(!gain)continue;gain.gain.cancelScheduledValues(t);gain.gain.setTargetAtTime(vol*.7,t,.03)}}return vol}
+function setVolume(x){vol=clamp(x);if(master){let t=c.currentTime;for(const gain of [master,fileMaster]){if(!gain)continue;gain.gain.cancelScheduledValues(t);gain.gain.setTargetAtTime(vol*.7,t,.03)}}if(mapVoice&&c){const t=c.currentTime;mapVoice.gain.gain.cancelScheduledValues(t);mapVoice.gain.gain.setTargetAtTime(vol*.5,t,.012)}return vol}
 function setPersonalTracks(rows,loader){
  const selected=chosen.id;
  personalTracks=Array.isArray(rows)?rows.filter(x=>x&&typeof x.id==='string'&&/^personal:[a-z0-9_-]{1,48}$/.test(x.id)&&typeof x.title==='string').map(x=>({...x,personal:true,description:'本人の音源'})):[];
@@ -128,22 +128,50 @@ function setPersonalTracks(rows,loader){
  // Losing a session or song must immediately revoke playback and cached bytes.
  const track=allTracks().find(x=>x.id===selected);if(track)chosen=track;else{stop();chosen=M[0];}
 }
-// Original non-musical NES-like two-phase transition effect; no game recording or tune.
-async function prepareMapEffect(){try{init();if(c.state!=='running')await c.resume();return c.state==='running';}catch{return false;}}
-async function playMapEffect(phase){
- if(phase!=='close'&&phase!=='open')return false;
- const started=performance.now();
- if(!await prepareMapEffect()||performance.now()-started>150||vol<=0)return false;
- const t=c.currentTime+.006,d=phase==='close'?.185:.213;
- // Quantized pitch sweeps (down / up) recreate the texture of a vintage sound chip, not a melody.
- const freqs=phase==='close'?[970,800,660,520,400,303,235,176]:[173,224,290,365,460,590,755,925,1120];
- const o=c.createOscillator(),v=c.createGain();o.type='square';
- const amp=Math.min(.075,vol*.15);
- v.gain.setValueAtTime(.0001,t);v.gain.linearRampToValueAtTime(amp,t+.008);v.gain.setValueAtTime(amp,t+d*.63);v.gain.exponentialRampToValueAtTime(.0001,t+d);
- for(let i=0;i<freqs.length;i++)o.frequency.setValueAtTime(freqs[i],t+i*d/freqs.length);
- o.connect(v);v.connect(c.destination);o.onended=()=>{try{o.disconnect();v.disconnect();}catch{}};
- o.start(t);o.stop(t+d+.004);return true;
+// C1 is the selected original procedural transition sound, identical synthesis
+// parameters to the preview. Separate AudioBuffer voices avoid affecting BGM.
+const mapTiming=Object.freeze({close:730,gap:160,open:790});
+const mapBuffers=new Map();let mapVoice=null,mapEffectEpoch=0;
+function makeMapBuffer(phase){
+ const rate=44100,d=mapTiming[phase]/1000,n=Math.round(rate*d);
+ const a=phase==="close"?730:195,b=phase==="close"?102:1570;
+ const out=c.createBuffer(1,n,rate),samples=out.getChannelData(0);
+ const coeff=Array.from({length:24},(_,h)=>h?2*Math.sin(Math.PI*h*.28)/(Math.PI*h):0);
+ let angle=0,peak=0;
+ for(let i=0;i<n;i++){
+  const t=i/rate,p=t/d,u=Math.floor(t*29)/29/d,f=a*Math.pow(b/a,Math.pow(u,1.22))*(1+.018*Math.sin(2*Math.PI*17*t));
+  angle+=f/rate;let y=0;
+  for(let h=1;h<24&&h*f<15000;h++)y+=coeff[h]*Math.cos(2*Math.PI*h*(angle-.14));
+  const attack=Math.min(1,t/.023),release=Math.min(1,Math.max(0,(d-t)/.085));
+  y*=Math.sin(Math.PI/2*attack)**2*Math.sin(Math.PI/2*release)**2*(.75+.25*Math.sin(Math.PI*p));
+  samples[i]=y;peak=Math.max(peak,Math.abs(y));
+ }
+ const scale=.38/(peak+1e-9);for(let i=0;i<n;i++)samples[i]*=scale;
+ return out;
 }
-g.HanakoBGM={prepareMapEffect,playMapEffect,get tracks(){return allTracks().map(({id,title,description})=>({id,title,description}))},setPersonalTracks,start,select,stop,setVolume,isPlaying:()=>playing,getSelected:()=>chosen.id,getVolume:()=>vol};g.addEventListener('pagehide',()=>stop());
+function cancelMapEffect(){
+ ++mapEffectEpoch;const prior=mapVoice;mapVoice=null;
+ if(prior){try{prior.source.stop();}catch{}try{prior.source.disconnect();prior.gain.disconnect();}catch{}}
+}
+async function prepareMapEffect(){
+ try{init();if(c.state!=="running")await c.resume();if(c.state!=="running")return false;
+  for(const phase of ["close","open"])if(!mapBuffers.has(phase))mapBuffers.set(phase,makeMapBuffer(phase));
+  return true;
+ }catch{return false;}
+}
+async function playMapEffect(phase){
+ if(phase!=="close"&&phase!=="open")return false;
+ cancelMapEffect();const mine=mapEffectEpoch,started=performance.now();
+ if(vol<=0||!await prepareMapEffect()||mine!==mapEffectEpoch||performance.now()-started>150||vol<=0)return false;
+ try{
+  const source=c.createBufferSource(),gain=c.createGain();source.buffer=mapBuffers.get(phase);
+  // Preserve the application's comfortable effects/volume relationship.
+  gain.gain.value=vol*.5;source.connect(gain);gain.connect(c.destination);
+  const voice={source,gain};mapVoice=voice;
+  source.onended=()=>{if(mapVoice===voice)mapVoice=null;try{source.disconnect();gain.disconnect();}catch{}};
+  source.start();return true;
+ }catch{if(mine===mapEffectEpoch)cancelMapEffect();return false;}
+}
+g.HanakoBGM={mapTiming,prepareMapEffect,playMapEffect,cancelMapEffect,get tracks(){return allTracks().map(({id,title,description})=>({id,title,description}))},setPersonalTracks,start,select,stop,setVolume,isPlaying:()=>playing,getSelected:()=>chosen.id,getVolume:()=>vol};g.addEventListener('pagehide',()=>{cancelMapEffect();stop();});
 })(window);
 
