@@ -821,3 +821,44 @@ nav{position:fixed;z-index:5;bottom:0;left:0;right:0;display:flex;background:#ff
 }
 @media(max-width:370px){.open-town-map.atelier-town-map .town-station[data-job="president"]{width:53px;height:49px}.open-town-map .town-person[data-job="president"] .town-nameplate{font-size:9px}}
 @media(prefers-reduced-motion:reduce){body:not(.motion-override) .open-town-map .town-person.town-sliding{transition:none!important;animation:none!important}}
+
+/* Gentle pixel expressions and occasional playful desk-side conversation. */
+.open-town-map .town-emotion-face{display:none}
+.open-town-map .town-person[data-emotion="worry"] .town-face-worry,
+.open-town-map .town-person[data-emotion="surprise"] .town-face-surprise,
+.open-town-map .town-person[data-emotion="think"] .town-face-think,
+.open-town-map .town-person[data-emotion="happy"] .town-face-happy,
+.open-town-map .town-person[data-emotion="frustrated"] .town-face-frustrated,
+.open-town-map .town-person[data-emotion="argue"] .town-face-argue{display:block}
+.open-town-map .town-person[data-emotion] .town-facing-front .pixel-eyes,
+.open-town-map .town-person[data-emotion] .town-facing-front .ceo-eyes-open,
+.open-town-map .town-person[data-emotion] .town-facing-front .ceo-eyes-closed{display:none!important}
+.open-town-map .town-person[data-emotion] .town-traveler,
+.open-town-map .town-person[data-emotion] .pixel-avatar,
+.open-town-map .town-person[data-emotion] .pixel-walk,
+.open-town-map .town-person[data-emotion] .ceo-head-bob{animation:none!important;translate:0 0;transform:none}
+.open-town-map .town-person[data-emotion] .pixel-tool,.open-town-map .town-person[data-emotion] .pixel-hand{animation:none!important}
+.open-town-map .town-station.town-mood-raised{z-index:8}
+.open-town-map .town-mood-bubble{position:absolute;left:50%;bottom:100%;transform:translate(-50%,-2px);z-index:20;white-space:nowrap;max-width:none;padding:2px 4px;font-size:10px;font-weight:900;line-height:1.2;color:#674452;background:#fffdf1;border:1px solid #896877;box-shadow:1px 1px #4e35483b;pointer-events:none}
+.open-town-map .town-mood-bubble:after{content:"";position:absolute;bottom:-5px;left:calc(50% - 3px);border-top:5px solid #896877;border-left:3px solid transparent;border-right:3px solid transparent}
+.open-town-map .town-mood-bubble[hidden]{display:none!important}
+.open-town-map .town-person[data-emotion="worry"] .town-sprite{animation:town-mood-worry 1.1s ease-in-out infinite}
+.open-town-map .town-person[data-emotion="surprise"] .town-sprite{animation:town-mood-surprise .76s ease-out 1}
+.open-town-map .town-person[data-emotion="think"] .town-sprite{animation:town-mood-think 1.8s ease-in-out infinite}
+.open-town-map .town-person[data-emotion="happy"] .town-sprite{animation:town-mood-happy .64s ease-in-out infinite}
+.open-town-map .town-person[data-emotion="frustrated"] .town-sprite{animation:town-mood-frustrate .50s steps(2,end) infinite}
+.open-town-map .town-person[data-emotion="argue"] .town-sprite{animation:town-mood-argue .48s steps(2,end) infinite}
+.open-town-map .town-person[data-emotion="happy"] .town-mood-bubble{background:#fff0e6;color:#a34f72;border-color:#b97d91}
+.open-town-map .town-person[data-emotion="worry"] .town-mood-bubble{background:#eef8fb;color:#476a85;border-color:#89a8bb}
+.open-town-map .town-person[data-emotion="surprise"] .town-mood-bubble{background:#fff2c5;color:#8d6535;border-color:#ba9a63}
+.open-town-map .town-person[data-emotion="think"] .town-mood-bubble{background:#f4edf9;color:#6a5686;border-color:#9c87b1}
+.open-town-map .town-person[data-emotion="frustrated"] .town-mood-bubble,.open-town-map .town-person[data-emotion="argue"] .town-mood-bubble{background:#fae4de;color:#a55050;border-color:#c7857c}
+@keyframes town-mood-worry{0%,100%{transform:rotate(-2deg) translateY(0)}50%{transform:rotate(3deg) translateY(1px)}}
+@keyframes town-mood-surprise{0%,100%{transform:translateY(0)}30%{transform:translateY(-5px) scale(1.07)}60%{transform:translateY(1px)}}
+@keyframes town-mood-think{0%,100%{transform:rotate(0)}50%{transform:rotate(-5deg)}}
+@keyframes town-mood-happy{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px) scale(1.04)}}
+@keyframes town-mood-frustrate{0%,100%{transform:translateX(-1px)}50%{transform:translateX(1px)}}
+@keyframes town-mood-argue{0%,100%{transform:translateX(calc(var(--mood-lean,1)*-1px)) rotate(calc(var(--mood-lean,1)*-3deg))}50%{transform:translateX(calc(var(--mood-lean,1)*2px)) rotate(calc(var(--mood-lean,1)*4deg))}}
+@media(max-width:720px){.open-town-map .town-mood-bubble{font-size:8px;padding:1px 3px;bottom:100%}.town-title-copy h2{font-size:17px;white-space:nowrap}}
+@media(max-width:370px){.town-title-copy h2{font-size:15px}}
+@media(prefers-reduced-motion:reduce){body:not(.motion-override) .open-town-map .town-person[data-emotion] .town-sprite{animation:none!important}}
