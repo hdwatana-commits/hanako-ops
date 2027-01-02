@@ -1865,7 +1865,7 @@
   }
 
   // One shared music control for the two game views. Never autoplay.
-  let gameBgmBusy=false,gameBgmVisible=false;
+  let gameBgmBusy=false,gameBgmVisible=false,personalMusicUser="",personalMusicSignature="";
   function updateBgmUi(message=""){
     const api=window.HanakoBGM,toggle=$("bgm-toggle"),track=$("bgm-track"),volume=$("bgm-volume"),status=$("bgm-status");
     if(!toggle||!track||!volume||!status)return;
@@ -1884,18 +1884,50 @@
     gameBgmVisible=visible&&!!report;
     const row=$("game-bgm");if(row)row.hidden=!gameBgmVisible;
     const api=window.HanakoBGM;
-    if(!gameBgmVisible&&api?.isPlaying()){
+    if(!gameBgmVisible&&api){
       // Stop when leaving the game views or losing access to the report.
       Promise.resolve(api.stop()).then(()=>updateBgmUi()).catch(()=>updateBgmUi("停止状態を確認できません"));
     }
+  }
+  function updateMusicChoices(){
+    const api=window.HanakoBGM,track=$("bgm-track");if(!api||!track)return;
+    track.replaceChildren(...api.tracks.map(item=>new Option(item.title,item.id)));updateBgmUi();
+  }
+  function clearPersonalMusic(){
+    personalMusicUser="";personalMusicSignature="";
+    const api=window.HanakoBGM;if(api?.setPersonalTracks){api.setPersonalTracks([],null);updateMusicChoices();}
+  }
+  async function loadPrivateMusic(cloud,user,requestSerial){
+    const api=window.HanakoBGM;if(!api?.setPersonalTracks)return;
+    try{
+      const url="/rest/v1/hanako_company_music_chunks?select=track_id,title,mime_type,parts,sha256&user_id=eq."+encodeURIComponent(user)+"&part=eq.0&ready=eq.true&order=title.asc";
+      const response=await cloud.authorizedFetch(url,{cache:"no-store"}),rows=await response.json();
+      if(requestSerial!==serial||owner!==user||cloud.readSession()?.user?.id!==user)return;
+      if(!Array.isArray(rows))return;
+      const tracks=rows.filter(x=>x&&typeof x.track_id==="string"&&/^[a-z0-9_-]{1,48}$/.test(x.track_id)&&typeof x.title==="string"&&Number.isInteger(x.parts)&&x.parts>0&&x.parts<=100&&/^[0-9a-f]{64}$/.test(x.sha256)).map(x=>({id:"personal:"+x.track_id,title:x.title,trackId:x.track_id,parts:x.parts,sha256:x.sha256,mime:x.mime_type}));
+      const sig=JSON.stringify(tracks);if(personalMusicUser===user&&personalMusicSignature===sig)return;
+      personalMusicUser=user;personalMusicSignature=sig;
+      api.setPersonalTracks(tracks,async(track)=>{
+        // Re-check the current signed-in owner before and after every fetch.
+        const current=new window.HanakoCloudSync(window.HANAKO_CLOUD_CONFIG||{});
+        if(!current.signedIn||current.user.id!==user||owner!==user)throw Error("Music access expired");
+        const dataUrl="/rest/v1/hanako_company_music_chunks?select=part,parts,sha256,audio_b64&user_id=eq."+encodeURIComponent(user)+"&track_id=eq."+encodeURIComponent(track.trackId)+"&ready=eq.true&order=part.asc";
+        const res=await current.authorizedFetch(dataUrl,{cache:"no-store"}),parts=await res.json();
+        if(current.readSession()?.user?.id!==user||owner!==user||!Array.isArray(parts)||parts.length!==track.parts)throw Error("Incomplete private audio");
+        let size=0;const chunks=parts.map((p,i)=>{if(p.part!==i||p.parts!==track.parts||p.sha256!==track.sha256||typeof p.audio_b64!=="string"||p.audio_b64.length>300000)throw Error("Invalid audio part");const raw=atob(p.audio_b64);size+=raw.length;if(size>25*1024*1024)throw Error("Audio too large");return Uint8Array.from(raw,c=>c.charCodeAt(0));});
+        const bytes=new Uint8Array(size);let off=0;for(const chunk of chunks){bytes.set(chunk,off);off+=chunk.length;}
+        if(window.crypto?.subtle){const digest=new Uint8Array(await window.crypto.subtle.digest("SHA-256",bytes));const hex=Array.from(digest,x=>x.toString(16).padStart(2,"0")).join("");if(hex!==track.sha256)throw Error("Audio checksum mismatch");}
+        if(current.readSession()?.user?.id!==user||owner!==user)throw Error("Music access expired");
+        return bytes.buffer;
+      });updateMusicChoices();
+    }catch(e){if(requestSerial===serial&&owner===user&&personalMusicUser!==user)clearPersonalMusic();}
   }
   function bindGameBgm(){
     const row=$("game-bgm"),api=window.HanakoBGM;
     if(!row)return;
     const toggle=$("bgm-toggle"),track=$("bgm-track"),volume=$("bgm-volume");
     if(!api||!toggle||!track||!volume){updateBgmUi();return;}
-    track.replaceChildren(...api.tracks.map(item=>new Option(item.title,item.id)));
-    updateBgmUi();
+    updateMusicChoices();
     toggle.onclick=async()=>{
       if(gameBgmBusy||!gameBgmVisible)return;
       gameBgmBusy=true;updateBgmUi();
@@ -1983,7 +2015,7 @@
     $("kpis").replaceChildren(rows.length?grid:empty("成果データが未登録です。"));
   }
   function clear(message, login=false) {
-    report=null;reportUpdatedAt="";closeRoleDetail();closeCeo();closeTaskDetails();syncGameBgm(false);stopTownWalks();liveLayoutKey=null;liveCards=[];liveHeadings=new Map();progressBoardKey=null;townBuilt=false;townCards.clear();
+    report=null;reportUpdatedAt="";clearPersonalMusic();closeRoleDetail();closeCeo();closeTaskDetails();syncGameBgm(false);stopTownWalks();liveLayoutKey=null;liveCards=[];liveHeadings=new Map();progressBoardKey=null;townBuilt=false;townCards.clear();
     $("report").hidden=true;$("jump").hidden=true;
     for(const id of ["tiles","summary-today","summary-tomorrow","summary-today-date","summary-tomorrow-date","posts","tasks","roles","role-count","kpis","live-hud","live-map","live-clock","live-legend","live-task-board","town-map","town-hud","town-clock","town-caption"])$(id)?.replaceChildren();
     $("notice").textContent=message;$("login").hidden=!login;
@@ -2015,7 +2047,7 @@
       const row=Array.isArray(rows)?rows[0]:null;
       if(!row)return clear("この日の日報はまだ登録されていません。未登録は未実行を意味しません。");
       if(row.report_date!==requestedDay||!row.payload||typeof row.payload!=="object"||Array.isArray(row.payload)||row.payload.date!==requestedDay)return clear("日報データの日付または形式が一致しません。更新担当へ確認してください。");
-      render(row);
+      render(row);void loadPrivateMusic(cloud,user,n);
     }catch(error){
       if(n!==serial)return;
       const code=String(error?.syncCode||"");
