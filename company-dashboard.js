@@ -48,7 +48,8 @@
     } catch { return null; }
   }
   const empty = message => el("p",message,"empty");
-  let report=null, serial=0, owner="", dateValue=tokyoDay(), mode=($("town-room")&&typeof URLSearchParams==="function"&&new URLSearchParams(window.location?.search||"").get("view")==="town"?"town":"daily"), selectedRole="", reportUpdatedAt="";
+  const initialView=typeof URLSearchParams==="function"?new URLSearchParams(window.location?.search||"").get("view"):null;
+  let report=null, serial=0, owner="", dateValue=tokyoDay(), mode=initialView==="live"?"live":initialView==="town"?"town":"daily", selectedRole="", reportUpdatedAt="";
   // Keep character nodes attached between same-layout refreshes. Replacing the
   // map every minute restarts CSS animations and loses keyboard focus.
   let liveLayoutKey=null, liveCards=[], liveHeadings=new Map();
@@ -1137,12 +1138,17 @@
   function classicPlay(g){return {name:"すべり台",id:"slide",label:g.label,hit:g.hit,stages:[{p:g.base,phase:"approach"},{p:g.top,phase:"climb",time:.55,pause:180},{p:g.mid,phase:"slide",time:.36},{p:g.end,phase:"slide",time:.38,pause:300}]};}
   const townVariants={classic:{layout:townLayouts,gimmicks:{desktop:[classicPlay(townSlides.desktop)],mobile:[classicPlay(townSlides.mobile)]}}};
   for(const m of townMapMeta.slice(1)){const v=window.HanakoTownLocations?.[m.id];if(townValidVariant(v))townVariants[m.id]=v;}
-  let townLocationId="classic";
+  let townLocationId="classic",gameLocationId="classic";
   const townSavedTracks={};
   try{
     const q=new URLSearchParams(window.location.search).get("location"),saved=window.localStorage?.getItem("hanako-town-location");
-    const wanted=q||saved;if(wanted&&townVariants[wanted])townLocationId=wanted;
-  }catch{}
+    if(saved&&townVariants[saved])townLocationId=saved;
+    if(q&&townVariants[q])townLocationId=q;
+    const last=window.localStorage?.getItem("hanako-game-location");
+    gameLocationId=initialView==="live"||q==="live"||(!q&&last==="live")?"live":townLocationId;
+    if(mode!=="daily")mode=gameLocationId==="live"?"live":"town";
+  }catch{if(mode==="live")gameLocationId="live";}
+  const gameLocation=()=>mode==="live"?"live":mode==="town"?townLocationId:gameLocationId;
   const activeTown=()=>townVariants[townLocationId]||townVariants.classic;
   const activeTownMeta=()=>townMapMeta.find(m=>m.id===townLocationId)||townMapMeta[0];
   const townLayout=()=>activeTown().layout[townMobile()?"mobile":"desktop"];
@@ -2002,7 +2008,7 @@
   function townAmbienceTick(){
     const ambience=window.HanakoTownAmbience;if(!ambience)return;
     if(mode!=="town"||!report||!townBuilt||document.hidden){ambience.clear();return;}
-    const paused=!!townDock||townTouchCount>0||!!$("town-transfer-curtain")?.dataset.phase||!!document.querySelector("dialog[open]")||!!(motionPreference?.matches&&!motionOverride);
+    const paused=!!townDock||townTouchCount>0||townTransferActive()||!!document.querySelector("dialog[open]")||!!(motionPreference?.matches&&!motionOverride);
     const phase=ambience.update({map:$("town-map"),room:$("town-room"),cards:townCards,now:Date.now(),enabled:true,paused});
     const tag=$("town-room")?.querySelector(".town-view-tag"),label=({morning:"☀ 朝",day:"☀ 昼",sunset:"🌇 夕暮れ",night:"☾ 夜"})[phase];
     if(tag&&label){tag.textContent=label;tag.title="日本時間の景色（ゲームの演出）";}
@@ -2011,7 +2017,7 @@
     if(!report||!$("town-map"))return;
     const rows=rosterRoles(),now=Date.now();
     if(!townBuilt)townBuild(rows);
-    const mapSelect=$("town-location-select");if(mapSelect)mapSelect.value=townLocationId;
+    syncLocationPickerValues();
     const help=$("town-help");if(help)help.textContent="キャラをタップでプロフィール。"+townGimmicks().map(g=>g.name).join("・")+"で遊べます。"+(townBelts().length?"動く歩道に乗せると運ばれます。":"")+"ハナ社長・トモを社員の近くに置くと交流ボタンが出ます。";
     const stat=rows.map(role=>liveState(role,now));
     for(const role of rows){const entry=townCards.get(role.name);if(entry)updateTownCharacter(entry,role,now);}
@@ -2042,6 +2048,7 @@
     const fx=$("town-effects-toggle");if(fx){fx.hidden=mode!=="town"&&mode!=="live";fx.disabled=!ready||gameBgmBusy;fx.setAttribute("aria-pressed",String(townEffectsEnabled()));fx.textContent=townEffectsEnabled()?"効果音 ON":"効果音 OFF";}
     if(!townEffectsEnabled())window.HanakoTownRideSFX?.cancelAll();
     status.textContent=message||(ready?"":"BGMは現在利用できません");
+    syncLocationPickerValues();
   }
   function syncGameBgm(visible){
     gameBgmVisible=visible&&!!report;
@@ -2093,7 +2100,7 @@
   const gameTapEvents=new WeakMap();
   let gameTapPointer=null,gameTapLast=null,gameTapRepeat=null;
   function playGameTap(){
-    if(!gameBgmVisible||!report||!townEffectsEnabled()||(mode!=="live"&&mode!=="town")||$("town-transfer-curtain")?.dataset.phase)return;
+    if(!gameBgmVisible||!report||!townEffectsEnabled()||(mode!=="live"&&mode!=="town")||townTransferActive())return;
     try{void Promise.resolve(window.HanakoBGM?.playTapEffect?.()).catch(()=>{});}catch{}
   }
   function gameTapTarget(event){
@@ -2186,21 +2193,34 @@
     catch{updateBgmUi("曲の切り替えに失敗しました");}
   }
   let townTransferEpoch=0;
+  const townTransferActive=()=>!!($("town-transfer-curtain")?.dataset.phase||$("town-cross-curtain")?.dataset.phase);
+  function syncLocationPickerValues(){
+    for(const key of ["town-location-select","live-location-select"]){const picker=$(key);if(picker){picker.value=gameLocation();picker.disabled=gameBgmBusy;}}
+  }
+  function persistGameLocation(id){
+    gameLocationId=id;
+    try{
+      window.localStorage?.setItem("hanako-game-location",id);
+      if(id!=="live")window.localStorage?.setItem("hanako-town-location",id);
+      const url=new URL(window.location.href);url.searchParams.set("view","town");url.searchParams.set("location",id);window.history?.replaceState(null,"",url.toString());
+    }catch{}
+  }
   function cancelTownTransfer(){
     window.HanakoTownRideSFX?.cancelAll();
     ++townTransferEpoch;
-    const curtain=$("town-transfer-curtain");if(curtain)delete curtain.dataset.phase;
+    for(const key of ["town-transfer-curtain","town-cross-curtain"]){const curtain=$(key);if(curtain)delete curtain.dataset.phase;}
     if(mode!=="live"||!report)window.HanakoBGM?.cancelTapEffect?.();window.HanakoBGM?.cancelMapEffect?.();
   }
   async function townSwitchMap(id){
-    if(!townVariants[id]||id===townLocationId)return;
-    if(mode!=="town"||!report)return;
-    const api=window.HanakoBGM,curtain=$("town-transfer-curtain");
+    if((id!=="live"&&!townVariants[id])||id===gameLocation())return;
+    if((mode!=="town"&&mode!=="live")||!report)return;
+    const crossing=id==="live"||mode==="live";
+    const api=window.HanakoBGM,curtain=$(crossing?"town-cross-curtain":"town-transfer-curtain");
     cancelTownTransfer();const mine=townTransferEpoch,selectedDate=dateValue;
     const timing=api?.mapTiming||{close:730,gap:160,open:790};
     const delay=ms=>new Promise(resolve=>window.setTimeout(resolve,ms));
     const reduced=!!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    const visible=()=>mine===townTransferEpoch&&mode==="town"&&!!report&&selectedDate===dateValue;
+    const visible=()=>mine===townTransferEpoch&&(mode==="town"||mode==="live")&&!!report&&selectedDate===dateValue;
     const fx=async phase=>{
       if(!townEffectsEnabled()||!visible()||!api?.playMapEffect)return;
       try{
@@ -2210,11 +2230,11 @@
         if(!ok&&visible())api.cancelMapEffect?.();
       }catch{if(visible())api.cancelMapEffect?.();}
     };
-    if(api)townSavedTracks[townLocationId]=api.getSelected();
-    closeRoleDetail();closeCeo();closeStatusDetails();stopTownWalks();
+    if(api)townSavedTracks[gameLocation()]=api.getSelected();
+    closeRoleDetail();closeCeo();closeStatusDetails();closeTaskDetails();window.HanakoOpsLedger?.close();stopTownWalks();
     // Warm the next location artwork while the upper/lower shutters close.
     const file=id==="classic"?"office":id,device=townMobile()?"mobile":"desktop",version=id==="classic"?5:3;
-    const preload=new Promise(resolve=>{try{const img=new Image();img.onload=img.onerror=()=>resolve();img.src="town-map-"+file+"-"+device+".svg?v="+version;if(img.complete)resolve();}catch{resolve();}});
+    const preload=id==="live"?Promise.resolve():new Promise(resolve=>{try{const img=new Image();img.onload=img.onerror=()=>resolve();img.src="town-map-"+file+"-"+device+".svg?v="+version;if(img.complete)resolve();}catch{resolve();}});
     try{
       if(curtain&&!reduced){
         await fx("close");if(!visible())return;
@@ -2224,13 +2244,17 @@
         await Promise.all([Promise.race([preload,delay(420)]),delay(timing.gap)]);
       }
       if(!visible())return;
-      townCards.clear();townBuilt=false;townLocationId=id;
-      try{window.localStorage?.setItem("hanako-town-location",id);const url=new URL(window.location.href);url.searchParams.set("location",id);window.history?.replaceState(null,"",url.toString());}catch{}
-      renderTown();
+      if(id==="live"){mode="live";persistGameLocation(id);applyMode();renderLive();}
+      else{
+        if(townLocationId!==id||!townBuilt){townCards.clear();townBuilt=false;townLocationId=id;}
+        mode="town";persistGameLocation(id);applyMode();renderTown();
+      }
+      syncLocationPickerValues();
+      const song=townSavedTracks[id]||(id==="live"?"work":activeTownMeta().song);
       if(curtain&&!reduced){
         await fx("open");if(!visible())return;
         curtain.dataset.phase="opening";
-        const music=townMapSong(townSavedTracks[id]||activeTownMeta().song);
+        const music=townMapSong(song);
         await delay(timing.open);
         if(!visible())return;
         delete curtain.dataset.phase;townAmbienceTick();
@@ -2238,45 +2262,53 @@
       }else{
         // Reduced motion: immediate map change, optional opening audio only.
         await fx("open");if(!visible())return;
-        await townMapSong(townSavedTracks[id]||activeTownMeta().song);
+        await townMapSong(song);
       }
       if(!gameBgmVisible&&api?.isPlaying())await api.stop();
     }finally{if(curtain&&mine===townTransferEpoch)delete curtain.dataset.phase;}
   }
   function bindTownMapPicker(){
-    const picker=$("town-location-select");if(!picker)return;
-    picker.replaceChildren(...townMapMeta.map(m=>{const option=new Option(m.name,m.id);option.disabled=!townVariants[m.id];return option;}));
-    picker.value=townLocationId;
-    picker.onchange=async()=>{if(gameBgmBusy){picker.value=townLocationId;return;}picker.disabled=true;gameBgmBusy=true;updateBgmUi();
-      try{await townSwitchMap(picker.value);}finally{gameBgmBusy=false;picker.disabled=false;picker.value=townLocationId;updateBgmUi();}
-    };
-    if(townLocationId!=="classic")townMapSong(activeTownMeta().song);
+    for(const key of ["town-location-select","live-location-select"]){
+      const picker=$(key);if(!picker)continue;
+      picker.replaceChildren(new Option("稼働状況","live"),...townMapMeta.map(m=>{const option=new Option(m.name,m.id);option.disabled=!townVariants[m.id];return option;}));
+      picker.onchange=async()=>{
+        if(gameBgmBusy){syncLocationPickerValues();return;}
+        const next=picker.value;gameBgmBusy=true;syncLocationPickerValues();updateBgmUi();
+        try{await townSwitchMap(next);}finally{gameBgmBusy=false;syncLocationPickerValues();updateBgmUi();
+          const current=$(mode==="live"?"live-location-select":"town-location-select");
+          if(current&&!current.hidden&&mode!=="daily")current.focus?.({preventScroll:true});
+        }
+      };
+    }
+    syncLocationPickerValues();
+    if(mode==="live")townMapSong("work");else if(townLocationId!=="classic")townMapSong(activeTownMeta().song);
   }
   function applyMode() {
     const live=mode==="live",town=mode==="town",daily=!live&&!town;
     for(const id of ["overview","schedule","execution","performance"])$(id).hidden=!daily;
     $("live-room").hidden=!live;
     if($("town-room"))$("town-room").hidden=!town;
-    $("show-live").setAttribute("aria-pressed",String(live));
-    $("show-town")?.setAttribute("aria-pressed",String(town));
+    $("show-town")?.setAttribute("aria-pressed",String(live||town));
     $("show-daily").setAttribute("aria-pressed",String(daily));
-    $("jump-live").setAttribute("aria-pressed",String(live));
-    $("jump-town")?.setAttribute("aria-pressed",String(town));
+    $("jump-town")?.setAttribute("aria-pressed",String(live||town));
     if(document.body){document.body.classList.toggle("live-mode",live||town);document.body.classList.toggle("town-mode",town);}
     if(daily)closeRoleDetail();
     if(statusDetailHud&&statusDetailHud!==(town?"town-hud":live?"live-hud":""))closeStatusDetails();
     if(!live){closeTaskDetails();window.HanakoOpsLedger?.close();}
-    if(!town){cancelTownTransfer();window.HanakoTownAmbience?.clear();}
+    if(daily)cancelTownTransfer();
+    if(!town)window.HanakoTownAmbience?.clear();
     if(!town&&townBuilt)stopTownWalks();
     syncGameBgm(live||town);
-    updateBgmUi();
+    syncLocationPickerValues();updateBgmUi();
   }
   function chooseMode(value) {
+    if(value==="town"&&(mode==="town"||mode==="live"))return;
     if(value!==mode)window.HanakoBGM?.cancelTapEffect?.();
-    mode=value;
+    if(value==="town"){mode=gameLocationId==="live"?"live":"town";persistGameLocation(gameLocationId);}
+    else{mode=value;try{const url=new URL(window.location.href);url.searchParams.delete("view");url.searchParams.delete("location");window.history?.replaceState(null,"",url.toString());}catch{}}
     applyMode();
-    if(report&&value==="live")renderLive();
-    if(report&&value==="town")renderTown();
+    if(report&&mode==="live")renderLive();
+    if(report&&mode==="town")renderTown();
   }
   function renderKpis() {
     const rows=list(report.kpis);
@@ -2343,9 +2375,7 @@
     if(value!==dateValue){dateValue=value;$("day").value=value;refresh({clearFirst:true});}
   };
   $("show-daily").onclick=()=>chooseMode("daily");
-  $("show-live").onclick=()=>chooseMode("live");
   if($("show-town"))$("show-town").onclick=()=>chooseMode("town");
-  $("jump-live").onclick=()=>{chooseMode("live");if(typeof window.scrollTo==="function")window.scrollTo({top:0,behavior:"auto"});};
   if($("jump-town"))$("jump-town").onclick=()=>{chooseMode("town");if(typeof window.scrollTo==="function")window.scrollTo({top:0,behavior:"auto"});};
   for(const id of ["jump-overview","jump-schedule","jump-execution","jump-performance"])$(id).onclick=()=>chooseMode("daily");
   const taskBoard=$("live-task-board"),taskModal=$("task-progress-dialog");

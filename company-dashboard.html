@@ -7,7 +7,7 @@
   <meta name="referrer" content="no-referrer">
   <meta name="robots" content="noindex,nofollow">
   <title>ハナコカンパニー | Hanako Style Studio</title>
-  <link rel="stylesheet" href="company-dashboard.css?v=35">
+  <link rel="stylesheet" href="company-dashboard.css?v=36">
   <script src="config.js?v=222"></script>
   <script src="cloud-sync.js?v=307"></script>
   <script defer src="company-bgm.js?v=9"></script>
@@ -17,7 +17,7 @@
   <script defer src="company-ops-ledger.js?v=1"></script>
   <script defer src="company-town-ambience.js?v=1"></script>
   <script defer src="company-town-ride-sfx.js?v=1"></script>
-  <script defer src="company-dashboard.js?v=33"></script>
+  <script defer src="company-dashboard.js?v=36"></script>
 </head>
 <body>
   <header><a href="./index.html">‹ OPSに戻る</a><span>閲覧専用</span></header>
@@ -39,7 +39,6 @@
     <div id="report" hidden>
       <div class="mode-switch" role="group" aria-label="表示切替">
         <button type="button" id="show-daily" aria-pressed="true">📋 日報・予定</button>
-        <button type="button" id="show-live" aria-pressed="false">🤖 稼働状況</button>
         <button type="button" id="show-town" aria-pressed="false">🏡 タウン</button>
       </div>
       <div id="game-bgm" class="game-bgm" role="group" aria-label="ゲームBGM" hidden>
@@ -54,6 +53,7 @@
           <div><p class="eyebrow">HANAKO COMPANY / CONTROL ROOM</p><h2>ハナコカンパニー司令室</h2></div>
           <span class="live-clock" id="live-clock"></span>
         </div>
+        <div class="town-location-picker"><label for="live-location-select">ロケーション</label><select id="live-location-select" aria-label="オフィスのロケーションを切り替え"></select></div>
         <div id="live-hud" class="live-hud" aria-label="稼働状況の集計"></div>
         <button type="button" id="motion-opt-in" class="motion-opt-in" aria-pressed="false" hidden>この画面のアニメを表示</button>
         <p class="live-legend" id="live-legend">最新の観測記録に基づく表示です。</p>
@@ -110,6 +110,7 @@
       <footer>日本時間（JST）で表示 · 認証済みの同期データのみ閲覧</footer>
     </div>
   </main>
+  <div id="town-cross-curtain" class="town-transfer-curtain town-cross-curtain" aria-hidden="true"></div>
 
   <dialog id="live-detail" class="ceo-dialog role-dialog" aria-labelledby="role-dialog-title" aria-describedby="role-dialog-comment" aria-modal="true" hidden>
     <section class="ceo-dialog-inner role-dialog-inner">
@@ -166,7 +167,7 @@
     </section>
   </dialog>
   <nav id="jump" hidden aria-label="日報の各項目">
-    <a href="#overview" id="jump-overview">日報</a><a href="#schedule" id="jump-schedule">投稿予定</a><a href="#execution" id="jump-execution">タスク</a><a href="#performance" id="jump-performance">KPI</a><button type="button" id="jump-live" aria-pressed="false">稼働状況</button><button type="button" id="jump-town" aria-pressed="false">タウン</button>
+    <a href="#overview" id="jump-overview">日報</a><a href="#schedule" id="jump-schedule">投稿予定</a><a href="#execution" id="jump-execution">タスク</a><a href="#performance" id="jump-performance">KPI</a><button type="button" id="jump-town" aria-pressed="false">タウン</button>
   </nav>
 </body>
 </html>

@@ -1099,3 +1099,10 @@ button.hud-cell{min-height:40px}button.town-hud-cell{min-height:28px}
  .game-bgm{gap:0 3px;padding-inline:4px}
  .game-bgm #bgm-toggle,.game-bgm #town-effects-toggle{padding-inline:4px}
 }
+
+/* Cross-view shutter uses the existing two-phase animation across the visible screen. */
+.town-cross-curtain{position:fixed;inset:0;z-index:1000}
+.live-room .town-location-picker{margin:6px 0;background:#fff6df}
+@media(max-width:720px){.live-room .town-location-picker{margin:3px 0}}
+
+@media(max-width:420px){.live-heading h2{font-size:15px;line-height:1.2}.live-heading .live-clock{max-width:42%;font-size:9px}}
