@@ -1394,7 +1394,7 @@
   function townCloseDock(skip=null,reset=false){
     const s=townDock;if(!s)return;townDock=null;
     if(s.idleTimer!=null)window.clearTimeout(s.idleTimer);
-    townClearDockEffect(s);s.panel.remove();
+    townClearDockEffect(s);s.panel.remove();s.host?.classList.remove("town-dock-active");
     for(const e of [s.leader,s.target]){
       e.docked=false;e.paused=false;
       e.card.classList.remove("town-docked");e.station.classList.remove("town-dock-raised");
@@ -1450,15 +1450,16 @@
     const action=el("button",kind==="hana"?"📣 応援":"💢 おこ","town-dock-action");action.type="button";
     const close=el("button","戻る","town-dock-home town-dock-close");close.type="button";
     const status=el("span","","town-dock-status");status.setAttribute("role","status");
-    const names=el("span",name+" → "+target.card.dataset.name,"town-dock-names");panel.append(names,action,close,status);
+    const names=el("span",name+" → "+target.card.dataset.name,"town-dock-names");
+    const info=el("div","","town-dock-info");info.append(names,status);panel.append(info,action,close);
     status.textContent=target.card.dataset.name+"と交流（演出）";
-    const s={leader:entry,target,kind,panel,status,idleTimer:null,effectTimer:null};townDock=s;map.append(panel);
-    const midpoint=(lx+tx)/2-bounds.left,pt=panel.getBoundingClientRect();
-    const half=Math.min(bounds.width/2-3,Math.max(50,pt.width/2||66));
-    const baseY=Math.min(ly,ty)-bounds.top-(Math.max(42,pt.height||42)+18);
-    const below=Math.max(ly,ty)-bounds.top+23;
-    const top=Math.max(3,Math.min(bounds.height-Math.max(42,pt.height||42)-3,baseY>=3?baseY:below));
-    panel.style.setProperty("--dock-left",Math.max(half+3,Math.min(bounds.width-half-3,midpoint))+"px");panel.style.setProperty("--dock-top",top+"px");
+    // Keep interaction controls entirely outside the playing field, above
+    // the map. In particular, the character's face and effect never sit
+    // underneath the controls on a narrow phone screen.
+    const host=$("town-dock-toolbar");
+    const s={leader:entry,target,kind,panel,status,host,idleTimer:null,effectTimer:null};townDock=s;
+    if(host){host.classList.add("town-dock-active");host.append(panel);}
+    else{map.before(panel);}
     action.onclick=()=>townDockAction(s);close.onclick=()=>{if(townDock===s)townCloseDock();};
     townDockArm(s);return true;
   }
