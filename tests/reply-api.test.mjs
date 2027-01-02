@@ -810,6 +810,13 @@ test('時刻と矛盾したAIの挨拶を再生成し、時刻情報を渡す',a
   };
   const result=await (await invoke({action:'check'},{'x-cron-secret':'cron'})).json();
   assert.equal(result.openai.sample,'ありがとう、嬉しいな');assert.equal(generations,2);
+  generations=0;
+  const original=globalThis.fetch;
+  globalThis.fetch=async(url,opts={})=>String(url).includes('api.openai.com')
+    ? response({status:'completed',output:[{type:'message',content:[{type:'output_text',text:bad+'♪ 気づいてくれてうれしいな😊'}]}]})
+    : original(url,opts);
+  const repaired=await (await invoke({action:'check'},{'x-cron-secret':'cron'})).json();
+  assert.equal(repaired.openai.sample,'気づいてくれてうれしいな😊');
 });
 
 

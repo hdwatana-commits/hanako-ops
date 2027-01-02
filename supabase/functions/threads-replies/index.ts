@@ -365,7 +365,18 @@ ${INSTAGRAM_PROMPT}\nnickname_requested_nowがtrueなら、今のコメントで
   instructions+='\n【夢の報告】相手が夢にハナが出てきた・来てくれたと話したら、夢の話として短く喜ぶ。現実に訪問した、会った、また会いに行く等とは返さず、対面の表現も引用しない。怖い夢や悩みなら明るく茶化さず、相手の気持ちを先に受け止める。';
   instructions+=' fan_profile.note_purchasesは記事別の購入記録。confirmedは所有者の手動確認、self_reportedは本人の購入報告で決済未照合。記録済みの同じ記事を再購入するよう勧めない。記事未特定の報告から全記事購入済みとは推測せず、別の記事を購入済みと断定しない。購入日・金額・特典・決済結果を創作しない。';
 
-  const prepareReply=(text:string)=>isInstagram?text:threadChoiceReply(text,c.comment_text,c.post_text);
+  const prepareReply=(text:string)=>{
+    if(isInstagram)return text;
+    if(wrongGreeting(text)&&replyLanguageHint(c.comment_text)==='ja'){
+      const body=text.replace(/^(?:おはよ[うぉー〜～っ]*(?:ございま(?:す|した))?|こんばん[はわ])[♪！!、。💕♡☺️😊✨🌸😃☀️\s]+/u,'').trim();
+      if(body!==text&&/[ぁ-んァ-ヶ一-龠]/u.test(body))text=body;
+      else if(attempt===2&&/^(?:起きた[〜～ーっ！!。\s]*)?おはよ[うー〜～]*(?:ございます)?[！!。\s\p{Extended_Pictographic}\uFE0F]*$/u.test(c.comment_text)
+        &&/^(?:早起きだね[、！!\s]*)?おはよ[うー〜～]*(?:ございます)?[！!。\s\p{Extended_Pictographic}\uFE0F]*$/u.test(text)){
+        text=c.comment_text.startsWith('起きた')?'起きたよって報告、なんかかわいい🤭':'声かけてくれてうれしいよ☺️';
+      }
+    }
+    return threadChoiceReply(text,c.comment_text,c.post_text);
+  };
   const rejectionReason=(text:string)=>{
     const formatIssue=replyFormatIssue(text,s.max_chars,fan_profile?.nickname||'',c.comment_text,isInstagram?'':c.post_text);
     if(formatIssue)return formatIssue;

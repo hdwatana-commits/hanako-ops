@@ -2,6 +2,19 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {replyFormatIssue,threadChoiceReply,verifiedOwnerReply} from '../reply-validation.mjs';
 import {hasInstagramPromotion,wrongInstagramReply} from '../reply-rules.mjs';
+test('相手が触れた家族・役職・商品・人名を直接の呼びかけと区別する',()=>{
+ for(const [comment,reply] of [
+  ['息子を連れて帰る','息子さんと一緒に帰るんだね☺️'],
+  ['宮司になってね','宮司さんはできないけど、一緒に祈るね'],
+  ['マルちゃん生麺醤油味','マルちゃん正麺の醤油味だね'],
+  ['お釈迦様のお母さん','お釈迦様のお母さんの名前なんだね']
+ ]){
+  assert.equal(replyFormatIssue(reply,300,'',comment),'');
+  assert.equal(replyFormatIssue(reply,300,'','別の話'),'形式・呼びかけ');
+  assert.equal(replyFormatIssue(reply+'、太郎さん！',300,'',comment),'形式・呼びかけ');
+ }
+ assert.equal(replyFormatIssue('息子さん、こんにちは',300,'','息子'),'形式・呼びかけ');
+});
 test('接続できなかった感想とInstagramへの誘導を区別する',()=>{
  const empathy='インスタ全然繋がらなくて困っちゃったよね。';
  assert.equal(hasInstagramPromotion(empathy),false);

@@ -60,6 +60,14 @@ export function replyFormatIssue(text,max,nickname='',comment='',post=''){
   if(/バニーちゃん/u.test(comment)&&/コーデ|衣装|コスプレ|着る服|服装|仮装/u.test(post)){
     addressText=addressText.replace(/バニーちゃん(?=も|の|が|は|を|にする|って)/gu,'バニー');
   }
+  // Only references supported by the incoming text, never standalone addresses.
+  if(/息子|娘/u.test(comment)){
+    addressText=addressText.replace(/(息子|娘)さん(?=と(?:一緒|二人|ふたり|帰|過ご)|の|が|も|は|に|を)/gu,
+      (phrase,child)=>String(comment).includes(child)?child:phrase);
+  }
+  if(/宮司/u.test(comment))addressText=addressText.replace(/宮司さん(?=に(?:な|変身)|は(?:でき|無理)|の(?:役|格好)|役)/gu,'宮司');
+  if(/マルちゃん(?:正|生)麺/u.test(comment))addressText=addressText.replace(/マルちゃん(?=(?:正|生)麺)/gu,'マル');
+  if(/お釈迦様/u.test(comment))addressText=addressText.replace(/お釈迦様(?=の|が|に|を|って)/gu,'お釈迦');
   if(/甥|おいっ?こ|姪|めいっ?こ/u.test(comment)){
     addressText=addressText.replace(/(甥っ?子|姪っ?子|おいっ?こ|めいっ?こ)さん(?=の|が|も|は|に|を|と|って)/gu,(phrase,relative)=>{
       const mentioned=/^(?:甥|おい)/u.test(relative)?/甥|おいっ?こ/u:/姪|めいっ?こ/u;
