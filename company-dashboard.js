@@ -1526,6 +1526,7 @@
     if(townDock===s)townFaceDockPair(s);
   }
   function townCloseDock(skip=null,reset=false){
+    window.HanakoTownDockSFX?.stop();
     const s=townDock;if(!s)return;townDock=null;
     if(s.idleTimer!=null)window.clearTimeout(s.idleTimer);
     townClearDockEffect(s);s.panel.remove();
@@ -1545,6 +1546,7 @@
     s.leader.card.getBoundingClientRect();s.target.card.getBoundingClientRect();
     const list=townDockVariants[s.kind],variant=list[townDockSeq[s.kind]++%list.length];
     const [effect,reaction,leaderText,targetText]=variant;
+    if(gameBgmVisible&&report&&townEffectsEnabled()&&!townTransferActive())try{void Promise.resolve(window.HanakoTownDockSFX?.play(effect,window.HanakoBGM?.getVolume()??.4)).catch(()=>{});}catch{}
     // Front-facing expressions are clearly visible while playing.
     s.leader.card.dataset.direction="front";s.target.card.dataset.direction="front";
     s.leader.card.dataset.dockEffect=effect;s.target.card.dataset.dockReaction=reaction;
@@ -2100,14 +2102,14 @@
       $("bgm-volume-value").textContent=volume.value+"%";
     }
     const fx=$("town-effects-toggle");if(fx){fx.hidden=!gameMode();fx.disabled=!ready||gameBgmBusy;fx.setAttribute("aria-pressed",String(townEffectsEnabled()));fx.textContent=townEffectsEnabled()?"効果音 ON":"効果音 OFF";}
-    if(!townEffectsEnabled()){window.HanakoTownRideSFX?.cancelAll();window.HanakoBattleSFX?.stop();}
+    if(!townEffectsEnabled()){window.HanakoTownRideSFX?.cancelAll();window.HanakoBattleSFX?.stop();window.HanakoTownDockSFX?.stop();}
     status.textContent=message||(ready?"":"BGMは現在利用できません");
     syncLocationPickerValues();
   }
   function syncGameBgm(visible){
     gameBgmVisible=visible&&!!report;
     if(!gameBgmVisible)window.HanakoBGM?.cancelTapEffect?.();
-    if(!gameBgmVisible||mode!=="town")window.HanakoTownRideSFX?.cancelAll();
+    if(!gameBgmVisible||mode!=="town"){window.HanakoTownRideSFX?.cancelAll();window.HanakoTownDockSFX?.stop();}
     if(!gameBgmVisible||mode!=="battle")stopBattle();
     const row=$("game-bgm");if(row)row.hidden=!gameBgmVisible;
     const api=window.HanakoBGM;
@@ -2162,7 +2164,7 @@
     const path=event.composedPath?.()||[];
     if(!path.some(n=>gameTapScopes.has(n?.id)))return null;
     const button=path.find(n=>n?.matches?.("button,[role=button],a[href]"));
-    if(button&&!button.disabled&&button.getAttribute?.("aria-disabled")!=="true"){if(button.closest?.(".hb-action"))return null;return button;}
+    if(button&&!button.disabled&&button.getAttribute?.("aria-disabled")!=="true"){if(button.closest?.(".hb-action,.town-dock-action"))return null;return button;}
     // A backdrop only counts when the existing dialog handler dismisses it.
     const target=event.target;
     if(target?.tagName==="DIALOG"&&gameTapScopes.has(target.id)&&target.open){
@@ -2214,7 +2216,7 @@
     const toggle=$("bgm-toggle"),track=$("bgm-track"),volume=$("bgm-volume");
     if(!api||!toggle||!track||!volume){updateBgmUi();return;}
     updateMusicChoices();
-    const fx=$("town-effects-toggle");if(fx)fx.onclick=()=>{if(gameBgmBusy||!gameBgmVisible||!gameMode())return;townEffectsOn=!townEffectsEnabled();updateBgmUi();if(townEffectsEnabled()){api.prepareTapEffect?.();api.prepareMapEffect?.();}else{api.cancelTapEffect?.();api.cancelMapEffect?.();window.HanakoTownRideSFX?.cancelAll();window.HanakoBattleSFX?.stop();}};
+    const fx=$("town-effects-toggle");if(fx)fx.onclick=()=>{if(gameBgmBusy||!gameBgmVisible||!gameMode())return;townEffectsOn=!townEffectsEnabled();updateBgmUi();if(townEffectsEnabled()){api.prepareTapEffect?.();api.prepareMapEffect?.();}else{api.cancelTapEffect?.();api.cancelMapEffect?.();window.HanakoTownRideSFX?.cancelAll();window.HanakoBattleSFX?.stop();window.HanakoTownDockSFX?.stop();}};
     toggle.onclick=async()=>{
       if(gameBgmBusy||!gameBgmVisible)return;
       gameBgmBusy=true;updateBgmUi();
@@ -2224,7 +2226,7 @@
         const ok=await (wasPlaying?api.stop():api.start(track.value));
         if(ok===false)message=wasPlaying?"停止状態を確認できません":"再生できませんでした";
         else if(!wasPlaying&&townEffectsEnabled()){void api.prepareTapEffect?.();void api.prepareMapEffect?.();}
-        else if(!townEffectsEnabled()){api.cancelTapEffect?.();api.cancelMapEffect?.();window.HanakoTownRideSFX?.cancelAll();}
+        else if(!townEffectsEnabled()){api.cancelTapEffect?.();api.cancelMapEffect?.();window.HanakoTownRideSFX?.cancelAll();window.HanakoTownDockSFX?.stop();}
         if(!gameBgmVisible&&api.isPlaying())await api.stop();
       }catch{message="BGMを操作できませんでした";}
       finally{gameBgmBusy=false;updateBgmUi(message);}
@@ -2237,7 +2239,7 @@
       catch{message="曲を切り替えられませんでした";}
       finally{gameBgmBusy=false;updateBgmUi(message);}
     };
-    volume.oninput=()=>{api.setVolume(Number(volume.value)/100);window.HanakoTownRideSFX?.setVolume(api.getVolume());window.HanakoBattleSFX?.setVolume(api.getVolume());$("bgm-volume-value").textContent=String(Math.round(api.getVolume()*100))+"%";};
+    volume.oninput=()=>{api.setVolume(Number(volume.value)/100);window.HanakoTownRideSFX?.setVolume(api.getVolume());window.HanakoBattleSFX?.setVolume(api.getVolume());window.HanakoTownDockSFX?.setVolume(api.getVolume());$("bgm-volume-value").textContent=String(Math.round(api.getVolume()*100))+"%";};
   }
   // Manual map selection changes scenery only, never report or account data.
   // If music is ON, it follows the new location; if OFF, it stays OFF.
@@ -2261,7 +2263,7 @@
     }catch{}
   }
   function cancelTownTransfer(){
-    stopBattle();window.HanakoTownRideSFX?.cancelAll();
+    stopBattle();window.HanakoTownRideSFX?.cancelAll();window.HanakoTownDockSFX?.stop();
     ++townTransferEpoch;
     for(const key of ["town-transfer-curtain","town-cross-curtain"]){const curtain=$(key);if(curtain)delete curtain.dataset.phase;}
     if(mode!=="live"||!report)window.HanakoBGM?.cancelTapEffect?.();window.HanakoBGM?.cancelMapEffect?.();
