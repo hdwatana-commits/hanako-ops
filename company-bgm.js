@@ -128,6 +128,22 @@ function setPersonalTracks(rows,loader){
  // Losing a session or song must immediately revoke playback and cached bytes.
  const track=allTracks().find(x=>x.id===selected);if(track)chosen=track;else{stop();chosen=M[0];}
 }
-g.HanakoBGM={get tracks(){return allTracks().map(({id,title,description})=>({id,title,description}))},setPersonalTracks,start,select,stop,setVolume,isPlaying:()=>playing,getSelected:()=>chosen.id,getVolume:()=>vol};g.addEventListener('pagehide',()=>stop());
+// Original non-musical NES-like two-phase transition effect; no game recording or tune.
+async function prepareMapEffect(){try{init();if(c.state!=='running')await c.resume();return c.state==='running';}catch{return false;}}
+async function playMapEffect(phase){
+ if(phase!=='close'&&phase!=='open')return false;
+ const started=performance.now();
+ if(!await prepareMapEffect()||performance.now()-started>150||vol<=0)return false;
+ const t=c.currentTime+.006,d=phase==='close'?.185:.213;
+ // Quantized pitch sweeps (down / up) recreate the texture of a vintage sound chip, not a melody.
+ const freqs=phase==='close'?[970,800,660,520,400,303,235,176]:[173,224,290,365,460,590,755,925,1120];
+ const o=c.createOscillator(),v=c.createGain();o.type='square';
+ const amp=Math.min(.075,vol*.15);
+ v.gain.setValueAtTime(.0001,t);v.gain.linearRampToValueAtTime(amp,t+.008);v.gain.setValueAtTime(amp,t+d*.63);v.gain.exponentialRampToValueAtTime(.0001,t+d);
+ for(let i=0;i<freqs.length;i++)o.frequency.setValueAtTime(freqs[i],t+i*d/freqs.length);
+ o.connect(v);v.connect(c.destination);o.onended=()=>{try{o.disconnect();v.disconnect();}catch{}};
+ o.start(t);o.stop(t+d+.004);return true;
+}
+g.HanakoBGM={prepareMapEffect,playMapEffect,get tracks(){return allTracks().map(({id,title,description})=>({id,title,description}))},setPersonalTracks,start,select,stop,setVolume,isPlaying:()=>playing,getSelected:()=>chosen.id,getVolume:()=>vol};g.addEventListener('pagehide',()=>stop());
 })(window);
 
