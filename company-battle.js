@@ -1,7 +1,25 @@
 /* Hanako Company: original, local-only RPG minigame. No business data is changed. */
 (() => {
   "use strict";
-  const BOSS_MAX = 2400, PARTY_MAX = 960;
+  const BOSS_MAX = 3000, PARTY_MAX = 960, MAX_HEALS = 5;
+  // Each intent is locked in before the player acts; changing a boss phase
+  // changes the following forecast, never an already advertised attack.
+  const INTENTS = Object.freeze([
+    [{kind:"normal",damage:115},{kind:"heavy",damage:360},{kind:"barrier",damage:70},{kind:"normal",damage:135}],
+    [{kind:"normal",damage:165},{kind:"heavy",damage:470},{kind:"barrier",damage:90},{kind:"normal",damage:185}],
+    [{kind:"heavy",damage:590},{kind:"normal",damage:215},{kind:"barrier",damage:120},{kind:"normal",damage:225}]
+  ]);
+  function bossStage(boss) { return boss > BOSS_MAX * 2/3 ? 1 : boss > BOSS_MAX/3 ? 2 : 3; }
+  function nextIntent(s) {
+    const stage = bossStage(s.boss);
+    return {...INTENTS[stage - 1][s.turn % 4],stage};
+  }
+  function describeIntent(intent, busy) {
+    const heading = "第" + intent.stage + "形態｜" + (busy ? "反撃：" : "次：");
+    if (intent.kind === "heavy") return heading + "大技 " + intent.damage + " → 防御！";
+    if (intent.kind === "barrier") return heading + "結晶防壁 " + intent.damage + " → 回復・応援";
+    return heading + "通常 " + intent.damage;
+  }
   const BOSS_NAME = "星晶の番人";
   const TEAM_NAMES = {
     "社長":"きらめきの号令", "統括":"雷雲ストライク", "本部":"スターアナライズ",
@@ -41,7 +59,7 @@
   const reduce = () => !!window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   function playerSkill(p) {
     if (!p) return "スターアタック";
-    if (UNIQUE_SKILLS[p.name]) return UNIQUE_SKILLS[p.name];
+    if (UNIQUE_SKILLS[p.key] || UNIQUE_SKILLS[p.name]) return UNIQUE_SKILLS[p.key] || UNIQUE_SKILLS[p.name];
     const role = p.role;
     if (/リサーチ/.test(role)) return "ひらめきの一撃";
     if (/品質|リーダー/.test(role)) return "完璧チェック";
@@ -54,19 +72,19 @@
   function participantsOf(input) {
     const seen = new Set();
     return (Array.isArray(input) ? input : []).filter(p => {
-      const n = normalize(p?.name);
-      if (!n || seen.has(n)) return false;
+      const n = normalize(p?.id) || normalize(p?.name);
+      if (!normalize(p?.name) || !n || seen.has(n)) return false;
       seen.add(n); return true;
     }).map(p => ({
-      name: asText(p.name), key: normalize(p.name), team: asText(p.team), role: asText(p.role),
+      name: asText(p.name), key: normalize(p.id) || normalize(p.name), team: asText(p.team), role: asText(p.role),
       portrait: p.portrait
     }));
   }
   function fresh(key, selection) {
     return {
       key, selected: selection || "", boss: BOSS_MAX, party: PARTY_MAX,
-      turn: 0, charge: 0, buff: 0, phase: "ready", busy: false,
-      message: "星晶の番人が現れた！ 仲間をタップして技を選ぼう。"
+      turn: 0, charge: 0, buff: 0, counterBonus: 0, heals: MAX_HEALS, phase: "ready", busy: false,
+      message: "敵の予告を見て作戦を選ぼう。大技は防御、結晶防壁は応援・回復が有効！"
     };
   }
   function button(cls, label, action, handler) {
@@ -109,10 +127,15 @@
     setMeter(view.bossHp, state.boss);
     setMeter(view.partyHp, state.party);
     view.wrap.dataset.phase = state.phase;
+    view.wrap.dataset.bossStage = String(bossStage(state.boss));
+    const intent = state.pending?.intent || nextIntent(state);
+    view.forecast.dataset.intent = state.phase === "ready" ? intent.kind : "normal";
+    const forecastText = state.phase === "ready" ? describeIntent(intent, state.busy) : state.phase === "victory" ? "星晶の番人を撃破！" : "全滅… 再挑戦できます";
+    if (view.forecast.textContent !== forecastText) view.forecast.textContent = forecastText;
     view.wrap.dataset.busy = String(state.busy);
     view.wrap.dataset.paused = String(!active || document.hidden);
-    view.phase.textContent = "TURN " + String(state.turn).padStart(2, "0") + " ｜ 連携 " + "★".repeat(state.charge) + "☆".repeat(3 - state.charge);
-    view.phase.setAttribute("aria-label", "ターン " + state.turn + "、連携ゲージ " + state.charge + "/3");
+    view.phase.textContent = "TURN " + String(state.turn).padStart(2, "0") + " ｜ 連携 " + "★".repeat(state.charge) + "☆".repeat(3 - state.charge) + (state.counterBonus ? " ｜ 反撃↑" : "");
+    view.phase.setAttribute("aria-label", "ターン " + state.turn + "、連携ゲージ " + state.charge + "/3" + (state.counterBonus ? "、反撃強化中" : ""));
     if (view.msg.textContent !== state.message) view.msg.textContent = state.message;
     const p = selected();
     if (p) {
@@ -129,6 +152,13 @@
     }
     view.select.disabled = disabled;
     for (const control of view.actions) control.disabled = disabled;
+    view.heal.disabled = disabled || state.heals <= 0;
+    view.heal.textContent = "回復 " + state.heals;
+    view.heal.setAttribute("aria-label", "仲間を回復、残り" + state.heals + "回");
+    view.guard.title = "大技のダメージを80%軽減し、次の攻撃を強化";
+    view.support.title = "次の攻撃2回を強化し、連携ゲージを2増やす";
+    view.heal.title = "HPを最大420回復、残り" + state.heals + "回";
+    view.team.title = "連携ゲージ3で強力な必殺技";
     view.team.textContent = state.charge >= 3 ? "連携必殺" : "総攻撃";
     view.team.setAttribute("aria-label", state.charge >= 3 ? "全員で連携必殺技" : "全員で総攻撃");
     view.result.hidden = state.phase === "ready";
@@ -160,7 +190,7 @@
     view.wrap.dataset.effect = kind;
     if (kind === "skill" && actorKey) {
       const actor = view.people.find(p => p.key === actorKey);
-      if (actor) view.wrap.dataset.skillTeam = actor.name === "ハナ社長" ? "president" : TEAM_EFFECTS[actor.team] || "other";
+      if (actor) view.wrap.dataset.skillTeam = actor.key === "ハナ社長" ? "president" : TEAM_EFFECTS[actor.team] || "other";
     }
     view.effect.textContent = text;
     view.effect.hidden = false;
@@ -179,21 +209,23 @@
     if (!active || !view || !state || state.phase !== "ready" || state.busy || document.hidden) return;
     const p = selected();
     if (!p) return;
+    if (kind === "heal" && state.heals <= 0) return;
+    const intent = nextIntent(state);
     state.busy = true;
     state.turn++;
     let damage = 0, heal = 0, guard = false, united = false, msg, effect = kind;
     const index = Math.max(0, view.people.findIndex(x => x.key === p.key));
-    const bonus = state.buff > 0 ? 80 : 0;
+    const bonus = (state.buff > 0 ? 90 : 0) + state.counterBonus;
     if (kind === "skill") {
-      damage = 180 + ((index * 17 + state.turn * 13) % 69) + bonus;
+      damage = 190 + ((index * 17 + state.turn * 13) % 69) + bonus;
       state.charge = Math.min(3, state.charge + 1);
-      state.buff = Math.max(0, state.buff - 1);
+      state.buff = Math.max(0, state.buff - 1); state.counterBonus = 0;
       msg = p.name + "の「" + playerSkill(p) + "」！ " + damage + "ダメージ！";
     } else if (kind === "team") {
       const max = state.charge >= 3;
       damage = (max ? 470 : 315) + bonus + state.charge * 22;
       state.charge = max ? 0 : Math.max(0, state.charge - 1);
-      state.buff = Math.max(0, state.buff - 1);
+      state.buff = Math.max(0, state.buff - 1); state.counterBonus = 0;
       united = true;
       msg = (max ? "みんなの連携必殺！ " : "みんなで総攻撃！ ") + damage + "ダメージ！";
     } else if (kind === "support") {
@@ -202,21 +234,24 @@
       msg = p.name + "がみんなを応援！ 連携ゲージと攻撃力アップ。";
     } else if (kind === "guard") {
       guard = true; state.charge = Math.min(3, state.charge + 1);
-      msg = "みんなで防御！ 次の反撃をしっかりガード。"; united = true;
+      if (intent.kind === "heavy") state.counterBonus = 140;
+      msg = intent.kind === "heavy" ? "大技を防御！ 反撃の威力アップ。" : "みんなで防御！ ダメージを80%軽減。";
+      united = true;
     } else if (kind === "heal") {
-      heal = Math.min(PARTY_MAX - state.party, 270);
-      state.party += heal; state.charge = Math.min(3, state.charge + 1);
-      msg = "みんなで回復！ HPが" + heal + "回復。"; united = true;
+      heal = Math.min(PARTY_MAX - state.party, 420);
+      state.party += heal; state.heals--; state.charge = Math.min(3, state.charge + 1);
+      msg = "HPが" + heal + "回復！ 残り" + state.heals + "回。"; united = true;
     } else {
       state.busy = false; update(); return;
     }
     if (damage) {
+      if (intent.kind === "barrier") damage = Math.round(damage * .4);
       damage = Math.min(damage, state.boss);
-      msg = msg.replace(/\d+ダメージ！$/, damage + "ダメージ！");
+      msg = msg.replace(/\d+ダメージ！$/, damage + "ダメージ！") + (intent.kind === "barrier" ? " 防壁で60%軽減。" : "");
       state.boss = Math.max(0, state.boss - damage);
     }
     const win = state.boss === 0;
-    const counter = win ? 0 : Math.min(state.party, guard ? 24 + (state.turn % 3) * 6 : 58 + (state.turn % 4) * 18);
+    const counter = win ? 0 : Math.min(state.party, guard ? Math.ceil(intent.damage * .2) : intent.damage);
     const result = win ? "victory" : state.party <= counter ? "defeat" : "ready";
     // The turn is fully accounted immediately; timers are visual only and cannot
     // leave unfinished attacks behind if the user switches screens.
@@ -225,10 +260,10 @@
     const settledMessage = result === "victory"
       ? "星晶の番人を撃破！ みんなの勝利だ！"
       : result === "defeat" ? "みんなのHPがなくなった。再挑戦できます。"
-      : msg + "　番人の反撃 " + counter + "。";
+      : msg + "　番人の" + (intent.kind === "heavy" ? "大技" : "反撃") + " " + counter + "。";
     state.message = msg;
     state.phase = "ready";
-    state.pending = {result, message: settledMessage};
+    state.pending = {result, message: settledMessage, intent};
     update();
     showEffect(effect, kind === "skill" ? playerSkill(p) : kind === "team" ? "オールスターアタック" : kind === "heal" ? "ヒーリングライト" : kind === "support" ? "応援の光" : "星の盾", attackText, kind === "skill" || kind === "support" ? p.key : "", united);
     sfx(kind === "support" ? "skill" : kind);
@@ -238,7 +273,7 @@
       if (win) return;
       state.message = settledMessage;
       update();
-      showEffect("enemy", "星晶の反撃", "-" + counter, "", false);
+      showEffect("enemy", intent.kind === "heavy" ? "星晶の大技" : intent.kind === "barrier" ? "防壁からの反撃" : "星晶の反撃", "-" + counter, "", false);
       sfx("boss-hit");
     }, firstDelay);
     later(() => {
@@ -272,7 +307,9 @@
     const bossHp = meter("ボスHP", "boss", BOSS_MAX);
     const partyHp = meter("仲間HP", "party", PARTY_MAX);
     const phase = make("div", "hb-phase");
-    top.append(bossName, bossHp.field, partyHp.field, phase);
+    const forecast = make("div", "hb-forecast");
+    forecast.setAttribute("role", "status"); forecast.setAttribute("aria-live", "polite");
+    top.append(bossName, bossHp.field, partyHp.field, phase, forecast);
     const stage = make("div", "hb-stage");
     const boss = make("img", "hb-boss");
     boss.src = "company-battle-boss.svg"; boss.alt = BOSS_NAME; boss.draggable = false;
@@ -323,7 +360,7 @@
     wrap.append(top, stage, msg, controls, note);
     root.replaceChildren(wrap);
     view = {root, key, wrap, people, playSfx: typeof options.playSfx === "function" ? options.playSfx : null,
-      stage, boss, party, damage, effect, bossHp, partyHp, phase, msg, members, select, skill, team,
+      stage, boss, party, damage, effect, bossHp, partyHp, phase, forecast, msg, members, select, skill, team, heal, guard, support,
       result, resultTitle, resultText, rematch: retry, actions: [skill, support, team, guard, heal]};
   }
   function render(root, options = {}) {

@@ -157,3 +157,35 @@
 .hb-party .hb-member:is([data-team='統括'],[data-team='president'],[data-team='command']){--hb-team-ink:#e6cf8d}
 @media(max-width:720px){.hb-boss{width:clamp(112px,37vw,150px)}.hb-effect{height:clamp(98px,32vw,131px)}}
 @media(max-width:355px){.hb-boss{width:100px}}
+
+/* v44: short tactical forecast under the two HP meters, not in the battle stage. */
+.hb-topbar .hb-forecast{grid-column:1/-1;grid-row:3}
+.hb-forecast{--hb-intent-border:#6b9c95;--hb-intent-bg:#304c59;--hb-intent-ink:#dcfff0;display:flex;align-items:center;justify-content:center;gap:5px;min-width:0;margin:0;padding:2px 5px;border:1px solid var(--hb-intent-border);background:var(--hb-intent-bg);color:var(--hb-intent-ink);font-size:11px;line-height:1.15;font-weight:900;text-align:center;white-space:normal;overflow-wrap:anywhere;box-shadow:inset 0 1px #ffffff12}
+.hb-forecast::before{content:'◆';font-size:9px;line-height:1;color:var(--hb-intent-ink);flex:none}
+.hb-forecast[data-intent='heavy'],.hb-battle[data-intent='heavy'] .hb-forecast{--hb-intent-border:#f2af85;--hb-intent-bg:#713e55;--hb-intent-ink:#ffebc7}
+.hb-forecast[data-intent='heavy']::before,.hb-battle[data-intent='heavy'] .hb-forecast::before{content:'!';display:grid;place-items:center;width:10px;height:10px;color:#42253d;background:#ffdda2;font:900 9px/1 ui-monospace,monospace;box-shadow:1px 1px #4c2444}
+.hb-forecast[data-intent='barrier'],.hb-battle[data-intent='barrier'] .hb-forecast{--hb-intent-border:#b7a7de;--hb-intent-bg:#4d4378;--hb-intent-ink:#eee5ff}
+.hb-forecast[data-intent='barrier']::before,.hb-battle[data-intent='barrier'] .hb-forecast::before{content:'◇';font-size:12px}
+.hb-forecast[hidden],.hb-forecast:empty{display:none!important}
+.hb-battle[data-boss-stage='2'] .hb-stage{border-color:#cdaa85;box-shadow:inset 0 0 0 2px #513654}
+.hb-battle[data-boss-stage='3'] .hb-stage{border-color:#d79aa7;box-shadow:inset 0 0 0 2px #703b56}
+.hb-battle[data-boss-stage='2'] .hb-boss-name{color:#ffe0aa}
+.hb-battle[data-boss-stage='3'] .hb-boss-name{color:#ffd2d8}
+.hb-battle[data-boss-stage='2'] .hb-phase{color:#f3d398}
+.hb-battle[data-boss-stage='3'] .hb-phase{color:#ffc5c7}
+.hb-battle[data-boss-stage='2'] .hb-boss:not(.is-hit){filter:drop-shadow(2px 2px #412339) drop-shadow(0 0 5px #ecbd859b)}
+.hb-battle[data-boss-stage='3'] .hb-boss:not(.is-hit){filter:drop-shadow(2px 2px #412339) drop-shadow(0 0 6px #ff87a080)}
+@media(max-width:720px){
+ .hb-battle{gap:2px}
+ .hb-topbar{gap:1px 4px;padding-block:2px}
+ .hb-forecast{font-size:10px;line-height:1.15;padding:1px 3px;gap:4px}
+}
+@media(max-width:355px){.hb-forecast{font-size:9px}}
+/* The extra forecast row must not push action controls under iPhone navigation. */
+@media(max-width:420px){
+ .hb-boss{width:clamp(104px,33vw,139px)}
+ .hb-battle{gap:1px}
+ .hb-stage{padding-bottom:2px}
+ .hb-party{gap:1px}
+}
+@media(max-width:355px){.hb-boss{width:100px}}

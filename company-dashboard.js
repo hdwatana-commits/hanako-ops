@@ -10,6 +10,35 @@
   const list = value => Array.isArray(value) ? value.filter(x => x && typeof x === "object") : [];
   const text = value => typeof value === "string" && value.trim() ? value : "未確認";
   const blank = value => value == null ? "" : text(value);
+  // Display aliases never alter stored reports, platform brand names or staff identity.
+  const staffAliases=Object.freeze({"マナ":"クルミ","ダイチ":"ゴンダ","シオン":"シラキ","レイ":"クロダ","ユイ":"ルリ"});
+  const staffIds=Object.freeze(Object.fromEntries(Object.entries(staffAliases).map(([id,label])=>[label,id])));
+  const staffId=name=>Object.prototype.hasOwnProperty.call(staffIds,name)?staffIds[name]:name;
+  const staffLabel=name=>Object.prototype.hasOwnProperty.call(staffAliases,name)?staffAliases[name]:name;
+  const roleId=role=>role.staffId||staffId(role.name);
+  const ownerLabels=value=>typeof value==="string"?value.split(/([、・,，／/+&＆\s]+)/).map(part=>staffLabel(part)).join(""):value;
+  // Historical prose is changed only for old names used as distinct human
+  // names (particles, honorifics, labels or punctuation), not katakana words
+  // such as レイアウト, プレイ, マナー, or the child-care brand ルリ/るり.
+  const proseNames=/(^|[^\p{Script=Katakana}ーA-Za-z0-9])(?:マナ|ダイチ|シオン|レイ|ユイ)(?=$|[\s、。・，．,:：;；()（）「」『』【】/／+&＆]|さん|ちゃん|氏|担当|リーダー|が|は|を|の|へ|に|と|も|から|より|まで)/gu;
+  const displayProse=value=>typeof value==="string"?value.replace(proseNames,(match,prefix)=>prefix+staffLabel(match.slice(prefix.length))):value;
+  function displayReport(payload){
+    const out={...payload};
+    for(const key of ["summaryToday","summaryTomorrow"])if(Array.isArray(payload[key]))out[key]=payload[key].map(displayProse);
+    if(Array.isArray(payload.roles))out.roles=payload.roles.map(row=>{
+      if(!row||typeof row!=="object")return row;
+      const next={...row,name:staffLabel(typeof row.name==="string"?row.name.trim():row.name)};
+      for(const key of ["note","liveTask"])if(typeof next[key]==="string")next[key]=displayProse(next[key]);
+      if(row.profileComment&&typeof row.profileComment==="object"&&!Array.isArray(row.profileComment))next.profileComment={...row.profileComment,text:displayProse(row.profileComment.text),sourceNote:displayProse(row.profileComment.sourceNote)};
+      return next;
+    });
+    if(Array.isArray(payload.tasks))out.tasks=payload.tasks.map(row=>row&&typeof row==="object"?{...row,owner:ownerLabels(row.owner),title:displayProse(row.title),note:displayProse(row.note)}:row);
+    // A post's brand and topic may refer to an actual person/brand; preserve
+    // both verbatim. Only internal notes and explicitly named task owners vary.
+    if(Array.isArray(payload.posts))out.posts=payload.posts.map(row=>row&&typeof row==="object"?{...row,note:displayProse(row.note)}:row);
+    return out;
+  }
+
   const number = value => Number.isFinite(value) && value >= 0 ? value.toLocaleString("ja-JP") : value === "非提供" ? "非提供" : value === "未確認" ? "未確認" : "未取得";
   const jst = value => value && Number.isFinite(Date.parse(value))
     ? new Date(value).toLocaleString("ja-JP", { timeZone:"Asia/Tokyo", month:"long", day:"numeric", hour:"2-digit", minute:"2-digit", hourCycle:"h23" })
@@ -173,25 +202,29 @@
     ["アカネ","カレーうどん","品質リーダー"],
     ["ダイチ","カレーうどん","リサーチ"],
     ["ソウ","カレーうどん","X制作"]
-  ].map(([name,team,role])=>({name,team,role}));
+  ].map(([id,team,role])=>({name:staffLabel(id),staffId:id,team,role}));
   function rosterRoles() {
     const recorded=new Map();
     for(const row of list(report?.roles)){
       if(typeof row.name!=="string")continue;
-      const name=row.name.trim(), previous=recorded.get(name);
+      // A child-care brand/person called ルリ is not the fashion X staff member.
+      if(row.name.trim()==="ルリ"&&/子育て|育児|childcare|parenting/i.test(String(row.team||"")))continue;
+      const name=staffId(row.name.trim()), previous=recorded.get(name);
       if(!previous){recorded.set(name,row);continue;}
       // Duplicate entries cannot create extra agents. Keep the newer live
       // observation and the newer available daily details.
       const oldTime=Date.parse(previous.liveUpdatedAt||"");
       const newTime=Date.parse(row.liveUpdatedAt||"");
-      const daily={...previous,...row};
-      if(Number.isFinite(oldTime)&&(!Number.isFinite(newTime)||oldTime>newTime)){
-        for(const key of ["liveStatus","liveUpdatedAt","liveTask"])daily[key]=previous[key];
-      }
+      const oldDaily=Date.parse(previous.verifiedAt||previous.asOf||"");
+      const newDaily=Date.parse(row.verifiedAt||row.asOf||"");
+      const previousNewer=Number.isFinite(oldDaily)&&(!Number.isFinite(newDaily)||oldDaily>newDaily);
+      const daily=previousNewer?{...row,...previous}:{...previous,...row};
+      const newerLive=Number.isFinite(oldTime)&&(!Number.isFinite(newTime)||oldTime>newTime)?previous:row;
+      if(Number.isFinite(oldTime)||Number.isFinite(newTime))for(const key of ["liveStatus","liveUpdatedAt","liveTask"])daily[key]=newerLive[key];
       recorded.set(name,daily);
     }
     return organizationRoster.map(identity=>{
-      const actual=recorded.get(identity.name);
+      const actual=recorded.get(identity.staffId);
       return actual
         ? {...actual,...identity,rosterOnly:false}
         : {...identity,status:"unknown",rosterOnly:true};
@@ -211,7 +244,7 @@
     return n;
   };
   function pixelPortrait(role,tag="div") {
-    const name=text(role.name), p=(Object.prototype.hasOwnProperty.call(pixelStaff,name)?pixelStaff[name]:null)||{hair:"#67576b",coat:"#8592aa",light:"#d0d9e8",style:"bob",hat:"star",prop:"book",title:"スタッフ"};
+    const name=text(role.name), id=roleId(role), p=(Object.prototype.hasOwnProperty.call(pixelStaff,id)?pixelStaff[id]:null)||{hair:"#67576b",coat:"#8592aa",light:"#d0d9e8",style:"bob",hat:"star",prop:"book",title:"スタッフ"};
     const icon=el(tag,"","pixel-avatar"+(p.kind==="cloud"?" pixel-cloud":""));
     icon.setAttribute("aria-hidden","true");
     icon.dataset.person=name;icon.title=p.title;
@@ -506,7 +539,7 @@
     if(["blocked","error","failed","needs_attention"].includes(raw))return out("blocked",fresh?"要対応":"要対応記録");
     return out("unknown","確認待ち",false,"現在の稼働状態が未取得です");
   }
-  const roleKey=role=>JSON.stringify([role.team,role.name,role.role]);
+  const roleKey=role=>JSON.stringify([role.team,roleId(role),role.role]);
   const teamOrder=["統括","本部","ファッション","キッチン","子育て","美容","カレーうどん"];
   const roleOrder=role=>["リーダー","品質リーダー","統括責任者"].includes(role.role)?0:role.role==="リサーチ"?1:2;
   // Illustrative biographies are fictional settings, not work history.
@@ -625,7 +658,7 @@
   }
   function showRoleDetail(role,opener=null) {
     const x=liveState(role),body=$("live-detail-body"),dialog=$("live-detail");
-    const [skill,style,favorite,voice,idle]=roleProfiles[role.name]||["記録確認","担当業務を確認する","文具","記録を大切にします。","次の業務を待ちます。"];
+    const [skill,style,favorite,voice,idle]=roleProfiles[roleId(role)]||["記録確認","担当業務を確認する","文具","記録を大切にします。","次の業務を待ちます。"];
     const evidence=roleEvidence(role);
     const candidate=role.profileComment;
     // Authored daily lines are only used when their exact dated source record
@@ -646,7 +679,7 @@
       const sprite=pixelPortrait(role);
       const head=el("div","","role-modal-head"), who=el("div","","role-modal-who");
       const name=el("h2",role.name);name.id="role-dialog-title";
-      who.append(name,el("p",role.team+"・"+role.role),el("span",pixelStaff[role.name]?.title||role.role,"role-modal-title"));
+      who.append(name,el("p",role.team+"・"+role.role),el("span",pixelStaff[roleId(role)]?.title||role.role,"role-modal-title"));
       head.append(sprite,who);
       const bio=el("section","","role-modal-bio");
       bio.append(el("h3","プロフィール"));
@@ -1344,7 +1377,7 @@
     const candidates=l.walkTo.map(p=>({p,d:Math.hypot(p[0]-home[0],p[1]-home[1])})).filter(x=>x.d>=22).sort((a,b)=>a.d-b.d);
     let outward=[];
     // Short excursions toward accessible corridors, sometimes to the cafe.
-    const seed=Array.from(entry.role.name).reduce((n,c)=>n+c.codePointAt(0),0);
+    const seed=Array.from(roleId(entry.role)).reduce((n,c)=>n+c.codePointAt(0),0);
     const choices=candidates.slice(0,3);const pick=(seed%Math.max(1,choices.length));
     for(const choice of [...choices.slice(pick),...choices.slice(0,pick),...candidates.slice(3)]){
       outward=townRoute(l,home,choice.p);if(outward.length)break;
@@ -1690,7 +1723,7 @@
   // or a status override. They never appear in the real report or profile.
   const townMoodKeys=["worry","surprise","think","happy","frustrated","argue","cry","sad"];
   function townEmotionFaces(icon,role){
-    const svg=icon.children[0],name=role?.name||"ハナ社長",p=role?pixelStaff[name]:null;
+    const svg=icon.children[0],name=role?.name||"ハナ社長",p=role?pixelStaff[roleId(role)]:null;
     if(!svg)return icon;
     const ceo=!role,cloud=p?.kind==="cloud",animal=role&&p?.kind&&p.kind!=="human"&&!cloud;
     const bird=p?.kind==="bird"||p?.kind==="owl";
@@ -1788,7 +1821,7 @@
     if(direction==="front")return townEmotionFaces(pixelPortrait(role,"span"),role);
     const icon=el("span","","pixel-avatar town-direction-art"+(role?.name==="トモ"?" pixel-cloud":""));
     icon.setAttribute("aria-hidden","true");icon.dataset.person=role?.name||"ハナ社長";
-    const rear=direction==="back",left=direction==="left",p=role?pixelStaff[role.name]:null;
+    const rear=direction==="back",left=direction==="left",p=role?pixelStaff[roleId(role)]:null;
     const svg=pxNode("svg",{viewBox:role?"0 0 30 32":"0 0 56 40","shape-rendering":"crispEdges","focusable":"false","aria-hidden":"true"});
     const root=pxNode("g",left?{transform:role?"translate(30 0) scale(-1 1)":"translate(56 0) scale(-1 1)"}:{});
     svg.append(root);let layer=root;
@@ -2041,7 +2074,7 @@
     const presidentPortrait=hanaTownStanding("front");
     presidentPortrait.querySelector("svg")?.setAttribute("viewBox","12 0 33 40");
     const participants=[{name:"ハナ社長",team:"社長",role:"代表",portrait:presidentPortrait},...roles.map(role=>({
-      name:role.name,team:role.team,role:role.role,portrait:pixelPortrait(role,"span")
+      name:role.name,id:roleId(role),team:role.team,role:role.role,portrait:pixelPortrait(role,"span")
     }))];
     api.render(root,{participants,playSfx:kind=>{
       if(mode!=="battle"||!report||!gameBgmVisible||!townEffectsEnabled()||townTransferActive()||document.hidden)return;
@@ -2393,7 +2426,7 @@
     $("notice").textContent=message;$("login").hidden=!login;
   }
   function render(row,forceStatus=false) {
-    report=row.payload;reportUpdatedAt=row.updated_at;
+    report=displayReport(row.payload);reportUpdatedAt=row.updated_at;
     $("report").hidden=false;$("jump").hidden=false;$("login").hidden=true;
     const updated=Date.parse(row.updated_at || "");
     const stale=!Number.isFinite(updated)||Date.now()-updated>24*60*60*1000;
