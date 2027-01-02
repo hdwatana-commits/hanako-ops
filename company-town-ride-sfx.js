@@ -8,7 +8,7 @@
   const ms=()=>g.performance?.now?.()??Date.now();
   const clamp=x=>Math.max(0,Math.min(1,Number.isFinite(Number(x))?Number(x):0));
   const maxDuration=x=>Math.max(.06,Math.min(30,Number.isFinite(Number(x))?Number(x):.35));
-  const enabled=s=>!!s&&!document.hidden&&s.enabled&&(!s.getEnabled||s.getEnabled())&&s.volume>0;
+  const enabled=s=>{try{return !!s&&!document.hidden&&s.enabled&&(!s.getEnabled||s.getEnabled())&&s.volume>0}catch{return false}};
   function sharedVolume(s){
     try{return clamp(s.getVolume?s.getVolume():s.volume)}catch{return 0}
   }
@@ -31,7 +31,8 @@
   }
   function cancelAll(){if(active)cancelSession(active);serial++}
   function sync(s){
-    if(active!==s||s.cancelled||!enabled(s))return false;
+    if(active!==s||s.cancelled)return false;
+    if(!enabled(s)){cancelSession(s);return false;}
     const v=sharedVolume(s);
     if(v<=0){cancelSession(s);return false}
     s.volume=v;
