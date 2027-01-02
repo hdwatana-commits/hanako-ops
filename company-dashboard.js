@@ -1925,6 +1925,8 @@
 
   // One shared music control for the two game views. Never autoplay.
   let gameBgmBusy=false,gameBgmVisible=false,personalMusicUser="",personalMusicSignature="";
+  let townEffectsOn=null; // By default follows BGM (silent on startup); explicit toggle is independent.
+  const townEffectsEnabled=()=>townEffectsOn??!!window.HanakoBGM?.isPlaying();
   function updateBgmUi(message=""){
     const api=window.HanakoBGM,toggle=$("bgm-toggle"),track=$("bgm-track"),volume=$("bgm-volume"),status=$("bgm-status");
     if(!toggle||!track||!volume||!status)return;
@@ -1937,6 +1939,7 @@
       track.value=api.getSelected();volume.value=String(Math.round(api.getVolume()*100));
       $("bgm-volume-value").textContent=volume.value+"%";
     }
+    const fx=$("town-effects-toggle");if(fx){fx.hidden=mode!=="town";fx.disabled=!ready||gameBgmBusy;fx.setAttribute("aria-pressed",String(townEffectsEnabled()));fx.textContent=townEffectsEnabled()?"効果音 ON":"効果音 OFF";}
     status.textContent=message||(ready?"":"BGMは現在利用できません");
   }
   function syncGameBgm(visible){
@@ -1987,6 +1990,7 @@
     const toggle=$("bgm-toggle"),track=$("bgm-track"),volume=$("bgm-volume");
     if(!api||!toggle||!track||!volume){updateBgmUi();return;}
     updateMusicChoices();
+    const fx=$("town-effects-toggle");if(fx)fx.onclick=()=>{if(gameBgmBusy||!gameBgmVisible||mode!=="town")return;townEffectsOn=!townEffectsEnabled();updateBgmUi();if(townEffectsEnabled())api.prepareMapEffect?.();};
     toggle.onclick=async()=>{
       if(gameBgmBusy||!gameBgmVisible)return;
       gameBgmBusy=true;updateBgmUi();
@@ -2019,11 +2023,42 @@
   }
   async function townSwitchMap(id){
     if(!townVariants[id]||id===townLocationId)return;
-    if(mode==="town"&&window.HanakoBGM)townSavedTracks[townLocationId]=window.HanakoBGM.getSelected();
-    closeRoleDetail();closeCeo();stopTownWalks();townCards.clear();townBuilt=false;townLocationId=id;
-    try{window.localStorage?.setItem("hanako-town-location",id);const url=new URL(window.location.href);url.searchParams.set("location",id);window.history?.replaceState(null,"",url.toString());}catch{}
-    if(report&&mode==="town")renderTown();
-    await townMapSong(townSavedTracks[id]||activeTownMeta().song);
+    if(mode!=="town"||!report)return;
+    const api=window.HanakoBGM,curtain=$("town-transfer-curtain");
+    const delay=ms=>new Promise(resolve=>window.setTimeout(resolve,ms));
+    const reduced=!!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    const visible=()=>mode==="town"&&!!report;
+    const fx=phase=>{if(townEffectsEnabled()&&visible())try{void Promise.resolve(api?.playMapEffect?.(phase)).catch(()=>{});}catch{}};
+    if(api)townSavedTracks[townLocationId]=api.getSelected();
+    closeRoleDetail();closeCeo();stopTownWalks();
+    // Warm the next location artwork while the upper/lower shutters close.
+    const file=id==="classic"?"office":id,device=townMobile()?"mobile":"desktop",version=id==="classic"?5:3;
+    const preload=new Promise(resolve=>{try{const img=new Image();img.onload=img.onerror=()=>resolve();img.src="town-map-"+file+"-"+device+".svg?v="+version;if(img.complete)resolve();}catch{resolve();}});
+    try{
+      if(curtain&&!reduced){
+        curtain.dataset.phase="closing";fx("close");
+        await delay(200);
+        curtain.dataset.phase="closed";
+        await Promise.race([preload,delay(420)]);
+        await delay(55);
+      }
+      if(!visible())return;
+      townCards.clear();townBuilt=false;townLocationId=id;
+      try{window.localStorage?.setItem("hanako-town-location",id);const url=new URL(window.location.href);url.searchParams.set("location",id);window.history?.replaceState(null,"",url.toString());}catch{}
+      renderTown();
+      if(curtain&&!reduced){
+        curtain.dataset.phase="opening";fx("open");
+        const music=townMapSong(townSavedTracks[id]||activeTownMeta().song);
+        await delay(230);
+        delete curtain.dataset.phase;
+        await music;
+      }else{
+        // Reduced motion preference: switch instantly, without flashing or sweeping.
+        fx("open");
+        await townMapSong(townSavedTracks[id]||activeTownMeta().song);
+      }
+      if(!gameBgmVisible&&api?.isPlaying())await api.stop();
+    }finally{if(curtain)delete curtain.dataset.phase;}
   }
   function bindTownMapPicker(){
     const picker=$("town-location-select");if(!picker)return;
@@ -2049,6 +2084,7 @@
     if(!live)closeTaskDetails();
     if(!town&&townBuilt)stopTownWalks();
     syncGameBgm(live||town);
+    updateBgmUi();
   }
   function chooseMode(value) {
     mode=value;
