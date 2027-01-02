@@ -880,15 +880,97 @@
     board.replaceChildren(title,content,foot);
   }
 
+  // Both HUDs share the exact state snapshots used by their numerical counts.
+  const statusHudData=new Map();
+  let statusDetailHud="",statusDetailKey="",statusDetailSig="",statusDetailOpener=null;
+  const statusHudLabels=()=>[["在籍","total"],["作業中","running"],["完了","completed"],["待機中","pending"],["要対応","blocked"],[dateValue===tokyoDay()?"確認待ち":"記録のみ","unknown"]];
+  function renderStatusHud(id,rows,stat){
+    const hud=$(id);if(!hud)return;
+    const entries=rows.map((role,i)=>({role,observed:stat[i]}));
+    statusHudData.set(id,{date:dateValue,entries});
+    const town=id==="town-hud",labels=statusHudLabels();
+    if(hud.children.length!==labels.length||Array.from(hud.children).some((node,i)=>node.dataset.statusKey!==labels[i][1]||node.tagName!=="BUTTON")){
+      hud.replaceChildren(...labels.map(([label,key])=>{
+        const b=el("button","",(town?"town-hud-cell ":"hud-cell ")+key);b.type="button";b.dataset.statusKey=key;
+        b.setAttribute("aria-haspopup","dialog");b.setAttribute("aria-controls","status-detail-dialog");
+        b.append(el(town?"b":"strong",""),el(town?"small":"span",label));
+        b.onclick=()=>showStatusDetails(id,key,b);return b;
+      }));
+    }
+    labels.forEach(([label,key],i)=>{
+      const b=hud.children[i],n=key==="total"?entries.length:entries.filter(x=>x.observed.key===key).length;
+      b.firstElementChild.textContent=String(n);b.lastElementChild.textContent=label;
+      b.setAttribute("aria-label",label+" "+n+"名。詳細を開く");
+    });
+    if($("status-detail-dialog")?.open&&statusDetailHud===id)renderStatusDetails();
+  }
+  function renderStatusDetails(){
+    const dialog=$("status-detail-dialog"),body=$("status-detail-body"),title=$("status-detail-title"),summary=$("status-detail-summary");
+    const data=statusHudData.get(statusDetailHud);
+    if(!dialog||!body||!title||!summary||!report||!data||data.date!==dateValue)return;
+    const label=statusHudLabels().find(x=>x[1]===statusDetailKey)?.[0]||"稼働状況";
+    const entries=data.entries.filter(x=>statusDetailKey==="total"||x.observed.key===statusDetailKey)
+      .map(x=>({...x,evidence:roleEvidence(x.role)}));
+    const sig=JSON.stringify([dateValue,statusDetailKey,entries.map(({role,observed,evidence})=>[roleKey(role),observed,evidence])]);
+    if(sig===statusDetailSig)return;
+    statusDetailSig=sig;const scroll=body.scrollTop||0;
+    title.textContent=label+"　"+entries.length+"名";
+    summary.textContent=when(dateValue)+" ／ 選択日の日報・稼働記録";
+    const note=el("p",statusDetailKey==="total"?"在籍スタッフのみ（ハナ社長は別枠）。":statusDetailKey==="pending"?"待機中には、現在の割当・稼働記録がない担当も含みます。":statusDetailKey==="unknown"?"現在の状態を確認できない担当、または別日の記録です。":"表示は確認された業務記録に基づきます。","task-dialog-note");
+    const blocks=[note],groups=new Map();
+    for(const entry of entries){const team=text(entry.role.team)||"その他";if(!groups.has(team))groups.set(team,[]);groups.get(team).push(entry);}
+    const ranked=[...groups.entries()].sort(([a],[b])=>{const ai=teamOrder.indexOf(a),bi=teamOrder.indexOf(b);return (ai<0?99:ai)-(bi<0?99:bi)||a.localeCompare(b,"ja");});
+    if(!entries.length)blocks.push(empty("この状態に該当する担当者はいません。"));
+    for(const [team,staff] of ranked){
+      const section=el("section","","status-detail-team");section.append(el("h3",team+"　"+staff.length+"名"));
+      for(const {role,observed,evidence} of staff){
+        const card=el("article","","status-detail-item "+observed.key),head=el("button","","status-person");head.type="button";
+        head.setAttribute("aria-label",role.name+"のプロフィールを開く");
+        const who=el("span","","status-person-name");who.append(el("strong",text(role.name)),el("small",text(role.role)));
+        head.append(pixelPortrait(role),who,el("span",observed.label,"status-person-state"),el("span","›","status-person-arrow"));
+        head.onclick=()=>{const opener=statusDetailOpener;closeStatusDetails();showRoleDetail(role,opener);};
+        card.append(head,el("p",observed.evidence,"status-person-time"));
+        if(observed.reason)card.append(el("p",observed.reason,"status-person-reason"));
+        const ordered=evidence.slice().sort((a,b)=>((b.source==="作業ログ")-(a.source==="作業ログ")));
+        if(ordered.length){
+          for(const item of ordered.slice(0,2)){
+            const record=el("div","","status-person-record");
+            record.append(el("small",item.source+" ／ "+item.status+(item.when?" ／ "+(item.scheduledOnly?"予定 ":"記録 ")+jst(item.when):"")),el("p",item.detail));
+            card.append(record);
+          }
+        }else card.append(el("p","選択日の具体的な作業記録はありません。","status-person-reason"));
+        section.append(card);
+      }
+      blocks.push(section);
+    }
+    body.replaceChildren(...blocks);body.scrollTop=scroll;
+  }
+  function showStatusDetails(hud,key,opener){
+    const dialog=$("status-detail-dialog"),body=$("status-detail-body");
+    if(!report||!dialog||!body||!statusHudData.has(hud))return;
+    statusDetailHud=hud;statusDetailKey=key;statusDetailOpener=opener;statusDetailSig="";body.scrollTop=0;
+    renderStatusDetails();dialog.hidden=false;
+    if(!dialog.open){if(typeof dialog.showModal==="function")dialog.showModal();else dialog.setAttribute("open","");}
+    $("close-status-detail")?.focus?.({preventScroll:true});
+  }
+  function finishStatusDetails(){
+    const dialog=$("status-detail-dialog"),body=$("status-detail-body"),opener=statusDetailOpener;
+    if(!dialog)return;
+    statusDetailHud="";statusDetailKey="";statusDetailSig="";statusDetailOpener=null;dialog.hidden=true;
+    if(body){body.replaceChildren();body.scrollTop=0;}
+    if(opener?.isConnected)opener.focus?.({preventScroll:true});
+  }
+  function closeStatusDetails(){
+    const dialog=$("status-detail-dialog");if(!dialog)return;
+    if(typeof dialog.close==="function"){if(dialog.open)dialog.close();}else dialog.removeAttribute("open");
+    finishStatusDetails();
+  }
   function renderLive() {
     if(!report)return;
     const rows=rosterRoles(), groups=new Map(), now=Date.now();
     for(const role of rows){const team=text(role.team);if(!groups.has(team))groups.set(team,[]);groups.get(team).push(role);}
     const stat=rows.map(role=>liveState(role,now));
-    const n=key=>stat.filter(x=>x.key===key).length;
-    $("live-hud").replaceChildren(...[["在籍",rows.length,"total"],["作業中",n("running"),"running"],["完了",n("completed"),"completed"],["待機中",n("pending"),"pending"],["要対応",n("blocked"),"blocked"],[dateValue===tokyoDay()?"確認待ち":"記録のみ",n("unknown"),"unknown"]].map(([label,value,key])=>{
-      const cell=el("div","","hud-cell "+key);cell.append(el("strong",rows.length?value:"—"),el("span",label));return cell;
-    }));
+    renderStatusHud("live-hud",rows,stat);
     $("live-clock").textContent=when(dateValue)+" · 日報更新 "+jst(reportUpdatedAt);
     $("live-legend").textContent=dateValue!==tokyoDay()?"過去・将来の日報です。現在稼働として表示せず、記録を参照します。"
       : "在籍27名（ハナ社長は別枠）。待機中＝現在の割当・稼働記録なし、または待機を確認。古い作業中や不明状態は確認待ち。アニメは演出です。";
@@ -1272,7 +1354,7 @@
     advance();
   }
   function townRoamTick(){
-    if(townDock||mode!=="town"||!report||!townBuilt||document.hidden||townTouchCount>0||motionPreference?.matches&&!motionOverride||$("live-detail")?.open||$("task-progress-dialog")?.open)return;
+    if(townDock||mode!=="town"||!report||!townBuilt||document.hidden||townTouchCount>0||motionPreference?.matches&&!motionOverride||$("live-detail")?.open||$("task-progress-dialog")?.open||$("status-detail-dialog")?.open)return;
     const active=[...townCards.values()].filter(entry=>entry.roaming||entry.card.classList.contains("town-returning")||entry.card.classList.contains("town-sliding"));if(active.length>=2)return;
     // Visit employees in roster order. Up to two walkers use separated rows
     // so the town looks lively without crowding the shared pathways.
@@ -1323,7 +1405,7 @@
     return true;
   }
   function townMoodTick(){
-    if(townDock||mode!=="town"||!report||!townBuilt||document.hidden||townTouchCount>0||(motionPreference?.matches&&!motionOverride)||$("live-detail")?.open||$("task-progress-dialog")?.open)return;
+    if(townDock||mode!=="town"||!report||!townBuilt||document.hidden||townTouchCount>0||(motionPreference?.matches&&!motionOverride)||$("live-detail")?.open||$("task-progress-dialog")?.open||$("status-detail-dialog")?.open)return;
     if([...townCards.values()].some(e=>!!e.moodEvent))return;
     const candidates=[...townCards.values()].filter(townCanMood);if(!candidates.length)return;
     const k=townMobile()?"mobile":"desktop";const seq=++townMoodSeq;
@@ -1913,11 +1995,8 @@
     const help=$("town-help");if(help)help.textContent="キャラをタップでプロフィール。"+townGimmicks().map(g=>g.name).join("・")+"で遊べます。"+(townBelts().length?"動く歩道に乗せると運ばれます。":"")+"ハナ社長・トモを社員の近くに置くと交流ボタンが出ます。";
     const stat=rows.map(role=>liveState(role,now));
     for(const role of rows){const entry=townCards.get(role.name);if(entry)updateTownCharacter(entry,role,now);}
-    const count=key=>stat.filter(item=>item.key===key).length;
     $("town-clock").textContent=when(dateValue)+" · 更新 "+jst(reportUpdatedAt);
-    $("town-hud").replaceChildren(...[["在籍",rows.length,"total"],["作業中",count("running"),"running"],["完了",count("completed"),"completed"],["待機中",count("pending"),"pending"],["要対応",count("blocked"),"blocked"],["確認待ち",count("unknown"),"unknown"]].map(([label,value,key])=>{
-      const part=el("span","","town-hud-cell "+key);part.append(el("b",value),el("small",label));return part;
-    }));
+    renderStatusHud("town-hud",rows,stat);
     $("town-caption").textContent=dateValue===tokyoDay()
       ?"散歩・表情・応援・おこはゲームの演出です。点の色と仕事の記録は実際の日報に基づきます。"
       :"この日付の業務記録を表示しています。現在の実稼働とは別で、動きは演出です。";
@@ -2030,7 +2109,7 @@
     const visible=()=>mode==="town"&&!!report;
     const fx=phase=>{if(townEffectsEnabled()&&visible())try{void Promise.resolve(api?.playMapEffect?.(phase)).catch(()=>{});}catch{}};
     if(api)townSavedTracks[townLocationId]=api.getSelected();
-    closeRoleDetail();closeCeo();stopTownWalks();
+    closeRoleDetail();closeCeo();closeStatusDetails();stopTownWalks();
     // Warm the next location artwork while the upper/lower shutters close.
     const file=id==="classic"?"office":id,device=townMobile()?"mobile":"desktop",version=id==="classic"?5:3;
     const preload=new Promise(resolve=>{try{const img=new Image();img.onload=img.onerror=()=>resolve();img.src="town-map-"+file+"-"+device+".svg?v="+version;if(img.complete)resolve();}catch{resolve();}});
@@ -2081,6 +2160,7 @@
     $("jump-town")?.setAttribute("aria-pressed",String(town));
     if(document.body){document.body.classList.toggle("live-mode",live||town);document.body.classList.toggle("town-mode",town);}
     if(daily)closeRoleDetail();
+    if(statusDetailHud&&statusDetailHud!==(town?"town-hud":live?"live-hud":""))closeStatusDetails();
     if(!live)closeTaskDetails();
     if(!town&&townBuilt)stopTownWalks();
     syncGameBgm(live||town);
@@ -2110,7 +2190,7 @@
     $("kpis").replaceChildren(rows.length?grid:empty("成果データが未登録です。"));
   }
   function clear(message, login=false) {
-    report=null;reportUpdatedAt="";clearPersonalMusic();closeRoleDetail();closeCeo();closeTaskDetails();syncGameBgm(false);stopTownWalks();liveLayoutKey=null;liveCards=[];liveHeadings=new Map();progressBoardKey=null;townBuilt=false;townCards.clear();
+    report=null;reportUpdatedAt="";clearPersonalMusic();closeRoleDetail();closeCeo();closeTaskDetails();closeStatusDetails();statusHudData.clear();syncGameBgm(false);stopTownWalks();liveLayoutKey=null;liveCards=[];liveHeadings=new Map();progressBoardKey=null;townBuilt=false;townCards.clear();
     $("report").hidden=true;$("jump").hidden=true;
     for(const id of ["tiles","summary-today","summary-tomorrow","summary-today-date","summary-tomorrow-date","posts","tasks","roles","role-count","kpis","live-hud","live-map","live-clock","live-legend","live-task-board","town-map","town-hud","town-clock","town-caption"])$(id)?.replaceChildren();
     $("notice").textContent=message;$("login").hidden=!login;
@@ -2169,6 +2249,13 @@
     taskModal.addEventListener("close",()=>{if(!taskModal.open)finishTaskDetails();});
     taskModal.addEventListener("click",event=>{if(event.target===taskModal)closeTaskDetails();});
     taskModal.addEventListener("keydown",event=>{if(event.key==="Escape"&&typeof taskModal.showModal!=="function"){event.preventDefault();closeTaskDetails();}});
+  }
+  const statusModal=$("status-detail-dialog");
+  if(statusModal){
+    $("close-status-detail").onclick=closeStatusDetails;
+    statusModal.addEventListener("close",()=>{if(!statusModal.open)finishStatusDetails();});
+    statusModal.addEventListener("click",event=>{if(event.target===statusModal)closeStatusDetails();});
+    statusModal.addEventListener("keydown",event=>{if(event.key==="Escape"&&typeof statusModal.showModal!=="function"){event.preventDefault();closeStatusDetails();}});
   }
   $("close-live-detail").onclick=closeRoleDetail;
   if($("profile-prev"))$("profile-prev").onclick=()=>navigateProfile(-1);
