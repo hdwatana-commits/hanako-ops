@@ -131,6 +131,17 @@
       <div id="task-dialog-body" tabindex="0" role="region" aria-label="実タスクの記録（スクロール）"></div>
     </section>
   </dialog>
+  <dialog id="status-detail-dialog" class="ceo-dialog role-dialog status-detail-dialog" aria-labelledby="status-detail-title" aria-describedby="status-detail-summary" aria-modal="true" hidden>
+    <section class="ceo-dialog-inner role-dialog-inner">
+      <div class="role-dialog-header task-dialog-header">
+        <button type="button" class="ceo-close role-close" id="close-status-detail" aria-label="稼働状況の詳細を閉じる" autofocus>×</button>
+        <p class="eyebrow role-dialog-eyebrow">HANAKO COMPANY / STAFF STATUS</p>
+        <h2 id="status-detail-title">稼働状況</h2>
+        <p id="status-detail-summary"></p>
+      </div>
+      <div id="status-detail-body" tabindex="0" role="region" aria-label="該当スタッフの稼働・作業記録（スクロール）"></div>
+    </section>
+  </dialog>
   <dialog id="ceo-dialog" class="ceo-dialog" aria-labelledby="ceo-dialog-title" aria-describedby="ceo-profile">
     <section class="ceo-dialog-inner">
       <button type="button" class="ceo-close" id="close-ceo" aria-label="社長プロフィールを閉じる" autofocus>×</button>
@@ -141,7 +152,7 @@
       </div>
       <p id="ceo-profile">読者に役立つ、可愛くて信頼できる発信を目指すハナコカンパニーの社長。ブランドの世界観と運用方針を大切にし、各チームの実行・品質管理は統括のトモに任せています。</p>
       <div class="ceo-speech">
-        <h3>社長コメント（イメージ）</h3>
+        <h3>社長コメント</h3>
         <p id="ceo-comment" aria-live="polite"></p>
         <button type="button" id="ceo-next">別のひとこと ›</button>
       </div>
