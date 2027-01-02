@@ -18,7 +18,13 @@ const M = [
  {id:'rainletter',title:'雨上がりの手紙',description:'64 BPM｜切なく優しいピアノ風バラード',bpm:64,w:.052,mode:11,ch:[[48,55,60,63,67],[44,51,56,60,63],[51,58,63,67,70],[46,53,58,62,65],[41,48,53,56,60],[44,51,56,60,65],[43,50,55,59,62],[48,55,60,63,67]],m:[[75,0,0,79,77,0,75,0],[72,0,0,75,77,0,79,0],[82,0,79,0,77,75,0,0],[77,0,74,0,70,0,0,0],[72,0,77,0,80,79,77,0],[75,0,72,0,68,0,72,0],[74,0,77,0,79,0,83,0],[84,0,0,79,75,0,72,0]]},
  {id:'ribbonroad',title:'リボンの向こうへ',description:'104 BPM｜口ずさめる明るい冒険メロディ',bpm:104,w:.052,mode:12,ch:[[55,62,67,71,74],[52,59,64,67,71],[48,55,60,64,67],[50,57,62,66,69],[47,54,59,62,66],[48,55,60,64,67],[50,57,62,66,69],[55,62,67,71,74]],m:[[79,0,83,86,84,83,79,0],[76,79,83,81,0,79,76,0],[76,0,84,86,84,79,76,0],[78,81,86,0,81,78,74,0],[78,0,83,86,0,83,81,78],[79,84,88,0,84,81,79,0],[81,0,86,88,86,81,78,74],[79,83,86,0,83,81,79,0]]},
  {id:'neonorbit',title:'ネオンの流星',description:'116 BPM｜疾走するレトロ・シンセウェーブ',bpm:116,w:.042,mode:13,ch:[[42,54,57,61,64],[38,50,54,57,64],[45,57,61,64,71],[40,52,56,59,66],[35,47,50,54,57],[38,50,54,57,61],[37,49,53,56,59],[42,54,57,61,64]],m:[[0,0,73,76,78,0,73,0],[69,0,74,76,0,78,76,0],[81,76,0,73,0,76,81,83],[80,0,78,76,0,71,73,0],[74,0,78,81,0,78,76,0],[78,0,81,85,84,81,78,0],[77,80,83,0,85,83,80,0],[78,0,76,73,69,0,66,0]]},
- {id:'dawnwindow',title:'朝焼けの窓辺',description:'68 BPM｜あたたかな鐘と広がる旋律',bpm:68,w:.043,mode:14,ch:[[50,57,62,66,69],[47,54,59,62,66],[43,50,55,59,62],[45,52,57,61,64],[47,54,59,62,69],[43,50,55,59,66],[45,52,57,61,67],[50,57,62,66,69]],m:[[0,78,0,81,0,76,74,0],[71,0,78,0,81,0,78,0],[79,0,0,76,74,0,71,0],[73,0,76,0,81,0,79,0],[78,0,0,83,81,0,78,0],[74,0,79,0,83,81,79,0],[76,0,0,81,79,0,76,0],[78,81,0,78,74,0,0,0]]}
+ {id:'dawnwindow',title:'朝焼けの窓辺',description:'68 BPM｜あたたかな鐘と広がる旋律',bpm:68,w:.043,mode:14,ch:[[50,57,62,66,69],[47,54,59,62,66],[43,50,55,59,62],[45,52,57,61,64],[47,54,59,62,69],[43,50,55,59,66],[45,52,57,61,67],[50,57,62,66,69]],m:[[0,78,0,81,0,76,74,0],[71,0,78,0,81,0,78,0],[79,0,0,76,74,0,71,0],[73,0,76,0,81,0,79,0],[78,0,0,83,81,0,78,0],[74,0,79,0,83,81,79,0],[76,0,0,81,79,0,76,0],[78,81,0,78,74,0,0,0]]},
+ // Original company-status theme: a 16-bar, gently optimistic chip march.
+ // A light square lead, rounded triangle bass and syncopated echo keep it
+ // buoyant at a comfortable desk-work volume without borrowing any melody.
+ {id:'status-upbeat',title:'いい仕事、いい明日',description:'110 BPM｜前向きな8bitオフィス・マーチ',bpm:110,w:.040,mode:15,
+  ch:[[45,57,61,64,68],[44,56,59,64,68],[42,54,57,61,64],[49,56,59,64,68],[50,57,62,66,69],[49,57,61,64,69],[47,54,59,62,66],[40,52,56,59,62],[42,54,57,61,64],[50,57,62,66,69],[45,57,61,64,68],[44,56,59,64,68],[47,54,59,62,66],[49,56,61,64,68],[50,57,62,66,69],[45,57,61,64,66]],
+  m:[[76,0,73,76,78,0,76,73],[71,73,76,0,74,73,71,0],[69,0,73,76,81,0,78,76],[73,76,78,0,76,71,73,0],[74,0,78,81,83,81,78,0],[76,73,76,0,78,76,73,69],[71,0,74,78,76,74,73,0],[71,73,74,0,76,78,76,0],[78,0,76,73,81,0,78,76],[74,78,81,0,78,76,74,0],[76,0,80,81,83,0,81,76],[80,76,73,0,71,73,76,0],[74,0,71,74,78,0,76,74],[73,76,80,0,78,76,73,0],[74,78,81,83,81,78,76,0],[73,0,76,78,76,73,69,0]]}
 
 ];
 let c, master, fileMaster, fileSource=null, timer, chosen=M[0], vol=.4, playing=false, pending=false, epoch=0, step=0, next=0;const voices=new Set;let personalTracks=[],loadPersonal=null;
@@ -79,6 +85,17 @@ function originalBeat(t,b,p,h,k,dt,mel,x){
   tone(mel,t,dt*long,'sine',.072);tone(mel,t,dt*long*.8,'triangle',.029);
   if(mel&&p<6)tone(mel+12,t+dt*.35,dt*1.04,'sine',.016);
  }
+ if(k===15){
+  // Quiet stepwise accompaniment, a sparse pulse on the backbeat, and
+  // a contrasting upper-register answer in the second half of the loop.
+  if(p===0||p===4)tone(p===0?h[0]:h[2]-12,t,dt*2.85,'triangle',.073);
+  if(p===3||p===6)tone(p===3?h[1]-12:h[0]+12,t,dt*.66,'triangle',.048);
+  if(p%2===1)tone(h[[2,3,1,4,2,3,1,4][p]],t+dt*.12,dt*.67,'square',.017);
+  if(p===0||p===4)tone(h[3],t+.025,dt*2.2,'triangle',.022);
+  if(p===2||p===6)pulse(t,.025,.08);
+  tone(mel,t,dt*long*.86,'square',x.w);tone(mel,t+.008,dt*long*.82,'triangle',.025);
+  if(mel&&b>=8&&p%4===0)tone(mel-12,t+dt*.18,dt*.7,'triangle',.018);
+ }
 }
 
 function beat(t,i){const x=chosen,b=Math.floor(i/8),p=i%8,h=x.ch[b],k=x.mode,dt=30/x.bpm,mel=x.m[b][p];
@@ -99,7 +116,7 @@ function beat(t,i){const x=chosen,b=Math.floor(i/8),p=i%8,h=x.ch[b],k=x.mode,dt=
  if(k===7){const st=t+(p%2?dt*.16:0);if(p%2===0)tone([h[0],h[1],h[2]-12,h[1]][p/2],st,dt*1.7,'triangle',.082);if(p===1||p===3||p===6){tone(h[2],st,dt*1.2,'sine',.055);tone(h[3],st,dt*.95,'triangle',.044);tone(h[4],st,dt*.8,'triangle',.027);}}
  if(k===8){if(p===0){tone(h[0],t,dt*7.75,'sine',.09);tone(h[2],t,dt*7.65,'triangle',.035);tone(h[4]-12,t,dt*7.4,'sine',.037);}if(p===2||p===5||p===7)tone(h[[1,2,3,4,1,2,3,4][p]]+12,t,dt*.8,'sine',.029);if(mel)tone(mel+12,t+dt*.4,dt*.7,'triangle',.011);}
 }
-function schedule(){if(!playing)return;const dt=30/chosen.bpm,now=c.currentTime;if(now-next>.2){const lost=Math.floor((now-next)/dt)+1;step=(step+lost)%64;next+=lost*dt;}while(next<now+.14){beat(Math.max(now+.004,next),step);step=(step+1)%64;next+=dt}}
+function schedule(){if(!playing)return;const dt=30/chosen.bpm,now=c.currentTime;if(now-next>.2){const lost=Math.floor((now-next)/dt)+1;step=(step+lost)%(chosen.m.length*8);next+=lost*dt;}while(next<now+.14){beat(Math.max(now+.004,next),step);step=(step+1)%(chosen.m.length*8);next+=dt}}
 function begin(){clear();step=0;next=c.currentTime+.035;playing=true;schedule();timer=g.setInterval(schedule,30);}
 function allTracks(){return [...M,...personalTracks]}
 function choose(id){const x=allTracks().find(a=>a.id===id);if(x)chosen=x;return !!x}

@@ -2252,7 +2252,7 @@
         mode="town";persistGameLocation(id);applyMode();renderTown();
       }
       syncLocationPickerValues();
-      const song=townSavedTracks[id]||(id==="live"||id==="status"?"work":activeTownMeta().song);
+      const song=townSavedTracks[id]||(id==="status"?"status-upbeat":id==="live"?"work":activeTownMeta().song);
       if(curtain&&!reduced){
         await fx("open");if(!visible())return;
         curtain.dataset.phase="opening";
@@ -2283,7 +2283,7 @@
       };
     }
     syncLocationPickerValues();
-    if(mode==="live"||mode==="status")townMapSong("work");else if(townLocationId!=="classic")townMapSong(activeTownMeta().song);
+    if(mode==="status")townMapSong("status-upbeat");else if(mode==="live")townMapSong("work");else if(townLocationId!=="classic")townMapSong(activeTownMeta().song);
   }
   function applyMode() {
     const live=mode==="live",town=mode==="town",status=mode==="status",daily=!live&&!town&&!status;
@@ -2294,7 +2294,7 @@
     $("show-town")?.setAttribute("aria-pressed",String(live||town||status));
     $("show-daily").setAttribute("aria-pressed",String(daily));
     $("jump-town")?.setAttribute("aria-pressed",String(live||town||status));
-    if(document.body){document.body.classList.toggle("live-mode",live||town||status);document.body.classList.toggle("town-mode",town);}
+    if(document.body){document.body.classList.toggle("live-mode",live||town||status);document.body.classList.toggle("town-mode",town);document.body.classList.toggle("status-mode",status);}
     if(daily)closeRoleDetail();
     if(statusDetailHud&&statusDetailHud!==(town?"town-hud":live?"live-hud":""))closeStatusDetails();
     if(!status){closeTaskDetails();window.HanakoOpsLedger?.close();}

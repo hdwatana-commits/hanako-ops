@@ -7,20 +7,20 @@
   <meta name="referrer" content="no-referrer">
   <meta name="robots" content="noindex,nofollow">
   <title>ハナコカンパニー | Hanako Style Studio</title>
-  <link rel="stylesheet" href="company-dashboard.css?v=38">
-  <link rel="stylesheet" href="company-status.css?v=1">
+  <link rel="stylesheet" href="company-dashboard.css?v=39">
+  <link rel="stylesheet" href="company-status.css?v=2">
   <script src="config.js?v=222"></script>
   <script src="cloud-sync.js?v=307"></script>
-  <script defer src="company-bgm.js?v=9"></script>
+  <script defer src="company-bgm.js?v=10"></script>
   <script defer src="company-town-locations.js?v=3"></script>
   <link rel="stylesheet" href="company-ops-ledger.css?v=1">
   <link rel="stylesheet" href="company-town-ambience.css?v=1">
   <script defer src="company-ops-ledger.js?v=1"></script>
   <script defer src="company-town-ambience.js?v=1"></script>
   <script defer src="company-town-ride-sfx.js?v=1"></script>
-  <script defer src="company-status-data.js?v=1"></script>
-  <script defer src="company-status.js?v=1"></script>
-  <script defer src="company-dashboard.js?v=38"></script>
+  <script defer src="company-status-data.js?v=2"></script>
+  <script defer src="company-status.js?v=2"></script>
+  <script defer src="company-dashboard.js?v=39"></script>
 </head>
 <body>
   <header><a href="./index.html">‹ OPSに戻る</a><span>閲覧専用</span></header>
@@ -56,8 +56,10 @@
           <div><p class="eyebrow">HANAKO COMPANY / STATUS</p><h2>ハナコカンパニーステータス</h2></div>
           <span class="live-clock" id="company-status-clock"></span>
         </div>
-        <div class="town-location-picker"><label for="status-location-select">ロケーション</label><select id="status-location-select" aria-label="オフィスのロケーションを切り替え"></select></div>
-        <div id="company-status-president" class="company-status-president"></div>
+        <div class="company-status-toolbar">
+          <div class="town-location-picker"><label for="status-location-select">ロケーション</label><select id="status-location-select" aria-label="オフィスのロケーションを切り替え"></select></div>
+          <div id="company-status-president" class="company-status-president"></div>
+        </div>
         <div id="company-status-data" aria-live="polite"><p class="empty">実績を確認中…</p></div>
         <section id="live-task-board" class="live-task-board" role="button" tabindex="0" aria-haspopup="dialog" aria-controls="task-progress-dialog" aria-label="日次タスク達成状況の詳細を表示"></section>
         <section id="ops-ledger" aria-label="仕事の記録掲示板"></section>

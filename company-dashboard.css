@@ -1125,3 +1125,84 @@ button.hud-cell{min-height:40px}button.town-hud-cell{min-height:28px}
  .company-status-room .live-heading h2{font-size:14px;letter-spacing:0;overflow-wrap:anywhere}
  .company-status-room .live-heading .live-clock{max-width:35%}
 }
+
+/* v39: a compact command screen. The same detailed mission/work-log dialogs
+   are still available from the smaller summary controls. */
+.company-status-toolbar{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:stretch;gap:5px;margin:5px 0}
+.company-status-toolbar .town-location-picker{margin:0;min-width:0}
+.company-status-toolbar .town-location-picker select{min-width:0;max-width:100%;width:100%;text-overflow:ellipsis}
+.company-status-toolbar .company-status-president{margin:0}
+.company-status-toolbar .ceo-card{width:auto;min-height:37px;max-width:180px;padding:3px 7px;gap:6px;border-top-width:2px;justify-content:flex-start;box-shadow:inset 0 1px #fffdf4}
+.company-status-toolbar .ceo-pixel{width:49px;height:34px}
+.company-status-toolbar .ceo-name{font-size:13px;white-space:nowrap}
+.company-status-toolbar .ceo-room-label,.company-status-toolbar .ceo-action{display:none}
+.company-status-toolbar .ceo-card-copy{flex:none}
+.company-status-room .live-task-board{margin:5px 0 3px;padding:4px 7px;border-width:2px;box-shadow:inset 0 0 0 1px #ae8c9770,0 2px #6348564d}
+.company-status-room .progress-board-top{padding:0 0 2px}
+.company-status-room .progress-board-body{margin-top:3px;grid-template-columns:minmax(0,1fr) minmax(0,1.7fr);gap:6px}
+.company-status-room .progress-board-tally{padding:0 5px 0 0;display:flex;flex-direction:row;justify-content:space-between;align-items:center;gap:3px}
+.company-status-room .progress-board-label{font-size:9px;letter-spacing:0;white-space:nowrap}
+.company-status-room .progress-board-tally .progress-board-label{font-size:0}
+.company-status-room .progress-board-tally .progress-board-label::before{content:"タスク";font-size:9px}
+.company-status-room .dot-fraction svg,.company-status-room .dot-percent svg{height:22px}
+.company-status-room .progress-board-rate{display:grid;grid-template-columns:auto auto minmax(0,1fr);align-items:center;gap:4px}
+.company-status-room .progress-board-bar{gap:1px;padding:2px}
+.company-status-room .progress-board-bar i{height:7px}
+.company-status-room .progress-board-details,.company-status-room .progress-board-foot,.company-status-room .progress-board-unit{display:none}
+.company-status-room #ops-ledger{margin:2px 0 4px}
+.company-status-room #ops-ledger .ops-ledger-caption{font-size:9px;padding:2px 2px 3px}
+.company-status-room #ops-ledger .ops-ledger-grid{gap:3px}
+.company-status-room #ops-ledger .ops-ledger-button{min-height:36px;padding:4px 5px;display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto;align-items:center;gap:3px;border-width:1px;border-radius:3px;box-shadow:inset 0 0 0 1px #fff9f6,0 1px #bba5b7}
+.company-status-room #ops-ledger .ops-ledger-label{font-size:9px;line-height:1.2}
+.company-status-room #ops-ledger .ops-ledger-count{font-size:15px;white-space:nowrap}
+.company-status-room #ops-ledger .ops-ledger-hint{display:none}
+@media(max-width:720px){
+ .status-mode .hero{padding:4px 6px}
+ .status-mode .hero #notice{font-size:9px;margin-top:3px}
+ .status-mode .hero .date-control button,.status-mode .hero .date-control input{min-height:30px;padding:3px 5px}
+ .status-mode .game-bgm{padding:2px 3px}
+ .status-mode .game-bgm #bgm-toggle,.status-mode .game-bgm #town-effects-toggle{min-height:32px}
+ .company-status-toolbar{gap:3px;margin:3px 0}
+ .company-status-toolbar .town-location-picker label{font-size:9px}
+ .company-status-toolbar .town-location-picker select{font-size:12px}
+ .company-status-toolbar .ceo-card{gap:3px;padding:2px 3px;min-height:34px}
+ .company-status-toolbar .ceo-pixel{width:42px;height:30px}
+ .company-status-toolbar .ceo-name{font-size:9px;letter-spacing:0}
+ .company-status-room .progress-board-kicker,.company-status-room .progress-board-date{font-size:8px}
+ .company-status-room .dot-fraction svg,.company-status-room .dot-percent svg{height:18px}
+ .company-status-room #ops-ledger .ops-ledger-count{font-size:12px}
+}
+/* Fit the phone's first status overview between its fixed navigation bars. */
+@media(max-width:720px){
+ .status-mode > header{padding:5px max(10px,env(safe-area-inset-right)) 5px max(10px,env(safe-area-inset-left));font-size:12px}
+ .status-mode main{padding-top:3px}
+ .status-mode .mode-switch{margin:3px auto 3px;padding:2px}
+ .status-mode .mode-switch button{min-height:29px;padding:3px;font-size:12px}
+ .status-mode #bgm-track{min-height:30px;padding:3px 4px}
+ .status-mode .game-bgm{gap:0 3px}
+ .status-mode .company-status-room .live-heading{padding:3px 4px}
+ .status-mode .company-status-room .live-heading .eyebrow{margin-bottom:2px}
+ .status-mode .company-status-room .live-heading .live-clock{font-size:8px}
+ .status-mode .company-status-room .cs-home-intro .cs-explain{display:none}
+ .status-mode .company-status-room .cs-home-heading{min-height:22px}
+ .status-mode .company-status-room .cs-dashboard button.cs-quick{min-height:42px}
+ .status-mode .company-status-room .cs-dashboard button.cs-quick-cell{min-height:26px;line-height:1.08}
+ .status-mode .company-status-room .cs-mini-trends .cs-mini-chart{min-height:34px}
+ .status-mode .company-status-room .cs-mini-trends .cs-mini-svg{height:16px}
+ .status-mode .company-status-room .cs-mini-empty{height:16px}
+ .status-mode .company-status-room .cs-sources summary{padding:3px 5px}
+}
+@media(min-width:721px){
+ .status-mode > header{padding:5px 18px;font-size:12px}
+ .status-mode main{padding-top:5px}
+ .status-mode .hero{padding:7px 12px;border-radius:12px}
+ .status-mode .hero #notice{font-size:10px;margin:4px 0 0}
+ .status-mode .hero .date-control button,.status-mode .hero .date-control input{min-height:32px;padding:3px 7px;font-size:13px}
+ .status-mode .mode-switch{margin:5px auto;padding:3px;max-width:500px;border-radius:8px}
+ .status-mode .mode-switch button{min-height:30px;padding:3px 8px;font-size:13px}
+ .status-mode .game-bgm{padding:3px 5px}
+ .status-mode .game-bgm #bgm-toggle,.status-mode .game-bgm #town-effects-toggle,.status-mode #bgm-track{min-height:31px;padding:3px 6px}
+ .status-mode .company-status-room{margin:6px 0 8px;padding:8px}
+ .status-mode .company-status-room .live-heading{padding:4px 8px}
+ .status-mode .company-status-room .live-heading h2{font-size:22px}
+}

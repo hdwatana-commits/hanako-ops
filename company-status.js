@@ -3,9 +3,9 @@
   const J='http://www.w3.org/2000/svg';
   const genres=[['all','全体'],['fashion','ファッション'],['kitchen','キッチン'],['child','子育て'],['beauty','美容'],['curry','カレーうどん']];
   const platforms=['X','Threads','Instagram'];
-  const metricLabels={sales:'売上実績',reward:'報酬額',followers:'フォロワー数',products:'商品数',posts:'投稿数（公開確認済み）'};
-  const metricColors={sales:'#86516b',reward:'#a5682b',followers:'#396d75',products:'#637c4a',posts:'#66568e'};
-  const stock=new Set(['followers','products']);
+  const metricLabels={sales:'売上実績',reward:'報酬額',followers:'フォロワー数',products:'商品数',posts:'投稿数（公開確認済み）',profilePosts:'プロフィール投稿総数'};
+  const metricColors={sales:'#86516b',reward:'#a5682b',followers:'#396d75',products:'#637c4a',posts:'#66568e',profilePosts:'#955e82'};
+  const stock=new Set(['followers','products','profilePosts']);
   const states=new WeakMap();
   let uid=0;
   const numberFormat=new Intl.NumberFormat('ja-JP',{maximumFractionDigits:0});
@@ -167,7 +167,7 @@
     const heading=node('div',null,'cs-section-head');heading.append(node('p',room?'RAKUTEN ROOM':'SOCIAL MEDIA','cs-ribbon'),node('h3',room?'楽天ROOMの実績':'SNSの実績'));sec.append(heading);
     sec.append(choices('ジャンル',room?genres.slice(0,5):genres,settings.genre,v=>{settings.genre=v;if(!room&&v!=='all'&&!allowed(v,settings.platform))settings.platform='X';redraw();}));
     if(!room){const ps=platforms.filter(p=>settings.genre==='all'||allowed(settings.genre,p));sec.append(choices('SNS',ps.map(p=>[p,p]),settings.platform,v=>{settings.platform=v;redraw();}));}
-    const metrics=room?['sales','reward','followers','products']:['followers','posts'];
+    const metrics=room?['sales','reward','followers','products']:['followers','posts','profilePosts'];
     const scope=rowsFor(data,kind,settings.platform);
     sec.append(node('p',settings.genre==='all'?(room?'ROOM 4ジャンル':'対象 '+scope.length+'ジャンルの'+settings.platform+'実績。フォロワーはアカウントごとの合計（重複ユーザーを含みます）。'):genreName(settings.genre)+(room?'のROOM実績':'の'+settings.platform+'実績'),'cs-scope'));
     const grid=node('div',null,'cs-kpi-grid');
@@ -177,23 +177,110 @@
     sec.append(summaryTable(scope,metrics,settings.metric,data.asOf));
     return sec;
   }
+  function overviewButton(label,m,k,click,compact=false){
+    const b=node('button',null,'cs-quick'+(compact?' cs-quick-cell':''));
+    b.type='button';b.style.setProperty('--cs-metric',metricColors[k]);
+    b.setAttribute('aria-label',label+'、'+fmt(m.all,k)+'。詳細を開く');b.setAttribute('aria-haspopup','dialog');
+    if(!compact)b.append(node('span',label,'cs-quick-label'));
+    const value=node('strong',fmt(m.all,k),'cs-quick-number');if(!valid(m.all))value.classList.add('cs-missing');b.append(value);
+    const coverage=coverageText(m,'all');
+    if(coverage)b.append(node('small',coverage,'cs-quick-coverage'));
+    else if(!compact)b.append(node('small',stock.has(k)?'最新確認':'全期間','cs-quick-period'));
+    b.addEventListener('click',()=>click(b));return b;
+  }
+  function miniChart(m,k,title,monthly,asOf,click){
+    const b=node('button',null,'cs-mini-chart');b.type='button';b.setAttribute('aria-haspopup','dialog');
+    b.append(node('span',title,'cs-mini-title'));
+    const points=series(m,monthly,asOf).slice(-8),measured=points.filter(p=>valid(p.value));
+    const scope=measured.length?'確認 '+measured.length+'点':'未取得';
+    b.setAttribute('aria-label',title+'、'+scope+'。グラフ詳細を開く');
+    if(!measured.length){b.append(node('div','未取得','cs-mini-empty'));}
+    else{
+      const W=132,H=34,pad=3,maxValue=Math.max(...measured.map(p=>p.value));
+      const low=stock.has(k)?Math.min(...measured.map(p=>p.value)):0,high=maxValue;
+      const range=high-low||1,start=dateSerial(points[0].date,monthly),end=dateSerial(points.at(-1).date,monthly),dur=Math.max(1,end-start+1),slot=(W-2*pad)/dur;
+      const graph=svg('svg',{viewBox:`0 0 ${W} ${H}`,class:'cs-mini-svg','aria-hidden':'true'});
+      const mapY=v=>H-pad-(v-low)/(range||1)*(H-2*pad);
+      const mapX=d=>!stock.has(k)?pad+(dateSerial(d,monthly)-start+0.5)*slot:end===start?W/2:pad+(dateSerial(d,monthly)-start)/(end-start)*(W-2*pad);
+      graph.append(svg('line',{x1:pad,y1:H-pad,x2:W-pad,y2:H-pad,stroke:'#c8adab','stroke-width':1}));
+      const color=metricColors[k];
+      if(!stock.has(k)){
+        const bw=Math.min(14,slot*0.7);measured.forEach(p=>{const y=mapY(p.value);graph.append(svg('rect',{x:mapX(p.date)-bw/2,y,width:bw,height:Math.max(1,H-pad-y),fill:color}));});
+      }else{
+        points.forEach((p,i)=>{const prev=points[i-1];if(prev&&valid(prev.value)&&valid(p.value)&&contiguous(prev.date,p.date,monthly))graph.append(svg('line',{x1:mapX(prev.date),x2:mapX(p.date),y1:mapY(prev.value),y2:mapY(p.value),stroke:color,'stroke-width':2}));});
+        measured.forEach(p=>graph.append(svg('rect',{x:mapX(p.date)-1.8,y:mapY(p.value)-1.8,width:3.6,height:3.6,fill:color})));}
+      b.append(graph);
+    }
+    b.append(node('small',scope,'cs-mini-scope'));b.addEventListener('click',()=>click(b));return b;
+  }
+  function summaryHeading(label,sub,click){
+    const header=node('div',null,'cs-home-heading');header.append(node('h3',label),node('p',sub));
+    const b=node('button','詳細 ›','cs-home-more');b.type='button';b.setAttribute('aria-label',label+'の詳細を開く');b.setAttribute('aria-haspopup','dialog');b.onclick=()=>click(b);header.append(b);return header;
+  }
+  function home(data,open){
+    const layout=node('div',null,'cs-home');
+    const room=node('section',null,'cs-home-panel cs-home-room');room.append(summaryHeading('楽天ROOM','4ジャンル',b=>open('room','sales',null,b)));
+    const quick=node('div',null,'cs-quick-grid');
+    for(const k of ['sales','reward','followers','products']){
+      const m=selectedMetric(data,'room',{genre:'all'},k);quick.append(overviewButton(metricLabels[k],m,k,b=>open('room',k,null,b)));
+    }
+    room.append(quick);
+    const sales=selectedMetric(data,'room',{genre:'all'},'sales');room.append(miniChart(sales,'sales','売上の月別推移',true,data.asOf,b=>open('room','sales',null,b)));
+    layout.append(room);
+    const social=node('section',null,'cs-home-panel cs-home-social');social.append(summaryHeading('SNS','各SNSの確認済み実績',b=>open('sns','followers','X',b)));
+    const table=node('div',null,'cs-overview-table');
+    table.append(node('span','対象SNS','cs-overview-h'),node('span','フォロワー','cs-overview-h'),node('span','公開済投稿','cs-overview-h'));
+    platforms.forEach(platform=>{
+      const rows=rowsFor(data,'sns',platform);const name=node('div',null,'cs-platform-label');name.append(node('strong',platform),node('small',rows.length+'ジャンル'));table.append(name);
+      ['followers','posts'].forEach(k=>table.append(overviewButton(platform+' '+metricLabels[k],selectedMetric(data,'sns',{genre:'all',platform},k),k,b=>open('sns',k,platform,b),true)));
+    });social.append(table);
+    const trends=node('div',null,'cs-mini-trends');const aggregateTitle='フォロワー推移';
+    for(const platform of platforms){
+      let m=selectedMetric(data,'sns',{genre:'all',platform},'followers'),title=platform;
+      let g='all';
+      if(!series(m,true,data.asOf).some(p=>valid(p.value))){
+        const candidates=rowsFor(data,'sns',platform).map(r=>({r,m:metricFor(r,'followers')})).filter(({m})=>series(m,true,data.asOf).some(p=>valid(p.value)));
+        candidates.sort((a,b)=>series(b.m,true,data.asOf).filter(p=>valid(p.value)).length-series(a.m,true,data.asOf).filter(p=>valid(p.value)).length);
+        if(candidates.length){m=candidates[0].m;g=candidates[0].r.genre;title=platform+'・'+genreName(g);}
+      }
+      trends.append(miniChart(m,'followers',title,true,data.asOf,b=>open('sns','followers',platform,b,g)));
+    }
+    social.append(node('p',aggregateTitle+'（月別）','cs-mini-caption'),trends);layout.append(social);return layout;
+  }
   function render(root,data){
     if(!(root instanceof HTMLElement))return;
     const d=data||{};
     let state=states.get(root);
-    if(!state){state={room:{genre:'all',metric:'sales',period:'monthly',month:''},sns:{genre:'all',platform:'X',metric:'followers',period:'monthly',month:''},id:++uid};states.set(root,state);}
-    const redraw=()=>{
-      const focused=document.activeElement;
-      const previous=focused&&root.contains(focused)?{text:focused.textContent,aria:focused.getAttribute('aria-label'),tag:focused.tagName}:null;
-      const wrapper=node('div',null,'cs-dashboard');
-      const intro=node('div',null,'cs-intro');intro.append(node('p','DATA OVERVIEW / HANAKO COMPANY','cs-kicker'),node('p',d.asOf?'集計基準日 '+d.asOf:'集計基準日 未取得','cs-asof'));
-      intro.append(node('p','指標をタップしてグラフを切り替え。金額・公開確認済み投稿数は期間実績、フォロワー・商品数は確認時点の件数。前日比は対応する指標の前日との差です。','cs-explain'));wrapper.append(intro);
-      wrapper.append(panel(d,'room',state.room,redraw),panel(d,'sns',state.sns,redraw));
-      const notes=safeArray(d.sourceNotes);if(notes.length){const det=node('details',null,'cs-sources');det.append(node('summary','集計方法・データの取得状況'));const list=node('ul');notes.forEach(n=>list.append(node('li',String(n))));det.append(list);wrapper.append(det);}
-      root.replaceChildren(wrapper);
-      if(previous){const candidates=[...root.querySelectorAll(previous.tag.toLowerCase())];const found=candidates.find(n=>previous.aria&&n.getAttribute('aria-label')===previous.aria)||candidates.find(n=>n.textContent===previous.text);if(found)found.focus({preventScroll:true});}
-    };
-    redraw();
+    if(!state){state={room:{genre:'all',metric:'sales',period:'monthly',month:''},sns:{genre:'all',platform:'X',metric:'followers',period:'monthly',month:''},id:++uid,openKind:null};states.set(root,state);}
+    const existing=root.querySelector('.cs-detail-dialog');
+    const existingOpen=existing?.open,existingKind=state.openKind;
+    if(existingOpen)existing.close();
+    const wrapper=node('div',null,'cs-dashboard');
+    const intro=node('div',null,'cs-intro cs-home-intro');intro.append(node('p','経営ダッシュボード','cs-kicker'),node('p',d.asOf?'集計基準日 '+d.asOf:'集計基準日 未取得','cs-asof'));
+    intro.append(node('p','タップで全期間・月別・前日比を詳細表示','cs-explain'));wrapper.append(intro);
+    const dialog=node('dialog',null,'cs-detail-dialog');dialog.setAttribute('aria-labelledby','cs-dialog-title-'+state.id);
+    const chrome=node('div',null,'cs-dialog-chrome');const title=node('h2','実績の詳細');title.id='cs-dialog-title-'+state.id;
+    const close=node('button','×','cs-dialog-close');close.type='button';close.setAttribute('aria-label','実績の詳細を閉じる');chrome.append(title,close);dialog.append(chrome);
+    const body=node('div',null,'cs-dialog-body');dialog.append(body);
+    let opener=null;
+    function redrawDetail(){
+      const focused=document.activeElement,previous=focused&&body.contains(focused)?{text:focused.textContent,aria:focused.getAttribute('aria-label'),tag:focused.tagName}:null;
+      const scroll=body.scrollTop;
+      body.replaceChildren(panel(d,state.openKind,state[state.openKind],redrawDetail));
+      body.scrollTop=scroll;
+      if(previous){const candidates=[...body.querySelectorAll(previous.tag.toLowerCase())];const found=candidates.find(n=>previous.aria&&n.getAttribute('aria-label')===previous.aria)||candidates.find(n=>n.textContent===previous.text);if(found)found.focus({preventScroll:true});}
+    }
+    function open(kind,metric,platform,b,genre='all'){
+      opener=b||null;state.openKind=kind;const settings=state[kind];settings.metric=metric;settings.genre=genre;settings.period='monthly';settings.month='';if(platform)settings.platform=platform;
+      title.textContent=kind==='room'?'楽天ROOM 詳細':'SNS 詳細';redrawDetail();body.scrollTop=0;
+      if(!dialog.open)dialog.showModal();close.focus({preventScroll:true});
+    }
+    close.onclick=()=>dialog.close();dialog.addEventListener('click',e=>{if(e.target===dialog)dialog.close();});
+    dialog.addEventListener('close',()=>{if(dialog.isConnected){state.openKind=null;opener?.focus({preventScroll:true});}});
+    wrapper.append(home(d,open));
+    const notes=safeArray(d.sourceNotes);if(notes.length){const det=node('details',null,'cs-sources');det.append(node('summary','集計方法'));const list=node('ul');notes.forEach(n=>list.append(node('li',String(n))));det.append(list);intro.append(det);}
+    wrapper.append(dialog);const reopen=existingOpen?existingKind:null;root.replaceChildren(wrapper);
+    if(reopen){state.openKind=reopen;title.textContent=reopen==='room'?'楽天ROOM 詳細':'SNS 詳細';redrawDetail();dialog.showModal();}
   }
   window.HanakoCompanyStatus={render};
 })();
