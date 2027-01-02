@@ -1109,3 +1109,19 @@ button.hud-cell{min-height:40px}button.town-hud-cell{min-height:28px}
 
 /* v37: the command room uses the same total-count ink as all town maps. */
 .live-room .town-hud-cell.total b{color:#463246}
+
+/* v38: status location reuses the command-room frame and original president card. */
+.company-status-room{min-width:0}
+.company-status-room .town-location-picker{margin:6px 0}
+.company-status-president{display:flex;align-items:center;margin:7px 0 9px;min-width:0}
+.company-status-president .ceo-card{width:100%;max-width:none;justify-content:flex-start;gap:12px;padding:4px 12px;min-height:62px;background:#fff6df}
+.company-status-president .ceo-card .ceo-room-label{white-space:normal}
+.company-status-president .ceo-card .ceo-card-copy{flex:1}
+.company-status-room #ops-ledger{margin-bottom:6px}
+@media(max-width:720px){
+ .company-status-room .town-location-picker{margin:3px 0}
+ .company-status-president{margin:5px 0 7px}
+ .company-status-president .ceo-card{min-height:54px;padding:3px 8px;gap:8px}
+ .company-status-room .live-heading h2{font-size:14px;letter-spacing:0;overflow-wrap:anywhere}
+ .company-status-room .live-heading .live-clock{max-width:35%}
+}

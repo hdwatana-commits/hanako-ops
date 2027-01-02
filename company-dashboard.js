@@ -1139,16 +1139,17 @@
   const townVariants={classic:{layout:townLayouts,gimmicks:{desktop:[classicPlay(townSlides.desktop)],mobile:[classicPlay(townSlides.mobile)]}}};
   for(const m of townMapMeta.slice(1)){const v=window.HanakoTownLocations?.[m.id];if(townValidVariant(v))townVariants[m.id]=v;}
   let townLocationId="classic",gameLocationId="classic";
+  const gameMode=()=>["live","town","status"].includes(mode);
   const townSavedTracks={};
   try{
     const q=new URLSearchParams(window.location.search).get("location"),saved=window.localStorage?.getItem("hanako-town-location");
     if(saved&&townVariants[saved])townLocationId=saved;
     if(q&&townVariants[q])townLocationId=q;
     const last=window.localStorage?.getItem("hanako-game-location");
-    gameLocationId=initialView==="live"||q==="live"||(!q&&last==="live")?"live":townLocationId;
-    if(mode!=="daily")mode=gameLocationId==="live"?"live":"town";
+    gameLocationId=initialView==="live"||q==="live"||(!q&&last==="live")?"live":q==="status"||(!q&&last==="status")?"status":townLocationId;
+    if(mode!=="daily")mode=gameLocationId==="live"?"live":gameLocationId==="status"?"status":"town";
   }catch{if(mode==="live")gameLocationId="live";}
-  const gameLocation=()=>mode==="live"?"live":mode==="town"?townLocationId:gameLocationId;
+  const gameLocation=()=>mode==="status"?"status":mode==="live"?"live":mode==="town"?townLocationId:gameLocationId;
   const activeTown=()=>townVariants[townLocationId]||townVariants.classic;
   const activeTownMeta=()=>townMapMeta.find(m=>m.id===townLocationId)||townMapMeta[0];
   const townLayout=()=>activeTown().layout[townMobile()?"mobile":"desktop"];
@@ -2045,7 +2046,7 @@
       track.value=api.getSelected();volume.value=String(Math.round(api.getVolume()*100));
       $("bgm-volume-value").textContent=volume.value+"%";
     }
-    const fx=$("town-effects-toggle");if(fx){fx.hidden=mode!=="town"&&mode!=="live";fx.disabled=!ready||gameBgmBusy;fx.setAttribute("aria-pressed",String(townEffectsEnabled()));fx.textContent=townEffectsEnabled()?"効果音 ON":"効果音 OFF";}
+    const fx=$("town-effects-toggle");if(fx){fx.hidden=!gameMode();fx.disabled=!ready||gameBgmBusy;fx.setAttribute("aria-pressed",String(townEffectsEnabled()));fx.textContent=townEffectsEnabled()?"効果音 ON":"効果音 OFF";}
     if(!townEffectsEnabled())window.HanakoTownRideSFX?.cancelAll();
     status.textContent=message||(ready?"":"BGMは現在利用できません");
     syncLocationPickerValues();
@@ -2096,11 +2097,11 @@
   }
   // Listen after handlers so a dragged town character's suppressed click
   // cannot create a sound. Trusted click events include keyboard/AT activation.
-  const gameTapScopes=new Set(["live-room","town-room","game-bgm","live-detail","ceo-dialog","task-progress-dialog","status-detail-dialog","ops-ledger-dialog"]);
+  const gameTapScopes=new Set(["live-room","town-room","company-status-room","game-bgm","live-detail","ceo-dialog","task-progress-dialog","status-detail-dialog","ops-ledger-dialog"]);
   const gameTapEvents=new WeakMap();
   let gameTapPointer=null,gameTapLast=null,gameTapRepeat=null;
   function playGameTap(){
-    if(!gameBgmVisible||!report||!townEffectsEnabled()||(mode!=="live"&&mode!=="town")||townTransferActive())return;
+    if(!gameBgmVisible||!report||!townEffectsEnabled()||!gameMode()||townTransferActive())return;
     try{void Promise.resolve(window.HanakoBGM?.playTapEffect?.()).catch(()=>{});}catch{}
   }
   function gameTapTarget(event){
@@ -2137,7 +2138,7 @@
     },true);
     document.addEventListener("keyup",event=>{if(event.key==="Enter"||event.key===" ")gameTapRepeat=null;},true);
     document.addEventListener("click",event=>{
-      if(!event.isTrusted||!report||!gameBgmVisible||(mode!=="live"&&mode!=="town"))return;
+      if(!event.isTrusted||!report||!gameBgmVisible||!gameMode())return;
       const target=gameTapTarget(event);if(!target)return;
       if(event.detail!==0&&gameTapLast&&Date.now()-gameTapLast.time<1000&&gameTapLast.bad)return;
       if(event.detail===0&&gameTapRepeat===target)return;
@@ -2159,7 +2160,7 @@
     const toggle=$("bgm-toggle"),track=$("bgm-track"),volume=$("bgm-volume");
     if(!api||!toggle||!track||!volume){updateBgmUi();return;}
     updateMusicChoices();
-    const fx=$("town-effects-toggle");if(fx)fx.onclick=()=>{if(gameBgmBusy||!gameBgmVisible||(mode!=="town"&&mode!=="live"))return;townEffectsOn=!townEffectsEnabled();updateBgmUi();if(townEffectsEnabled()){api.prepareTapEffect?.();api.prepareMapEffect?.();}else{api.cancelTapEffect?.();api.cancelMapEffect?.();window.HanakoTownRideSFX?.cancelAll();}};
+    const fx=$("town-effects-toggle");if(fx)fx.onclick=()=>{if(gameBgmBusy||!gameBgmVisible||!gameMode())return;townEffectsOn=!townEffectsEnabled();updateBgmUi();if(townEffectsEnabled()){api.prepareTapEffect?.();api.prepareMapEffect?.();}else{api.cancelTapEffect?.();api.cancelMapEffect?.();window.HanakoTownRideSFX?.cancelAll();}};
     toggle.onclick=async()=>{
       if(gameBgmBusy||!gameBgmVisible)return;
       gameBgmBusy=true;updateBgmUi();
@@ -2195,13 +2196,13 @@
   let townTransferEpoch=0;
   const townTransferActive=()=>!!($("town-transfer-curtain")?.dataset.phase||$("town-cross-curtain")?.dataset.phase);
   function syncLocationPickerValues(){
-    for(const key of ["town-location-select","live-location-select"]){const picker=$(key);if(picker){picker.value=gameLocation();picker.disabled=gameBgmBusy;}}
+    for(const key of ["town-location-select","live-location-select","status-location-select"]){const picker=$(key);if(picker){picker.value=gameLocation();picker.disabled=gameBgmBusy;}}
   }
   function persistGameLocation(id){
     gameLocationId=id;
     try{
       window.localStorage?.setItem("hanako-game-location",id);
-      if(id!=="live")window.localStorage?.setItem("hanako-town-location",id);
+      if(townVariants[id])window.localStorage?.setItem("hanako-town-location",id);
       const url=new URL(window.location.href);url.searchParams.set("view","town");url.searchParams.set("location",id);window.history?.replaceState(null,"",url.toString());
     }catch{}
   }
@@ -2212,15 +2213,15 @@
     if(mode!=="live"||!report)window.HanakoBGM?.cancelTapEffect?.();window.HanakoBGM?.cancelMapEffect?.();
   }
   async function townSwitchMap(id){
-    if((id!=="live"&&!townVariants[id])||id===gameLocation())return;
-    if((mode!=="town"&&mode!=="live")||!report)return;
-    const crossing=id==="live"||mode==="live";
+    if((id!=="live"&&id!=="status"&&!townVariants[id])||id===gameLocation())return;
+    if(!gameMode()||!report)return;
+    const crossing=id==="live"||mode==="live"||id==="status"||mode==="status";
     const api=window.HanakoBGM,curtain=$(crossing?"town-cross-curtain":"town-transfer-curtain");
     cancelTownTransfer();const mine=townTransferEpoch,selectedDate=dateValue;
     const timing=api?.mapTiming||{close:730,gap:160,open:790};
     const delay=ms=>new Promise(resolve=>window.setTimeout(resolve,ms));
     const reduced=!!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    const visible=()=>mine===townTransferEpoch&&(mode==="town"||mode==="live")&&!!report&&selectedDate===dateValue;
+    const visible=()=>mine===townTransferEpoch&&gameMode()&&!!report&&selectedDate===dateValue;
     const fx=async phase=>{
       if(!townEffectsEnabled()||!visible()||!api?.playMapEffect)return;
       try{
@@ -2234,7 +2235,7 @@
     closeRoleDetail();closeCeo();closeStatusDetails();closeTaskDetails();window.HanakoOpsLedger?.close();stopTownWalks();
     // Warm the next location artwork while the upper/lower shutters close.
     const file=id==="classic"?"office":id,device=townMobile()?"mobile":"desktop",version=id==="classic"?5:3;
-    const preload=id==="live"?Promise.resolve():new Promise(resolve=>{try{const img=new Image();img.onload=img.onerror=()=>resolve();img.src="town-map-"+file+"-"+device+".svg?v="+version;if(img.complete)resolve();}catch{resolve();}});
+    const preload=id==="live"||id==="status"?Promise.resolve():new Promise(resolve=>{try{const img=new Image();img.onload=img.onerror=()=>resolve();img.src="town-map-"+file+"-"+device+".svg?v="+version;if(img.complete)resolve();}catch{resolve();}});
     try{
       if(curtain&&!reduced){
         await fx("close");if(!visible())return;
@@ -2244,13 +2245,14 @@
         await Promise.all([Promise.race([preload,delay(420)]),delay(timing.gap)]);
       }
       if(!visible())return;
-      if(id==="live"){mode="live";persistGameLocation(id);applyMode();renderLive();}
+      if(id==="status"){mode="status";persistGameLocation(id);applyMode();renderCompanyStatus();}
+      else if(id==="live"){mode="live";persistGameLocation(id);applyMode();renderLive();}
       else{
         if(townLocationId!==id||!townBuilt){townCards.clear();townBuilt=false;townLocationId=id;}
         mode="town";persistGameLocation(id);applyMode();renderTown();
       }
       syncLocationPickerValues();
-      const song=townSavedTracks[id]||(id==="live"?"work":activeTownMeta().song);
+      const song=townSavedTracks[id]||(id==="live"||id==="status"?"work":activeTownMeta().song);
       if(curtain&&!reduced){
         await fx("open");if(!visible())return;
         curtain.dataset.phase="opening";
@@ -2268,47 +2270,49 @@
     }finally{if(curtain&&mine===townTransferEpoch)delete curtain.dataset.phase;}
   }
   function bindTownMapPicker(){
-    for(const key of ["town-location-select","live-location-select"]){
+    for(const key of ["town-location-select","live-location-select","status-location-select"]){
       const picker=$(key);if(!picker)continue;
-      picker.replaceChildren(new Option("稼働状況","live"),...townMapMeta.map(m=>{const option=new Option(m.name,m.id);option.disabled=!townVariants[m.id];return option;}));
+      picker.replaceChildren(new Option("ハナコカンパニーステータス","status"),new Option("稼働状況","live"),...townMapMeta.map(m=>{const option=new Option(m.name,m.id);option.disabled=!townVariants[m.id];return option;}));
       picker.onchange=async()=>{
         if(gameBgmBusy){syncLocationPickerValues();return;}
         const next=picker.value;gameBgmBusy=true;syncLocationPickerValues();updateBgmUi();
         try{await townSwitchMap(next);}finally{gameBgmBusy=false;syncLocationPickerValues();updateBgmUi();
-          const current=$(mode==="live"?"live-location-select":"town-location-select");
+          const current=$(mode==="status"?"status-location-select":mode==="live"?"live-location-select":"town-location-select");
           if(current&&!current.hidden&&mode!=="daily")current.focus?.({preventScroll:true});
         }
       };
     }
     syncLocationPickerValues();
-    if(mode==="live")townMapSong("work");else if(townLocationId!=="classic")townMapSong(activeTownMeta().song);
+    if(mode==="live"||mode==="status")townMapSong("work");else if(townLocationId!=="classic")townMapSong(activeTownMeta().song);
   }
   function applyMode() {
-    const live=mode==="live",town=mode==="town",daily=!live&&!town;
+    const live=mode==="live",town=mode==="town",status=mode==="status",daily=!live&&!town&&!status;
     for(const id of ["overview","schedule","execution","performance"])$(id).hidden=!daily;
     $("live-room").hidden=!live;
+    $("company-status-room").hidden=!status;
     if($("town-room"))$("town-room").hidden=!town;
-    $("show-town")?.setAttribute("aria-pressed",String(live||town));
+    $("show-town")?.setAttribute("aria-pressed",String(live||town||status));
     $("show-daily").setAttribute("aria-pressed",String(daily));
-    $("jump-town")?.setAttribute("aria-pressed",String(live||town));
-    if(document.body){document.body.classList.toggle("live-mode",live||town);document.body.classList.toggle("town-mode",town);}
+    $("jump-town")?.setAttribute("aria-pressed",String(live||town||status));
+    if(document.body){document.body.classList.toggle("live-mode",live||town||status);document.body.classList.toggle("town-mode",town);}
     if(daily)closeRoleDetail();
     if(statusDetailHud&&statusDetailHud!==(town?"town-hud":live?"live-hud":""))closeStatusDetails();
-    if(!live){closeTaskDetails();window.HanakoOpsLedger?.close();}
+    if(!status){closeTaskDetails();window.HanakoOpsLedger?.close();}
     if(daily)cancelTownTransfer();
     if(!town)window.HanakoTownAmbience?.clear();
     if(!town&&townBuilt)stopTownWalks();
-    syncGameBgm(live||town);
+    syncGameBgm(live||town||status);
     syncLocationPickerValues();updateBgmUi();
   }
   function chooseMode(value) {
-    if(value==="town"&&(mode==="town"||mode==="live"))return;
+    if(value==="town"&&gameMode())return;
     if(value!==mode)window.HanakoBGM?.cancelTapEffect?.();
-    if(value==="town"){mode=gameLocationId==="live"?"live":"town";persistGameLocation(gameLocationId);}
+    if(value==="town"){mode=gameLocationId==="status"?"status":gameLocationId==="live"?"live":"town";persistGameLocation(gameLocationId);}
     else{mode=value;try{const url=new URL(window.location.href);url.searchParams.delete("view");url.searchParams.delete("location");window.history?.replaceState(null,"",url.toString());}catch{}}
     applyMode();
     if(report&&mode==="live")renderLive();
     if(report&&mode==="town")renderTown();
+    if(report&&mode==="status")renderCompanyStatus();
   }
   function renderKpis() {
     const rows=list(report.kpis);
@@ -2327,14 +2331,43 @@
     }
     $("kpis").replaceChildren(rows.length?grid:empty("成果データが未登録です。"));
   }
+  let statusCloud=null,statusRequest=0,statusLoadedKey="",statusLoadedAt=0,statusLoadingKey="";
+  function resetCompanyStatus(){
+    ++statusRequest;statusCloud=null;statusLoadedKey="";statusLoadedAt=0;statusLoadingKey="";
+    $("company-status-data")?.replaceChildren(empty("実績を確認中…"));
+    $("company-status-president")?.replaceChildren();
+  }
+  function renderCompanyStatus(force=false){
+    if(!report||!statusCloud||mode!=="status")return;
+    $("company-status-clock").textContent=when(dateValue)+" · 日報更新 "+jst(reportUpdatedAt);
+    const president=$("company-status-president");if(!president.children.length)president.append(ceoCard(true));
+    const key=owner+":"+dateValue;
+    if(statusLoadingKey===key||(!force&&statusLoadedKey===key&&Date.now()-statusLoadedAt<300000))return;
+    const root=$("company-status-data"),cloud=statusCloud,user=owner,day=dateValue,n=++statusRequest;
+    statusLoadingKey=key;
+    if(statusLoadedKey!==key)root.replaceChildren(empty("ROOM・SNSの実績を取得中…"));
+    if(!window.HanakoCompanyStatusData?.load||!window.HanakoCompanyStatus?.render){
+      root.replaceChildren(empty("会社ステータスの部品を読み込めません。更新してください。"));statusLoadingKey="";return;
+    }
+    Promise.resolve(window.HanakoCompanyStatusData.load({cloud,config:window.HANAKO_CLOUD_CONFIG||{},report,dateValue:day}))
+      .then(data=>{
+        if(n!==statusRequest||owner!==user||day!==dateValue||cloud.readSession()?.user?.id!==user)return;
+        window.HanakoCompanyStatus.render(root,data);statusLoadedKey=key;statusLoadedAt=Date.now();
+      }).catch(()=>{
+        if(n===statusRequest&&owner===user&&day===dateValue){
+          root.replaceChildren(empty("実績を読み込めませんでした。通信・同期状態を確認して更新してください。"));
+          statusLoadedKey="";statusLoadedAt=0;
+        }
+      }).finally(()=>{if(n===statusRequest)statusLoadingKey="";});
+  }
   function clear(message, login=false) {
-    cancelTownTransfer();window.HanakoOpsLedger?.clear();window.HanakoTownAmbience?.clear();
+    resetCompanyStatus();cancelTownTransfer();window.HanakoOpsLedger?.clear();window.HanakoTownAmbience?.clear();
     report=null;reportUpdatedAt="";clearPersonalMusic();closeRoleDetail();closeCeo();closeTaskDetails();closeStatusDetails();statusHudData.clear();syncGameBgm(false);stopTownWalks();liveLayoutKey=null;liveCards=[];liveHeadings=new Map();progressBoardKey=null;townBuilt=false;townCards.clear();
     $("report").hidden=true;$("jump").hidden=true;
     for(const id of ["tiles","summary-today","summary-tomorrow","summary-today-date","summary-tomorrow-date","posts","tasks","roles","role-count","kpis","live-hud","live-map","live-clock","live-legend","live-task-board","town-map","town-hud","town-clock","town-caption"])$(id)?.replaceChildren();
     $("notice").textContent=message;$("login").hidden=!login;
   }
-  function render(row) {
+  function render(row,forceStatus=false) {
     report=row.payload;reportUpdatedAt=row.updated_at;
     $("report").hidden=false;$("jump").hidden=false;$("login").hidden=true;
     const updated=Date.parse(row.updated_at || "");
@@ -2343,9 +2376,9 @@
     renderTiles();summaries("summary-today",report.summaryToday);summaries("summary-tomorrow",report.summaryTomorrow);
     $("summary-today-date").textContent=when(report.summaryTodayDate || dateValue);
     $("summary-tomorrow-date").textContent=when(report.summaryTomorrowDate || shiftDay(dateValue,1));
-    filters();renderPosts();renderTasks();renderRoles();renderKpis();renderLive();if(mode==="town"||townBuilt)renderTown();applyMode();
+    filters();renderPosts();renderTasks();renderRoles();renderKpis();renderLive();if(mode==="town"||townBuilt)renderTown();applyMode();if(mode==="status")renderCompanyStatus(forceStatus);
   }
-  async function refresh({clearFirst=false}={}) {
+  async function refresh({clearFirst=false,forceStatus=false}={}) {
     const n=++serial, requestedDay=dateValue;
     if(clearFirst)clear("日報を確認中…");
     $("refresh").disabled=true;
@@ -2359,9 +2392,15 @@
       if(n!==serial||requestedDay!==dateValue)return;
       if(cloud.readSession()?.user?.id!==user){owner="";return clear("同期アカウントを確認してください。",true);}
       const row=Array.isArray(rows)?rows[0]:null;
-      if(!row)return clear("この日の日報はまだ登録されていません。未登録は未実行を意味しません。");
+      if(!row){
+        if(mode!=="status")return clear("この日の日報はまだ登録されていません。未登録は未実行を意味しません。");
+        statusCloud=cloud;
+        render({payload:{date:requestedDay,roles:[],tasks:[],posts:[],kpis:[],summaryToday:[],summaryTomorrow:[]},updated_at:""},forceStatus);
+        $("notice").textContent="この日の日報はまだ未登録です。ROOM・SNSは確認できた実績を表示します。";
+        return;
+      }
       if(row.report_date!==requestedDay||!row.payload||typeof row.payload!=="object"||Array.isArray(row.payload)||row.payload.date!==requestedDay)return clear("日報データの日付または形式が一致しません。更新担当へ確認してください。");
-      render(row);void loadPrivateMusic(cloud,user,n);
+      statusCloud=cloud;render(row,forceStatus);void loadPrivateMusic(cloud,user,n);
     }catch(error){
       if(n!==serial)return;
       const code=String(error?.syncCode||"");
@@ -2421,7 +2460,7 @@
   bindTownMapPicker();
   $("previous").onclick=()=>choose(shiftDay(dateValue,-1));$("next").onclick=()=>choose(shiftDay(dateValue,1));
   $("today").onclick=()=>choose(tokyoDay());$("day").onchange=()=>choose($("day").value);
-  $("refresh").onclick=()=>refresh();
+  $("refresh").onclick=()=>refresh({forceStatus:true});
   for(const id of ["brand","platform","filter-status"])$(id).onchange=renderPosts;
   window.addEventListener("storage",event=>{
     if(event.key&&event.key!=="hanako-cloud-session")return;
