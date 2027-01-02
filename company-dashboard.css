@@ -1040,3 +1040,17 @@ nav{position:fixed;z-index:5;bottom:0;left:0;right:0;display:flex;background:#ff
 .town-map-frame .town-dock-popup[data-dock-kind="tomo"] .town-dock-action{background:#eadcf4;border-color:#9774ac;color:#6b4b87}
 .town-map-frame .town-dock-popup button:focus-visible{outline:2px solid #bd779a;outline-offset:1px}
 .town-map-frame .town-dock-popup button:active{transform:translateY(1px)}
+
+/* v30: two non-layout-affecting retro shutters, anchored to the map frame. */
+#town-effects-toggle[hidden]{display:none!important}
+.town-transfer-curtain{display:none;position:absolute;inset:0;z-index:100;overflow:hidden;isolation:isolate;pointer-events:none}
+.town-transfer-curtain[data-phase]{display:block;pointer-events:auto;touch-action:none}
+.town-transfer-curtain::before,.town-transfer-curtain::after{content:"";position:absolute;left:0;right:0;height:calc(50% + 1px);background:#000;transform:scaleY(0)}
+.town-transfer-curtain::before{top:0;transform-origin:top center}
+.town-transfer-curtain::after{bottom:0;transform-origin:bottom center}
+.town-transfer-curtain[data-phase="closing"]::before,.town-transfer-curtain[data-phase="closing"]::after{animation:town-shutter-close 190ms steps(8,end) both}
+.town-transfer-curtain[data-phase="closed"]::before,.town-transfer-curtain[data-phase="closed"]::after{transform:scaleY(1)}
+.town-transfer-curtain[data-phase="opening"]::before,.town-transfer-curtain[data-phase="opening"]::after{animation:town-shutter-open 220ms steps(9,end) both}
+@keyframes town-shutter-close{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+@keyframes town-shutter-open{from{transform:scaleY(1)}to{transform:scaleY(0)}}
+@media(prefers-reduced-motion:reduce){.town-transfer-curtain[data-phase]{display:none!important}}
