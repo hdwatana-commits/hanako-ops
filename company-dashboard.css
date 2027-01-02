@@ -1072,3 +1072,7 @@ button.hud-cell:active,button.town-hud-cell:active{filter:brightness(.94)}
 .status-person-time,.status-person-reason{font-size:10px;color:#775d6c;margin:2px 0;line-height:1.35;overflow-wrap:anywhere}
 .status-person-record{border-top:1px dashed #e7d6d9;margin:4px 0 0;padding-top:3px}.status-person-record small{font-size:9px;color:#87687a}.status-person-record p{margin:1px 0;font-size:11px;line-height:1.4;white-space:pre-wrap;overflow-wrap:anywhere}
 @media(max-width:720px){.role-dialog #status-detail-body{padding:8px 10px 10px} }
+
+/* Keep the count strip compact despite the global button touch-height rule. */
+button.hud-cell{min-height:40px}button.town-hud-cell{min-height:28px}
+@media(max-width:720px){button.hud-cell{min-height:36px}button.town-hud-cell{min-height:26px}}
