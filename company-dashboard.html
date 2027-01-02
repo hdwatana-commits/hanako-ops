@@ -9,7 +9,7 @@
   <title>ハナコカンパニー | Hanako Style Studio</title>
   <link rel="stylesheet" href="company-dashboard.css?v=42">
   <link rel="stylesheet" href="company-status.css?v=4">
-  <link rel="stylesheet" href="company-battle.css?v=2">
+  <link rel="stylesheet" href="company-battle.css?v=3">
   <script src="config.js?v=222"></script>
   <script src="cloud-sync.js?v=307"></script>
   <script defer src="company-bgm.js?v=11"></script>
@@ -23,7 +23,7 @@
   <script defer src="company-status.js?v=4"></script>
   <script defer src="company-town-dock-sfx.js?v=1"></script>
   <script defer src="company-battle-sfx.js?v=1"></script>
-  <script defer src="company-battle.js?v=3"></script>
+  <script defer src="company-battle.js?v=4"></script>
   <script defer src="company-dashboard.js?v=46"></script>
 </head>
 <body>
@@ -97,7 +97,7 @@
         <p id="town-caption" class="town-caption" hidden>動きはゲーム風の演出です。状態は実際の日報観測記録です。</p>
       </section>
       <section id="battle-room" class="section battle-room" hidden aria-label="ラストバトル（ゲーム演出）">
-        <div class="battle-heading"><div><p class="battle-eyebrow">HANAKO COMPANY / FINAL BATTLE</p><h2>ラストバトル</h2></div><span class="battle-mode-tag">GAME ONLY</span></div>
+        <div class="battle-heading"><div><p class="battle-eyebrow">HANAKO COMPANY / FINAL BATTLE</p><h2>ラストバトル</h2></div><div class="battle-heading-actions"><button id="battle-hint-toggle" class="battle-hint-toggle" type="button" aria-label="Beginner：ボスの攻撃ヒント" aria-pressed="false" aria-controls="battle-attack-hint" disabled>Beginner</button><span class="battle-mode-tag">GAME ONLY</span></div></div>
         <div class="town-location-picker"><label for="battle-location-select">ロケーション</label><select id="battle-location-select" aria-label="オフィスのロケーションを切り替え"></select></div>
         <div id="battle-content" aria-label="ハナコカンパニーのRPGバトル"></div>
       </section>

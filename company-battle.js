@@ -39,7 +39,7 @@
     "スミレ":"ルミナスミラー", "レイ":"プリズム斬り", "ミオ":"パールシャワー", "サラ":"花びら幻術", "リオ":"ムーンリップ",
     "アカネ":"灼熱うどん波", "ダイチ":"スパイス地響き", "ソウ":"カレー流星"
   });
-  let view = null, state = null, active = false, timers = new Set();
+  let view = null, state = null, active = false, hintsEnabled = false, timers = new Set();
   const make = (tag, cls, label) => {
     const n = document.createElement(tag);
     if (cls) n.className = cls;
@@ -84,7 +84,7 @@
     return {
       key, selected: selection || "", boss: BOSS_MAX, party: PARTY_MAX,
       turn: 0, charge: 0, buff: 0, counterBonus: 0, heals: MAX_HEALS, phase: "ready", busy: false,
-      message: "敵の予告を見て作戦を選ぼう。大技は防御、結晶防壁は応援・回復が有効！"
+      message: "星晶の番人が現れた！ 仲間を選んで戦おう。"
     };
   }
   function button(cls, label, action, handler) {
@@ -130,8 +130,14 @@
     view.wrap.dataset.bossStage = String(bossStage(state.boss));
     const intent = state.pending?.intent || nextIntent(state);
     view.forecast.dataset.intent = state.phase === "ready" ? intent.kind : "normal";
-    const forecastText = state.phase === "ready" ? describeIntent(intent, state.busy) : state.phase === "victory" ? "星晶の番人を撃破！" : "全滅… 再挑戦できます";
+    const showForecast = hintsEnabled && state.phase === "ready";
+    view.forecast.hidden = !showForecast;
+    const forecastText = showForecast ? describeIntent(intent, state.busy) : "";
     if (view.forecast.textContent !== forecastText) view.forecast.textContent = forecastText;
+    if (view.hintButton) {
+      view.hintButton.setAttribute("aria-pressed", String(hintsEnabled));
+      view.hintButton.disabled = !active || document.hidden;
+    }
     view.wrap.dataset.busy = String(state.busy);
     view.wrap.dataset.paused = String(!active || document.hidden);
     view.phase.textContent = "TURN " + String(state.turn).padStart(2, "0") + " ｜ 連携 " + "★".repeat(state.charge) + "☆".repeat(3 - state.charge) + (state.counterBonus ? " ｜ 反撃↑" : "");
@@ -308,6 +314,7 @@
     const partyHp = meter("仲間HP", "party", PARTY_MAX);
     const phase = make("div", "hb-phase");
     const forecast = make("div", "hb-forecast");
+    forecast.id = "battle-attack-hint"; forecast.hidden = true;
     forecast.setAttribute("role", "status"); forecast.setAttribute("aria-live", "polite");
     top.append(bossName, bossHp.field, partyHp.field, phase, forecast);
     const stage = make("div", "hb-stage");
@@ -359,7 +366,15 @@
     const note = make("p", "hb-note", "※ゲーム内だけのバトルです。実際の業務・実績には影響しません。");
     wrap.append(top, stage, msg, controls, note);
     root.replaceChildren(wrap);
-    view = {root, key, wrap, people, playSfx: typeof options.playSfx === "function" ? options.playSfx : null,
+    const hintButton = root.parentElement?.querySelector("#battle-hint-toggle") || null;
+    if (hintButton) {
+      hintButton.onclick = () => {
+        if (!active || document.hidden || !view || view.root !== root || !state) return;
+        hintsEnabled = !hintsEnabled;
+        update();
+      };
+    }
+    view = {root, key, wrap, people, hintButton, playSfx: typeof options.playSfx === "function" ? options.playSfx : null,
       stage, boss, party, damage, effect, bossHp, partyHp, phase, forecast, msg, members, select, skill, team, heal, guard, support,
       result, resultTitle, resultText, rematch: retry, actions: [skill, support, team, guard, heal]};
   }
@@ -388,7 +403,13 @@
   }
   function clear() {
     stop();
+    if (view?.hintButton) {
+      view.hintButton.onclick = null;
+      view.hintButton.disabled = true;
+      view.hintButton.setAttribute("aria-pressed", "false");
+    }
     if (view?.wrap.parentNode) view.wrap.remove();
+    hintsEnabled = false;
     view = null; state = null;
   }
   const onVisibility = () => { if (document.hidden) stop(); };
