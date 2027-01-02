@@ -254,7 +254,7 @@
     if(!state){state={room:{genre:'all',metric:'sales',period:'monthly',month:''},sns:{genre:'all',platform:'X',metric:'followers',period:'monthly',month:''},id:++uid,openKind:null};states.set(root,state);}
     const existing=root.querySelector('.cs-detail-dialog');
     const existingOpen=existing?.open,existingKind=state.openKind;
-    if(existingOpen)existing.close();
+    if(existingOpen){existing.close();document.documentElement.classList.remove("cs-detail-modal-open");}
     const wrapper=node('div',null,'cs-dashboard');
     const intro=node('div',null,'cs-intro cs-home-intro');intro.append(node('p','経営ダッシュボード','cs-kicker'),node('p',d.asOf?'集計基準日 '+d.asOf:'集計基準日 未取得','cs-asof'));
     intro.append(node('p','タップで全期間・月別・前日比を詳細表示','cs-explain'));wrapper.append(intro);
@@ -262,7 +262,26 @@
     const chrome=node('div',null,'cs-dialog-chrome');const title=node('h2','実績の詳細');title.id='cs-dialog-title-'+state.id;
     const close=node('button','×','cs-dialog-close');close.type='button';close.setAttribute('aria-label','実績の詳細を閉じる');chrome.append(title,close);dialog.append(chrome);
     const body=node('div',null,'cs-dialog-body');dialog.append(body);
-    let opener=null;
+    let opener=null,resizeActive=false;
+    const sizeDialog=()=>{
+      const actual=window.visualViewport?.height||window.innerHeight||document.documentElement.clientHeight;
+      const h=Math.max(120,Math.floor(Math.min(720,actual-32)));
+      dialog.style.setProperty("--cs-dialog-height",h+"px");
+    };
+    const releaseDialog=()=>{
+      if(resizeActive){window.removeEventListener("resize",sizeDialog);window.visualViewport?.removeEventListener("resize",sizeDialog);resizeActive=false;}
+      if(!document.querySelector(".cs-detail-dialog[open]"))document.documentElement.classList.remove("cs-detail-modal-open");
+    };
+    const showDialog=()=>{
+      sizeDialog();if(!dialog.open)dialog.showModal();
+      document.documentElement.classList.add("cs-detail-modal-open");
+      if(!resizeActive){window.addEventListener("resize",sizeDialog,{passive:true});window.visualViewport?.addEventListener("resize",sizeDialog,{passive:true});resizeActive=true;}
+      requestAnimationFrame(sizeDialog);
+    };
+    // Release observers/scroll lock even if authenticated data is cleared
+    // while the modal is displayed (logout, refresh or date navigation).
+    const detachObserver=new MutationObserver(()=>{if(!dialog.isConnected){releaseDialog();detachObserver.disconnect();}});
+    detachObserver.observe(root,{childList:true,subtree:true});
     function redrawDetail(){
       const focused=document.activeElement,previous=focused&&body.contains(focused)?{text:focused.textContent,aria:focused.getAttribute('aria-label'),tag:focused.tagName}:null;
       const scroll=body.scrollTop;
@@ -273,14 +292,14 @@
     function open(kind,metric,platform,b,genre='all'){
       opener=b||null;state.openKind=kind;const settings=state[kind];settings.metric=metric;settings.genre=genre;settings.period='monthly';settings.month='';if(platform)settings.platform=platform;
       title.textContent=kind==='room'?'楽天ROOM 詳細':'SNS 詳細';redrawDetail();body.scrollTop=0;
-      if(!dialog.open)dialog.showModal();close.focus({preventScroll:true});
+      showDialog();close.focus({preventScroll:true});
     }
     close.onclick=()=>dialog.close();dialog.addEventListener('click',e=>{if(e.target===dialog)dialog.close();});
-    dialog.addEventListener('close',()=>{if(dialog.isConnected){state.openKind=null;opener?.focus({preventScroll:true});}});
+    dialog.addEventListener('close',()=>{releaseDialog();if(dialog.isConnected){state.openKind=null;opener?.focus({preventScroll:true});}});
     wrapper.append(home(d,open));
     const notes=safeArray(d.sourceNotes);if(notes.length){const det=node('details',null,'cs-sources');det.append(node('summary','集計方法'));const list=node('ul');notes.forEach(n=>list.append(node('li',String(n))));det.append(list);intro.append(det);}
     wrapper.append(dialog);const reopen=existingOpen?existingKind:null;root.replaceChildren(wrapper);
-    if(reopen){state.openKind=reopen;title.textContent=reopen==='room'?'楽天ROOM 詳細':'SNS 詳細';redrawDetail();dialog.showModal();}
+    if(reopen){state.openKind=reopen;title.textContent=reopen==='room'?'楽天ROOM 詳細':'SNS 詳細';redrawDetail();showDialog();}
   }
   window.HanakoCompanyStatus={render};
 })();
