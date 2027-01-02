@@ -2028,11 +2028,12 @@
       track.value=api.getSelected();volume.value=String(Math.round(api.getVolume()*100));
       $("bgm-volume-value").textContent=volume.value+"%";
     }
-    const fx=$("town-effects-toggle");if(fx){fx.hidden=mode!=="town";fx.disabled=!ready||gameBgmBusy;fx.setAttribute("aria-pressed",String(townEffectsEnabled()));fx.textContent=townEffectsEnabled()?"効果音 ON":"効果音 OFF";}
+    const fx=$("town-effects-toggle");if(fx){fx.hidden=mode!=="town"&&mode!=="live";fx.disabled=!ready||gameBgmBusy;fx.setAttribute("aria-pressed",String(townEffectsEnabled()));fx.textContent=townEffectsEnabled()?"効果音 ON":"効果音 OFF";}
     status.textContent=message||(ready?"":"BGMは現在利用できません");
   }
   function syncGameBgm(visible){
     gameBgmVisible=visible&&!!report;
+    if(!gameBgmVisible)window.HanakoBGM?.cancelTapEffect?.();
     const row=$("game-bgm");if(row)row.hidden=!gameBgmVisible;
     const api=window.HanakoBGM;
     if(!gameBgmVisible&&api){
@@ -2073,13 +2074,72 @@
       });updateMusicChoices();
     }catch(e){if(requestSerial===serial&&owner===user&&personalMusicUser!==user)clearPersonalMusic();}
   }
+  // Listen after handlers so a dragged town character's suppressed click
+  // cannot create a sound. Trusted click events include keyboard/AT activation.
+  const gameTapScopes=new Set(["live-room","town-room","game-bgm","live-detail","ceo-dialog","task-progress-dialog","status-detail-dialog","ops-ledger-dialog"]);
+  const gameTapEvents=new WeakMap();
+  let gameTapPointer=null,gameTapLast=null,gameTapRepeat=null;
+  function playGameTap(){
+    if(!gameBgmVisible||!report||!townEffectsEnabled()||(mode!=="live"&&mode!=="town")||$("town-transfer-curtain")?.dataset.phase)return;
+    try{void Promise.resolve(window.HanakoBGM?.playTapEffect?.()).catch(()=>{});}catch{}
+  }
+  function gameTapTarget(event){
+    const path=event.composedPath?.()||[];
+    if(!path.some(n=>gameTapScopes.has(n?.id)))return null;
+    const button=path.find(n=>n?.matches?.("button,[role=button],a[href]"));
+    if(button&&!button.disabled&&button.getAttribute?.("aria-disabled")!=="true")return button;
+    // A backdrop only counts when the existing dialog handler dismisses it.
+    const target=event.target;
+    if(target?.tagName==="DIALOG"&&gameTapScopes.has(target.id)&&target.open){
+      const b=target.getBoundingClientRect();
+      if(event.clientX<b.left||event.clientX>b.right||event.clientY<b.top||event.clientY>b.bottom)return target;
+    }
+    return null;
+  }
+  function bindGameTap(){
+    document.addEventListener("pointerdown",event=>{
+      if(event.isPrimary===false||event.button!==0)return;
+      gameTapPointer={id:event.pointerId,x:event.clientX,y:event.clientY,moved:false};gameTapLast=null;
+    },true);
+    document.addEventListener("pointermove",event=>{
+      const p=gameTapPointer;
+      if(p&&p.id===event.pointerId&&Math.hypot(event.clientX-p.x,event.clientY-p.y)>=7)p.moved=true;
+    },true);
+    const finish=(event,cancelled)=>{
+      const p=gameTapPointer;
+      if(!p||p.id!==event.pointerId)return;
+      gameTapLast={id:p.id,bad:cancelled||p.moved||Math.hypot(event.clientX-p.x,event.clientY-p.y)>=7,time:Date.now()};gameTapPointer=null;
+    };
+    document.addEventListener("pointerup",event=>finish(event,false),true);
+    document.addEventListener("pointercancel",event=>finish(event,true),true);
+    document.addEventListener("keydown",event=>{
+      if(event.key==="Enter"||event.key===" "){gameTapRepeat=event.repeat?event.target:null;}
+    },true);
+    document.addEventListener("keyup",event=>{if(event.key==="Enter"||event.key===" ")gameTapRepeat=null;},true);
+    document.addEventListener("click",event=>{
+      if(!event.isTrusted||!report||!gameBgmVisible||(mode!=="live"&&mode!=="town"))return;
+      const target=gameTapTarget(event);if(!target)return;
+      if(event.detail!==0&&gameTapLast&&Date.now()-gameTapLast.time<1000&&gameTapLast.bad)return;
+      if(event.detail===0&&gameTapRepeat===target)return;
+      gameTapEvents.set(event,target);
+    },true);
+    document.addEventListener("click",event=>{
+      const target=gameTapEvents.get(event);
+      if(!target||event.defaultPrevented)return;
+      gameTapEvents.delete(event);playGameTap();
+    });
+    // Dropdown commit, not the click to open it; map choice has C1 instead.
+    document.addEventListener("change",event=>{
+      if(event.isTrusted&&event.target===$("bgm-track"))playGameTap();
+    });
+  }
   function bindGameBgm(){
     const row=$("game-bgm"),api=window.HanakoBGM;
     if(!row)return;
     const toggle=$("bgm-toggle"),track=$("bgm-track"),volume=$("bgm-volume");
     if(!api||!toggle||!track||!volume){updateBgmUi();return;}
     updateMusicChoices();
-    const fx=$("town-effects-toggle");if(fx)fx.onclick=()=>{if(gameBgmBusy||!gameBgmVisible||mode!=="town")return;townEffectsOn=!townEffectsEnabled();updateBgmUi();if(townEffectsEnabled())api.prepareMapEffect?.();else api.cancelMapEffect?.();};
+    const fx=$("town-effects-toggle");if(fx)fx.onclick=()=>{if(gameBgmBusy||!gameBgmVisible||(mode!=="town"&&mode!=="live"))return;townEffectsOn=!townEffectsEnabled();updateBgmUi();if(townEffectsEnabled()){api.prepareTapEffect?.();api.prepareMapEffect?.();}else{api.cancelTapEffect?.();api.cancelMapEffect?.();}};
     toggle.onclick=async()=>{
       if(gameBgmBusy||!gameBgmVisible)return;
       gameBgmBusy=true;updateBgmUi();
@@ -2088,6 +2148,8 @@
         const wasPlaying=api.isPlaying();
         const ok=await (wasPlaying?api.stop():api.start(track.value));
         if(ok===false)message=wasPlaying?"停止状態を確認できません":"再生できませんでした";
+        else if(!wasPlaying&&townEffectsEnabled()){void api.prepareTapEffect?.();void api.prepareMapEffect?.();}
+        else if(!townEffectsEnabled()){api.cancelTapEffect?.();api.cancelMapEffect?.();}
         if(!gameBgmVisible&&api.isPlaying())await api.stop();
       }catch{message="BGMを操作できませんでした";}
       finally{gameBgmBusy=false;updateBgmUi(message);}
@@ -2114,7 +2176,7 @@
   function cancelTownTransfer(){
     ++townTransferEpoch;
     const curtain=$("town-transfer-curtain");if(curtain)delete curtain.dataset.phase;
-    window.HanakoBGM?.cancelMapEffect?.();
+    if(mode!=="live"||!report)window.HanakoBGM?.cancelTapEffect?.();window.HanakoBGM?.cancelMapEffect?.();
   }
   async function townSwitchMap(id){
     if(!townVariants[id]||id===townLocationId)return;
@@ -2196,6 +2258,7 @@
     updateBgmUi();
   }
   function chooseMode(value) {
+    if(value!==mode)window.HanakoBGM?.cancelTapEffect?.();
     mode=value;
     applyMode();
     if(report&&value==="live")renderLive();
@@ -2274,7 +2337,7 @@
   const taskBoard=$("live-task-board"),taskModal=$("task-progress-dialog");
   if(taskBoard&&taskModal){
     taskBoard.onclick=showTaskDetails;
-    taskBoard.addEventListener("keydown",event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();showTaskDetails();}});
+    taskBoard.addEventListener("keydown",event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();if(!event.repeat){showTaskDetails();playGameTap();}}});
     $("close-task-progress").onclick=closeTaskDetails;
     taskModal.addEventListener("close",()=>{if(!taskModal.open)finishTaskDetails();});
     taskModal.addEventListener("click",event=>{if(event.target===taskModal)closeTaskDetails();});
@@ -2310,7 +2373,7 @@
   if(typeof motionPreference?.addEventListener==="function")motionPreference.addEventListener("change",syncMotionPreference);
   else if(typeof motionPreference?.addListener==="function")motionPreference.addListener(syncMotionPreference);
   syncMotionPreference();
-  bindGameBgm();
+  bindGameBgm();bindGameTap();
   bindTownMapPicker();
   $("previous").onclick=()=>choose(shiftDay(dateValue,-1));$("next").onclick=()=>choose(shiftDay(dateValue,1));
   $("today").onclick=()=>choose(tokyoDay());$("day").onchange=()=>choose($("day").value);
