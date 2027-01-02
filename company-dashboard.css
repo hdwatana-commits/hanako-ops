@@ -783,7 +783,7 @@ nav{position:fixed;z-index:5;bottom:0;left:0;right:0;display:flex;background:#ff
 .open-town-map.atelier-town-map .town-station{width:61px;height:49px}
 .open-town-map.atelier-town-map .town-person:not(.town-roaming):not(.town-returning):not(.town-frozen):not(.town-dragging) .town-traveler{z-index:1}
 .open-town-map .town-person[data-name="トモ"]:not(.town-returning) .town-traveler{animation:none}
-@keyframes town-cloud-return{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+@keyframes town-cloud-return{0%,100%{translate:0 0}50%{translate:0 -3px}}
 .open-town-map .town-person[data-name="トモ"].town-returning .town-sprite{animation:town-cloud-return .68s ease-in-out infinite!important;animation-play-state:running!important}
 @media(max-width:720px){
  .town-map.open-town-map.atelier-town-map{background-image:url("town-map-office-mobile.svg?v=1")!important}
@@ -793,3 +793,5 @@ nav{position:fixed;z-index:5;bottom:0;left:0;right:0;display:flex;background:#ff
 }
 @media(max-width:370px){.open-town-map.atelier-town-map .town-station{width:32px;height:34px}.open-town-map.atelier-town-map .town-person{--town-sprite-size:19px}.open-town-map.atelier-town-map .town-person[data-job="president"]{--town-sprite-size:28px}}
 @media(prefers-reduced-motion:reduce){body:not(.motion-override) .open-town-map .town-person[data-name="トモ"].town-returning .town-sprite{animation:none!important}}
+
+.open-town-map .town-person[data-name="トモ"].town-returning[data-status="blocked"] .town-facing-left svg>g{transform:translate(30px,0) scaleX(-1)!important;transform-origin:0 0}
