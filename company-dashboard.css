@@ -1054,3 +1054,21 @@ nav{position:fixed;z-index:5;bottom:0;left:0;right:0;display:flex;background:#ff
 @keyframes town-shutter-close{from{transform:scaleY(0)}to{transform:scaleY(1)}}
 @keyframes town-shutter-open{from{transform:scaleY(1)}to{transform:scaleY(0)}}
 @media(prefers-reduced-motion:reduce){.town-transfer-curtain[data-phase]{display:none!important}}
+
+/* v30 shared roster status details: count cards keep their existing footprint. */
+button.hud-cell,button.town-hud-cell{appearance:none;-webkit-appearance:none;min-width:0;color:inherit;font-family:inherit;cursor:pointer}
+button.hud-cell.running{color:#306d4b}button.hud-cell.completed{color:#326489}button.hud-cell.pending{color:#795f43}button.hud-cell.blocked{color:#9c3f4c}button.hud-cell.unknown{color:#746b80}
+button.hud-cell:focus-visible,button.town-hud-cell:focus-visible,.status-person:focus-visible{outline:2px solid #8b3f60;outline-offset:-2px}
+button.hud-cell:active,button.town-hud-cell:active{filter:brightness(.94)}
+#status-detail-summary{font-size:12px;line-height:1.35;margin:0;font-weight:850;color:#784665}
+.role-dialog #status-detail-body{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scrollbar-gutter:stable;padding:9px 12px 12px}
+.status-detail-team{margin:0 0 7px}.status-detail-team h3{font-size:12px;margin:0 0 4px;color:#775267}
+.status-detail-item{border:1px solid #d9c2c8;background:#fffdf3;border-radius:4px;padding:5px 7px;margin:0 0 4px;min-width:0}
+.status-person{border:0;background:none;display:flex;align-items:center;gap:6px;text-align:left;padding:0;width:100%;min-width:0;cursor:pointer;color:#5f4356;font:inherit}
+.status-person .pixel-avatar{flex:none;width:34px;height:37px}.status-person-name{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.status-person-name strong{font-size:13px;line-height:1.15}.status-person-name small{font-size:10px;line-height:1.2}
+.status-person-state{flex:none;font-size:10px;font-weight:800;color:#746b80}.status-person-arrow{font-size:17px;line-height:1;color:#ba8a9c}
+.status-detail-item.running .status-person-state{color:#306d4b}.status-detail-item.completed .status-person-state{color:#326489}.status-detail-item.pending .status-person-state{color:#795f43}.status-detail-item.blocked .status-person-state{color:#9c3f4c}
+.status-person-time,.status-person-reason{font-size:10px;color:#775d6c;margin:2px 0;line-height:1.35;overflow-wrap:anywhere}
+.status-person-record{border-top:1px dashed #e7d6d9;margin:4px 0 0;padding-top:3px}.status-person-record small{font-size:9px;color:#87687a}.status-person-record p{margin:1px 0;font-size:11px;line-height:1.4;white-space:pre-wrap;overflow-wrap:anywhere}
+@media(max-width:720px){.role-dialog #status-detail-body{padding:8px 10px 10px} }
