@@ -1076,3 +1076,26 @@ button.hud-cell:active,button.town-hud-cell:active{filter:brightness(.94)}
 /* Keep the count strip compact despite the global button touch-height rule. */
 button.hud-cell{min-height:40px}button.town-hud-cell{min-height:28px}
 @media(max-width:720px){button.hud-cell{min-height:36px}button.town-hud-cell{min-height:26px}}
+
+/* v35: single-line game sound controls; prevent the SFX button wrapping below. */
+.game-bgm{display:grid;grid-template-columns:max-content max-content minmax(0,1fr) max-content;grid-template-areas:"bgm sfx track volume" "status status status status";justify-content:stretch;align-items:center;gap:0 7px;width:100%}
+.game-bgm #bgm-toggle{grid-area:bgm}
+.game-bgm #town-effects-toggle{grid-area:sfx}
+.game-bgm #bgm-toggle,.game-bgm #town-effects-toggle{white-space:nowrap;min-width:0;max-width:none;line-height:1.2}
+.game-bgm .bgm-track-label{grid-area:track;min-width:0}
+.game-bgm .bgm-track-label select{width:100%;min-width:0;max-width:100%;flex:1 1 0;text-overflow:ellipsis}
+.game-bgm .bgm-volume-label{grid-area:volume;min-width:0;white-space:nowrap}
+.game-bgm .bgm-status{grid-area:status;min-width:0;overflow-wrap:anywhere}
+.game-bgm .bgm-status:not(:empty){padding-top:4px}
+@media(max-width:600px){
+ .game-bgm{gap:0 4px;padding:3px 5px}
+ .game-bgm #bgm-toggle,.game-bgm #town-effects-toggle{font-size:10px;padding:4px 5px;min-height:36px}
+ .game-bgm .bgm-track-label>span,.game-bgm .bgm-volume-label>span{display:none}
+ .game-bgm .bgm-volume-label{gap:3px}
+ .game-bgm .bgm-volume-label input[type="range"]{width:clamp(37px,12vw,54px);min-width:0}
+ .game-bgm .bgm-volume-label output{min-width:22px;font-size:10px}
+}
+@media(max-width:370px){
+ .game-bgm{gap:0 3px;padding-inline:4px}
+ .game-bgm #bgm-toggle,.game-bgm #town-effects-toggle{padding-inline:4px}
+}
