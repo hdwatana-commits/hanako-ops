@@ -971,6 +971,7 @@
     for(const role of rows){const team=text(role.team);if(!groups.has(team))groups.set(team,[]);groups.get(team).push(role);}
     const stat=rows.map(role=>liveState(role,now));
     renderStatusHud("live-hud",rows,stat);
+    window.HanakoOpsLedger?.update({report,dateValue,rows,reportUpdatedAt,state,liveState,roleEvidence,when,jst});
     $("live-clock").textContent=when(dateValue)+" · 日報更新 "+jst(reportUpdatedAt);
     $("live-legend").textContent=dateValue!==tokyoDay()?"過去・将来の日報です。現在稼働として表示せず、記録を参照します。"
       : "在籍27名（ハナ社長は別枠）。待機中＝現在の割当・稼働記録なし、または待機を確認。古い作業中や不明状態は確認待ち。アニメは演出です。";
@@ -1597,7 +1598,7 @@
     status.textContent=target.card.dataset.name+"と交流（演出）";
     // Absolute popup, measured only once. No header or map reflow.
     const host=map.parentElement;
-    const s={leader:entry,target,kind,panel,status,idleTimer:null,effectTimer:null};townDock=s;
+    const s={leader:entry,target,kind,panel,status,idleTimer:null,effectTimer:null};townDock=s;townAmbienceTick();
     panel.classList.add("town-dock-popup");panel.style.visibility="hidden";host.append(panel);
     townPositionDock(s);
     action.onclick=()=>townDockAction(s);close.onclick=()=>{if(townDock===s)townCloseDock();};
@@ -1620,7 +1621,7 @@
     button.addEventListener("pointerdown",event=>{
       if(pointer!==null||event.isPrimary===false||(event.pointerType==="mouse"&&event.button!==0))return;
       // Freeze the selected sprite where it is, not back at its original desk.
-      townCloseDock(entry);townFreeze(entry);entry.held=true;townTouchCount++;
+      townCloseDock(entry);townFreeze(entry);entry.held=true;townTouchCount++;townAmbienceTick();
       for(const other of townCards.values())if(other!==entry&&(other.roaming||other.card.classList.contains("town-returning"))){townFreeze(other);other.paused=true;}
       suppressClick=false;pointer=event.pointerId;moved=false;startX=lastX=event.clientX;startY=lastY=event.clientY;
       bounds=$("town-map").getBoundingClientRect();home=button.getBoundingClientRect();
@@ -1987,6 +1988,14 @@
     const sign=({running:"●",completed:"✓",pending:"·",blocked:"!",unknown:"?"})[observed.key]||"?";
     if(entry.signal.textContent!==sign)entry.signal.textContent=sign;
   }
+  function townAmbienceTick(){
+    const ambience=window.HanakoTownAmbience;if(!ambience)return;
+    if(mode!=="town"||!report||!townBuilt||document.hidden){ambience.clear();return;}
+    const paused=!!townDock||townTouchCount>0||!!$("town-transfer-curtain")?.dataset.phase||!!document.querySelector("dialog[open]")||!!(motionPreference?.matches&&!motionOverride);
+    const phase=ambience.update({map:$("town-map"),room:$("town-room"),cards:townCards,now:Date.now(),enabled:true,paused});
+    const tag=$("town-room")?.querySelector(".town-view-tag"),label=({morning:"☀ 朝",day:"☀ 昼",sunset:"🌇 夕暮れ",night:"☾ 夜"})[phase];
+    if(tag&&label){tag.textContent=label;tag.title="日本時間の景色（ゲームの演出）";}
+  }
   function renderTown(){
     if(!report||!$("town-map"))return;
     const rows=rosterRoles(),now=Date.now();
@@ -2000,6 +2009,7 @@
     $("town-caption").textContent=dateValue===tokyoDay()
       ?"散歩・表情・応援・おこはゲームの演出です。点の色と仕事の記録は実際の日報に基づきます。"
       :"この日付の業務記録を表示しています。現在の実稼働とは別で、動きは演出です。";
+    townAmbienceTick();
   }
 
   // One shared music control for the two game views. Never autoplay.
@@ -2115,7 +2125,7 @@
     const preload=new Promise(resolve=>{try{const img=new Image();img.onload=img.onerror=()=>resolve();img.src="town-map-"+file+"-"+device+".svg?v="+version;if(img.complete)resolve();}catch{resolve();}});
     try{
       if(curtain&&!reduced){
-        curtain.dataset.phase="closing";fx("close");
+        curtain.dataset.phase="closing";townAmbienceTick();fx("close");
         await delay(200);
         curtain.dataset.phase="closed";
         await Promise.race([preload,delay(420)]);
@@ -2129,7 +2139,7 @@
         curtain.dataset.phase="opening";fx("open");
         const music=townMapSong(townSavedTracks[id]||activeTownMeta().song);
         await delay(230);
-        delete curtain.dataset.phase;
+        delete curtain.dataset.phase;townAmbienceTick();
         await music;
       }else{
         // Reduced motion preference: switch instantly, without flashing or sweeping.
@@ -2161,7 +2171,8 @@
     if(document.body){document.body.classList.toggle("live-mode",live||town);document.body.classList.toggle("town-mode",town);}
     if(daily)closeRoleDetail();
     if(statusDetailHud&&statusDetailHud!==(town?"town-hud":live?"live-hud":""))closeStatusDetails();
-    if(!live)closeTaskDetails();
+    if(!live){closeTaskDetails();window.HanakoOpsLedger?.close();}
+    if(!town)window.HanakoTownAmbience?.clear();
     if(!town&&townBuilt)stopTownWalks();
     syncGameBgm(live||town);
     updateBgmUi();
@@ -2190,6 +2201,7 @@
     $("kpis").replaceChildren(rows.length?grid:empty("成果データが未登録です。"));
   }
   function clear(message, login=false) {
+    window.HanakoOpsLedger?.clear();window.HanakoTownAmbience?.clear();
     report=null;reportUpdatedAt="";clearPersonalMusic();closeRoleDetail();closeCeo();closeTaskDetails();closeStatusDetails();statusHudData.clear();syncGameBgm(false);stopTownWalks();liveLayoutKey=null;liveCards=[];liveHeadings=new Map();progressBoardKey=null;townBuilt=false;townCards.clear();
     $("report").hidden=true;$("jump").hidden=true;
     for(const id of ["tiles","summary-today","summary-tomorrow","summary-today-date","summary-tomorrow-date","posts","tasks","roles","role-count","kpis","live-hud","live-map","live-clock","live-legend","live-task-board","town-map","town-hud","town-clock","town-caption"])$(id)?.replaceChildren();
@@ -2297,6 +2309,7 @@
   window.setInterval(()=>{if(!document.hidden&&!$("refresh").disabled)refresh();},60000);
   window.setInterval(townRoamTick,3000);
   window.setInterval(townMoodTick,5200);
+  window.setInterval(townAmbienceTick,1000);
   document.addEventListener("visibilitychange",()=>{if(document.hidden){townCloseDock(null,true);stopTownWalks();for(const e of townCards.values())townClearMood(e);}});
   window.addEventListener("resize",()=>{if(townBuilt)stopTownWalks();});
   refresh({clearFirst:true});
