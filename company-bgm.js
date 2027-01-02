@@ -21,12 +21,12 @@ const M = [
  {id:'dawnwindow',title:'朝焼けの窓辺',description:'68 BPM｜あたたかな鐘と広がる旋律',bpm:68,w:.043,mode:14,ch:[[50,57,62,66,69],[47,54,59,62,66],[43,50,55,59,62],[45,52,57,61,64],[47,54,59,62,69],[43,50,55,59,66],[45,52,57,61,67],[50,57,62,66,69]],m:[[0,78,0,81,0,76,74,0],[71,0,78,0,81,0,78,0],[79,0,0,76,74,0,71,0],[73,0,76,0,81,0,79,0],[78,0,0,83,81,0,78,0],[74,0,79,0,83,81,79,0],[76,0,0,81,79,0,76,0],[78,81,0,78,74,0,0,0]]}
 
 ];
-let c, master, timer, chosen=M[0], vol=.4, playing=false, pending=false, epoch=0, step=0, next=0;const voices=new Set;
+let c, master, fileMaster, fileSource=null, timer, chosen=M[0], vol=.4, playing=false, pending=false, epoch=0, step=0, next=0;const voices=new Set;let personalTracks=[],loadPersonal=null;
 const clamp=x=>Math.max(0,Math.min(1,Number.isFinite(+x)?+x:.4));
 const hz=n=>440*2**((n-69)/12);
-function init(){if(c)return;const AC=g.AudioContext||g.webkitAudioContext;if(!AC)throw Error('Web Audio unavailable');c=new AC;master=c.createGain();master.gain.value=vol*.7;const f=c.createBiquadFilter();f.type='lowpass';f.frequency.value=5800;f.Q.value=.35;master.connect(f);f.connect(c.destination);}
+function init(){if(c)return;const AC=g.AudioContext||g.webkitAudioContext;if(!AC)throw Error('Web Audio unavailable');c=new AC;master=c.createGain();master.gain.value=vol*.7;const f=c.createBiquadFilter();f.type='lowpass';f.frequency.value=5800;f.Q.value=.35;master.connect(f);f.connect(c.destination);fileMaster=c.createGain();fileMaster.gain.value=vol*.7;fileMaster.connect(c.destination);}
 function tone(n,t,d,type,amp){if(!n)return;let o=c.createOscillator(),v=c.createGain();o.type=type;o.frequency.value=hz(n);v.gain.setValueAtTime(.0001,t);v.gain.linearRampToValueAtTime(amp,t+.015);v.gain.exponentialRampToValueAtTime(Math.max(.0001,amp*.58),t+Math.max(.025,d*.48));v.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(v);v.connect(master);const item={o,v,t};voices.add(item);o.onended=()=>{voices.delete(item);try{o.disconnect();v.disconnect()}catch(e){}};o.start(t);o.stop(t+d+.004);}
-function clear(){if(timer){g.clearInterval(timer);timer=null}if(c){let t=c.currentTime;for(const {o,v,t:a} of voices){try{v.gain.cancelScheduledValues(t);if(a>t){v.gain.setValueAtTime(.0001,t);o.stop(t)}else{v.gain.setValueAtTime(Math.max(.0001,v.gain.value),t);v.gain.linearRampToValueAtTime(.0001,t+.015);o.stop(t+.019)}}catch(e){}}}}
+function clear(){if(fileSource){try{fileSource.stop();fileSource.disconnect()}catch(e){}fileSource=null;}if(timer){g.clearInterval(timer);timer=null}if(c){let t=c.currentTime;for(const {o,v,t:a} of voices){try{v.gain.cancelScheduledValues(t);if(a>t){v.gain.setValueAtTime(.0001,t);o.stop(t)}else{v.gain.setValueAtTime(Math.max(.0001,v.gain.value),t);v.gain.linearRampToValueAtTime(.0001,t+.015);o.stop(t+.019)}}catch(e){}}}}
 
 function pulse(t,amp=.12,len=.115){const o=c.createOscillator(),v=c.createGain();o.type='sine';o.frequency.setValueAtTime(142,t);o.frequency.exponentialRampToValueAtTime(43,t+len*.72);v.gain.setValueAtTime(.0001,t);v.gain.linearRampToValueAtTime(amp,t+.006);v.gain.exponentialRampToValueAtTime(.0001,t+len);o.connect(v);v.connect(master);const item={o,v,t};voices.add(item);o.onended=()=>{voices.delete(item);try{o.disconnect();v.disconnect()}catch(e){}};o.start(t);o.stop(t+len+.004);}
 function originalBeat(t,b,p,h,k,dt,mel,x){
@@ -101,11 +101,33 @@ function beat(t,i){const x=chosen,b=Math.floor(i/8),p=i%8,h=x.ch[b],k=x.mode,dt=
 }
 function schedule(){if(!playing)return;const dt=30/chosen.bpm,now=c.currentTime;if(now-next>.2){const lost=Math.floor((now-next)/dt)+1;step=(step+lost)%64;next+=lost*dt;}while(next<now+.14){beat(Math.max(now+.004,next),step);step=(step+1)%64;next+=dt}}
 function begin(){clear();step=0;next=c.currentTime+.035;playing=true;schedule();timer=g.setInterval(schedule,30);}
-function choose(id){const x=M.find(a=>a.id===id);if(x)chosen=x;return !!x}
-async function start(id){if(id!=null&&!choose(id))return false;const mine=++epoch;pending=true;try{init();if(c.state!=='running')await c.resume();if(mine!==epoch)return false;if(c.state!=='running'){pending=false;return false}pending=false;begin();return true}catch(e){if(mine===epoch){pending=false;playing=false;clear()}return false}}
+function allTracks(){return [...M,...personalTracks]}
+function choose(id){const x=allTracks().find(a=>a.id===id);if(x)chosen=x;return !!x}
+async function start(id){
+ if(id!=null&&!choose(id))return false;const mine=++epoch,track=chosen;pending=true;playing=false;clear();
+ try{
+  init();if(c.state!=='running')await c.resume();
+  if(mine!==epoch)return false;if(c.state!=='running'){pending=false;return false}
+  if(track.personal){
+   if(typeof loadPersonal!=='function')throw Error('No authenticated audio loader');
+   const bytes=await loadPersonal(track);if(mine!==epoch)return false;
+   const decoded=await c.decodeAudioData(bytes);if(mine!==epoch)return false;
+   if(c.state!=='running')await c.resume();if(mine!==epoch)return false;if(c.state!=='running'){pending=false;return false;}
+   const src=c.createBufferSource();src.buffer=decoded;src.loop=true;src.connect(fileMaster);src.start();fileSource=src;playing=true;pending=false;return true;
+  }
+  pending=false;begin();return true
+ }catch(e){if(mine===epoch){pending=false;playing=false;clear()}return false}
+}
 async function stop(){++epoch;pending=false;playing=false;clear();return true}
-async function select(id){if(!choose(id))return false;if(playing)return start();return true}
-function setVolume(x){vol=clamp(x);if(master){let t=c.currentTime;master.gain.cancelScheduledValues(t);master.gain.setTargetAtTime(vol*.7,t,.03)}return vol}
-g.HanakoBGM={tracks:M.map(({id,title,description})=>({id,title,description})),start,select,stop,setVolume,isPlaying:()=>playing,getSelected:()=>chosen.id,getVolume:()=>vol};g.addEventListener('pagehide',()=>stop());
+async function select(id){if(!choose(id))return false;if(playing||pending)return start();return true}
+function setVolume(x){vol=clamp(x);if(master){let t=c.currentTime;for(const gain of [master,fileMaster]){if(!gain)continue;gain.gain.cancelScheduledValues(t);gain.gain.setTargetAtTime(vol*.7,t,.03)}}return vol}
+function setPersonalTracks(rows,loader){
+ const selected=chosen.id;
+ personalTracks=Array.isArray(rows)?rows.filter(x=>x&&typeof x.id==='string'&&/^personal:[a-z0-9_-]{1,48}$/.test(x.id)&&typeof x.title==='string').map(x=>({...x,personal:true,description:'本人の音源'})):[];
+ loadPersonal=typeof loader==='function'?loader:null;
+ // Losing a session or song must immediately revoke playback and cached bytes.
+ const track=allTracks().find(x=>x.id===selected);if(track)chosen=track;else{stop();chosen=M[0];}
+}
+g.HanakoBGM={get tracks(){return allTracks().map(({id,title,description})=>({id,title,description}))},setPersonalTracks,start,select,stop,setVolume,isPlaying:()=>playing,getSelected:()=>chosen.id,getVolume:()=>vol};g.addEventListener('pagehide',()=>stop());
 })(window);
 
