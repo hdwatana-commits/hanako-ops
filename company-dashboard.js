@@ -648,7 +648,7 @@
       who.append(name,el("p",role.team+"・"+role.role),el("span",pixelStaff[role.name]?.title||role.role,"role-modal-title"));
       head.append(sprite,who);
       const bio=el("section","","role-modal-bio");
-      bio.append(el("h3","プロフィール（架空のキャラクター設定）"));
+      bio.append(el("h3","プロフィール"));
       const dl=el("dl");
       for(const [label,value] of [["特技",skill],["仕事の個性",style],["好きなこと",favorite]]){
         const field=el("div");field.append(el("dt",label),el("dd",value));dl.append(field);
