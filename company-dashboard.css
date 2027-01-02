@@ -776,3 +776,20 @@ nav{position:fixed;z-index:5;bottom:0;left:0;right:0;display:flex;background:#ff
  .open-town-map .town-desk{width:25px;height:17px}
 }
 @media(prefers-reduced-motion:reduce){body:not(.motion-override) .open-town-map .town-person.town-returning{transition:none!important}}
+
+/* Atelier office v2: asymmetrical rooms, real door gaps, and room-specific decor. */
+.town-map.open-town-map.atelier-town-map{background-image:url("town-map-office-desktop.svg?v=1")!important;background-size:100% 100%!important;border-color:#594943;background-color:#786b62}
+.open-town-map.atelier-town-map .town-landmark-sign{font-size:10px;padding:2px 5px;border:1px solid #6d5140;color:#4c3527;background:#f1d9ab;box-shadow:inset 0 1px var(--landmark-color),1px 1px #573c2e66}
+.open-town-map.atelier-town-map .town-station{width:61px;height:49px}
+.open-town-map.atelier-town-map .town-person:not(.town-roaming):not(.town-returning):not(.town-frozen):not(.town-dragging) .town-traveler{z-index:1}
+.open-town-map .town-person[data-name="トモ"]:not(.town-returning) .town-traveler{animation:none}
+@keyframes town-cloud-return{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+.open-town-map .town-person[data-name="トモ"].town-returning .town-sprite{animation:town-cloud-return .68s ease-in-out infinite!important;animation-play-state:running!important}
+@media(max-width:720px){
+ .town-map.open-town-map.atelier-town-map{background-image:url("town-map-office-mobile.svg?v=1")!important}
+ .open-town-map.atelier-town-map .town-station{width:36px;height:36px}
+ .open-town-map.atelier-town-map .town-landmark-sign{font-size:8px;padding:2px 3px}
+ .open-town-map.atelier-town-map .town-desk{width:25px;height:16px}
+}
+@media(max-width:370px){.open-town-map.atelier-town-map .town-station{width:32px;height:34px}.open-town-map.atelier-town-map .town-person{--town-sprite-size:19px}.open-town-map.atelier-town-map .town-person[data-job="president"]{--town-sprite-size:28px}}
+@media(prefers-reduced-motion:reduce){body:not(.motion-override) .open-town-map .town-person[data-name="トモ"].town-returning .town-sprite{animation:none!important}}
