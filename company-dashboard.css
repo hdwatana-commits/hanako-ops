@@ -778,7 +778,7 @@ nav{position:fixed;z-index:5;bottom:0;left:0;right:0;display:flex;background:#ff
 @media(prefers-reduced-motion:reduce){body:not(.motion-override) .open-town-map .town-person.town-returning{transition:none!important}}
 
 /* Atelier office v2: asymmetrical rooms, real door gaps, and room-specific decor. */
-.town-map.open-town-map.atelier-town-map{background-image:url("town-map-office-desktop.svg?v=3")!important;background-size:100% 100%!important;border-color:#594943;background-color:#786b62}
+.town-map.open-town-map.atelier-town-map{background-image:url("town-map-office-desktop.svg?v=4")!important;background-size:100% 100%!important;border-color:#594943;background-color:#786b62}
 .open-town-map.atelier-town-map .town-landmark-sign{font-size:10px;padding:2px 5px;border:1px solid #6d5140;color:#4c3527;background:#f1d9ab;box-shadow:inset 0 1px var(--landmark-color),1px 1px #573c2e66}
 .open-town-map.atelier-town-map .town-station{width:61px;height:49px}
 .open-town-map.atelier-town-map .town-person:not(.town-roaming):not(.town-returning):not(.town-frozen):not(.town-dragging) .town-traveler{z-index:1}
@@ -786,7 +786,7 @@ nav{position:fixed;z-index:5;bottom:0;left:0;right:0;display:flex;background:#ff
 @keyframes town-cloud-return{0%,100%{translate:0 0}50%{translate:0 -3px}}
 .open-town-map .town-person[data-name="トモ"].town-returning .town-sprite{animation:town-cloud-return .68s ease-in-out infinite!important;animation-play-state:running!important}
 @media(max-width:720px){
- .town-map.open-town-map.atelier-town-map{background-image:url("town-map-office-mobile.svg?v=3")!important}
+ .town-map.open-town-map.atelier-town-map{background-image:url("town-map-office-mobile.svg?v=4")!important}
  .open-town-map.atelier-town-map .town-station{width:36px;height:36px}
  .open-town-map.atelier-town-map .town-landmark-sign{font-size:8px;padding:2px 3px}
  .open-town-map.atelier-town-map .town-desk{width:25px;height:16px}
@@ -868,9 +868,9 @@ nav{position:fixed;z-index:5;bottom:0;left:0;right:0;display:flex;background:#ff
 .town-location-picker label{flex:none;white-space:nowrap}
 .town-location-picker select{flex:1;min-width:0;max-width:100%;min-height:34px;font-weight:800;font-size:12px;color:#553b50;background:#fffdf1;border:1px solid #a78788;border-radius:2px;padding:3px 6px}
 .town-location-picker select:focus-visible{outline:2px solid #c792ac;outline-offset:2px}
-.town-map.open-town-map.atelier-town-map[data-map="resort"]{background-image:url("town-map-resort-desktop.svg?v=1")!important}
-.town-map.open-town-map.atelier-town-map[data-map="skyscraper"]{background-image:url("town-map-skyscraper-desktop.svg?v=1")!important}
-.town-map.open-town-map.atelier-town-map[data-map="future"]{background-image:url("town-map-future-desktop.svg?v=1")!important}
+.town-map.open-town-map.atelier-town-map[data-map="resort"]{background-image:url("town-map-resort-desktop.svg?v=2")!important}
+.town-map.open-town-map.atelier-town-map[data-map="skyscraper"]{background-image:url("town-map-skyscraper-desktop.svg?v=2")!important}
+.town-map.open-town-map.atelier-town-map[data-map="future"]{background-image:url("town-map-future-desktop.svg?v=2")!important}
 .town-room[data-map="resort"]{background:#d4e7d8;border-color:#507a80}.town-room[data-map="resort"] .town-titlebar{background:#406b71;border-color:#2c515a}.town-room[data-map="resort"] .town-map-ribbon{background:#608c85}.town-room[data-map="resort"] .town-location-picker{background:#edf8e8}
 .town-room[data-map="skyscraper"]{background:#dbd6c4;border-color:#635b70}.town-room[data-map="skyscraper"] .town-titlebar{background:#394455;border-color:#212d40}.town-room[data-map="skyscraper"] .town-map-ribbon{background:#6b6370}.town-room[data-map="skyscraper"] .town-location-picker{background:#f4ecdb}
 .town-room[data-map="future"]{background:#d3dcef;border-color:#545d91}.town-room[data-map="future"] .town-titlebar{background:#424c78;border-color:#292e58}.town-room[data-map="future"] .town-map-ribbon{background:#5d6895}.town-room[data-map="future"] .town-location-picker{background:#e8effb}
@@ -880,9 +880,9 @@ nav{position:fixed;z-index:5;bottom:0;left:0;right:0;display:flex;background:#ff
 @media(max-width:720px){
 .town-location-picker{margin:2px 0;padding:2px 4px;font-size:9px;gap:5px}
 .town-location-picker select{font-size:11px;min-height:29px;padding:2px 4px}
-.town-map.open-town-map.atelier-town-map[data-map="resort"]{background-image:url("town-map-resort-mobile.svg?v=1")!important}
-.town-map.open-town-map.atelier-town-map[data-map="skyscraper"]{background-image:url("town-map-skyscraper-mobile.svg?v=1")!important}
-.town-map.open-town-map.atelier-town-map[data-map="future"]{background-image:url("town-map-future-mobile.svg?v=1")!important}
+.town-map.open-town-map.atelier-town-map[data-map="resort"]{background-image:url("town-map-resort-mobile.svg?v=2")!important}
+.town-map.open-town-map.atelier-town-map[data-map="skyscraper"]{background-image:url("town-map-skyscraper-mobile.svg?v=2")!important}
+.town-map.open-town-map.atelier-town-map[data-map="future"]{background-image:url("town-map-future-mobile.svg?v=2")!important}
 }
 
 @media(max-width:720px){.town-map.open-town-map.atelier-town-map{height:clamp(402px,calc(58vh - 22px),483px);height:clamp(402px,calc(58dvh - 22px),483px)}}
@@ -972,3 +972,43 @@ nav{position:fixed;z-index:5;bottom:0;left:0;right:0;display:flex;background:#ff
 .open-town-map .town-station.town-dock-raised{z-index:16}
 .open-town-map .town-person.town-docked{transition:none!important;cursor:grab}
 @media(max-width:720px){.open-town-map .town-dock-controls.town-dock-panel{max-width:min(200px,calc(100% - 6px))}.open-town-map .town-dock-status{font-size:8px}.open-town-map .town-dock-names{font-size:9px}}
+
+/* President leaves her velvet chair and desk at the workstation. */
+.open-town-map .town-president-front{display:block;width:100%;height:100%}
+.open-town-map .town-president-front .town-president-standing{display:none}
+.open-town-map .town-station[data-job="president"].town-raised .town-president-seated{display:none!important}
+.open-town-map .town-station[data-job="president"].town-raised .town-president-front .town-president-standing{display:block!important}
+.open-town-map .town-president-seat{display:none;position:absolute;left:50%;top:calc(50% - 8px);width:54px;height:43px;transform:translate(-50%,-50%);pointer-events:none;z-index:0}
+.open-town-map .town-president-seat svg{width:100%;height:100%;display:block;image-rendering:pixelated}
+.open-town-map .town-station[data-job="president"].town-raised .town-president-seat{display:block}
+.open-town-map .town-person[data-job="president"]:is(.town-roaming,.town-returning) .town-sprite{animation:town-open-bob .38s steps(2,end) infinite}
+.open-town-map .town-person[data-job="president"][data-dock-effect] .town-president-standing .ceo-hand-wave{opacity:1!important}
+@media(max-width:720px){.open-town-map .town-president-seat{width:42px;height:34px;top:calc(50% - 7px)}}
+@media(max-width:370px){.open-town-map .town-president-seat{width:35px;height:28px}}
+
+/* Animated neon treads, reduced-motion aware and never intercepting drags. */
+.open-town-map .town-moving-belt{position:absolute;display:block;pointer-events:none;z-index:1;overflow:hidden;opacity:.78;border:1px solid #7be8f56b;box-shadow:inset 0 0 3px #6cf5ff80;background:repeating-linear-gradient(90deg,#24729938 0 6px,#a2faff85 6px 8px,#24729938 8px 13px);background-size:26px 100%;animation:town-belt-right 1.05s linear infinite}
+.open-town-map .town-moving-belt[data-direction="left"]{animation-direction:reverse}
+.open-town-map .town-moving-belt:is([data-direction="up"],[data-direction="down"]){background:repeating-linear-gradient(0deg,#24729938 0 6px,#a2faff85 6px 8px,#24729938 8px 13px);background-size:100% 26px;animation-name:town-belt-down}
+.open-town-map .town-moving-belt[data-direction="up"]{animation-direction:reverse}
+.open-town-map .town-belt-mobile{display:none}
+@media(max-width:720px){.open-town-map .town-belt-mobile{display:block}.open-town-map .town-belt-desktop{display:none}}
+@keyframes town-belt-right{from{background-position:0 0}to{background-position:26px 0}}
+@keyframes town-belt-down{from{background-position:0 0}to{background-position:0 26px}}
+.open-town-map .town-person[data-belt="moving"] .town-sprite,.open-town-map .town-person[data-belt="moving"] .town-step-foot{animation:none!important}
+@media(prefers-reduced-motion:reduce){body:not(.motion-override) .town-moving-belt{animation:none!important}}
+
+/* Long glass-lift ride: a temporary architectural cutaway shows the trip
+   through upper floors without making artificial walk-through routes. */
+.open-town-map .town-lift-cutaway{position:absolute;z-index:9;pointer-events:none;overflow:hidden;border:2px solid #c5a66d;box-shadow:0 0 0 2px #4f4050,1px 2px 6px #261e39aa,inset 0 0 8px #b7def3;background:linear-gradient(90deg,#37385099 0 9%,#62728dbb 9% 15%,#303f61dd 15% 85%,#62728dbb 85% 91%,#37385099 91%);border-radius:2px}
+.open-town-map .town-lift-shaft{position:absolute;inset:0;background:repeating-linear-gradient(0deg,transparent 0 18px,#d4ba7c66 18px 20px,transparent 20px 28px),repeating-linear-gradient(90deg,#e6c99044 0 3px,transparent 3px 12px);animation:town-lift-lights 2s linear infinite;opacity:.8}
+.open-town-map .town-lift-floor{position:absolute;top:2px;left:50%;transform:translateX(-50%);font-size:9px;line-height:1.15;color:#ffeac1;background:#3e3755;border:1px solid #d4b471;padding:2px 3px;white-space:nowrap}
+@keyframes town-lift-lights{from{background-position:0 0,0 0}to{background-position:0 28px,0 0}}
+@media(max-width:720px){.open-town-map .town-lift-floor{font-size:8px}}
+@media(prefers-reduced-motion:reduce){body:not(.motion-override) .town-lift-shaft{animation:none!important}}
+
+/* Give the actual map the space formerly occupied by the two help paragraphs. */
+#town-room #town-help,#town-room #town-caption{display:none!important}
+.town-map.open-town-map.atelier-town-map{height:clamp(458px,calc(55vh + 48px),553px);height:clamp(458px,calc(55dvh + 48px),553px)}
+@media(max-width:720px){.town-map.open-town-map.atelier-town-map{height:clamp(457px,calc(58vh + 33px),538px);height:clamp(457px,calc(58dvh + 33px),538px)}}
+@media(max-width:370px){.town-map.open-town-map.atelier-town-map{height:clamp(438px,calc(58vh + 33px),508px);height:clamp(438px,calc(58dvh + 33px),508px)}}
